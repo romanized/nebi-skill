@@ -40,6 +40,12 @@ const CASES: [string, Record<string, string>][] = [
   ["don't use opus for scouts", {}],
   ['write a sonnet for my agents', {}],
   ['the opus is long, read it slowly', {}],
+  // A choice between models, left to the lead: not a lock.
+  ['mix in a small batch of opus or sonnet agents to work with each other', {}],
+  ['agents on opus or sonnet, your pick', {}],
+  ['sonnet/opus scouts', {}],
+  ['opus or sonnet for scouts', {}],
+  ['opus or sonnet agents, and a fable checker', { checker: 'fable' }],
 ]
 
 const SPAWN = {

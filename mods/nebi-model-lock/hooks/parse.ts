@@ -25,6 +25,12 @@ const MODEL_FOR_ROLE = new RegExp(
 )
 // "a sonnet for my agents" is a poem, not a lock.
 const ARTICLE_BEFORE = /\b(?:a|an|the|this|that|my|your|our)\s+$/
+// "opus or sonnet agents", "agents on opus or sonnet", "sonnet/opus scouts": a choice left
+// to the lead, not a lock. (2026-12-01: "a small batch of opus or sonnet agents" locked a
+// whole night's fleet to sonnet.)
+const ANY_MODEL = String.raw`(?:opus|sonnet|haiku|fable)(?:[\s-]?v?\d+(?:\.\d+)?)?`
+const CHOICE_BEFORE = new RegExp(String.raw`\b${ANY_MODEL}\s*(?:or|/)\s*$`)
+const CHOICE_AFTER = new RegExp(String.raw`^\s*(?:or|/)\s*${ANY_MODEL}\b`)
 // "all agents on opus", "opus for every agent": the whole fleet, which drops the older
 // role locks. "opus for everyone else", "the other agents" or "the rest" keep them.
 const WHOLE_BEFORE = /\b(?:all|every)(?:\s+(?:the|my|our))?\s+$/
@@ -100,6 +106,7 @@ function bindings(text: string): { lock: Lock; isWhole: boolean } {
         const at = match.index ?? 0
         const before = clause.slice(0, at)
         if (NEGATED_BEFORE.test(before)) continue
+        if (CHOICE_BEFORE.test(before) || CHOICE_AFTER.test(clause.slice(at + match[0].length))) continue
         if (isGuarded && ARTICLE_BEFORE.test(before)) continue
         const model = match[modelAt] as LockModel | undefined
         const word = match[modelAt === 1 ? 2 : 1]
