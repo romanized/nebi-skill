@@ -73,7 +73,8 @@ function fakeSystem(home, procs, over = {}) {
       if (over.dies?.[sig]?.includes(pid)) table.delete(pid);
       return true;
     },
-    quitStudio: () => { quits.push(true); return true; },
+    quitStudio: pid => { quits.push(pid); return true; },
+    frontmostApp: () => over.front ?? '',
     exec: (cmd, args) => { sys.execs.push([cmd, ...args]); },
     execs: [],
     swap: () => 11000,
@@ -290,7 +291,7 @@ test('Studio: closes only after a quiet period measured across runs, and the sta
   fs.writeFileSync(path.join(roblox, 'default.project.json'), '{}');
   const web = path.join(home, 'Documents/GitHub/site');
   fs.mkdirSync(web, { recursive: true });
-  const studio = proc(8000, 1, '/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio', { rssKb: 2048 * 1024 });
+  const studio = proc(8000, 1, `/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio -task EditFile -localPlaceFile ${roblox}/build/MeiMei-a.rbxl`, { rssKb: 2048 * 1024 });
   const mcp = proc(8001, 6000, '/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP');
   const busyRoblox = addSession(home, { name: 'builder', cwd: roblox, record: { status: 'busy' } });
   const busyWeb = addSession(home, { name: 'web', cwd: web, record: { status: 'busy' } });
@@ -317,7 +318,7 @@ test('Studio: closes only after a quiet period measured across runs, and the sta
   assert.equal(quit.action, 'quit');
   assert.equal(quit.rssKb, 2048 * 1024, 'the StudioMCP proxy is not counted as Studio');
   await applyPlan(plan, sys);
-  assert.equal(sys.quits.length, 1);
+  assert.deepEqual(sys.quits, [8000]);
   assert.deepEqual(sys.signals.filter(([pid]) => pid === 8000), []);
 
   // 4. --make-room needs no waiting, but a busy Roblox session still protects Studio.
@@ -331,7 +332,7 @@ test('Studio: closes only after a quiet period measured across runs, and the sta
 
 test('Studio: with no history, the first run starts the clock instead of quitting', async () => {
   const home = makeHome();
-  const studio = proc(8100, 1, '/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio');
+  const studio = proc(8100, 1, '/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio -task EditFile -localPlaceFile /private/tmp/claude-501/x/scratchpad/MeiMei-a.rbxl');
   const plan = await buildPlan(OPTS, fakeSystem(home, [studio]));
   assert.equal(plan.decisions[0].action, 'skip');
   assert.equal(plan.nextState.lastBusyRobloxAt, NOW);
@@ -466,4 +467,31 @@ test('--install writes the agent and bootstraps it in the gui domain; --uninstal
 test('the shipped template and tool exist where deploy expects them', () => {
   assert.ok(fs.existsSync(path.join(root, 'claude-home/nebi/reaper.mjs')));
   assert.ok(fs.existsSync(path.join(root, 'claude-home/nebi/launchd/com.nebi.reaper.plist')));
+});
+
+test('Studio: a hand-opened window, or Studio in front, is never quit; each build-output window quits by pid', async () => {
+  const home = makeHome();
+  const game = path.join(home, 'Documents/GitHub/Game');
+  const own = proc(8300, 1, '/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio');
+  const hand = proc(8301, 1, `/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio -task EditFile -localPlaceFile ${home}/Desktop/mine.rbxl`);
+  const a = proc(8302, 1, `/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio -task EditFile -localPlaceFile ${game}/build/G-a.rbxl`, { rssKb: 1024 });
+  const b = proc(8303, 1, '/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio -task EditFile -localPlaceFile /private/tmp/claude-501/s/scratchpad/G-b.rbxlx', { rssKb: 1024 });
+  const room = parseArgs(['--make-room']);
+  // Only hand-opened windows: nothing to quit.
+  let plan = await buildPlan(room, fakeSystem(home, [own, hand]));
+  assert.equal(plan.decisions.find(d => d.kind === 'studio').action, 'skip');
+  assert.match(plan.decisions.find(d => d.kind === 'studio').reason, /opened by hand/);
+  // Studio in front: someone is using it.
+  plan = await buildPlan(room, fakeSystem(home, [own, a], { front: 'RobloxStudio' }));
+  assert.match(plan.decisions.find(d => d.kind === 'studio').reason, /front window/);
+  // Build-output windows quit one by one; the hand-opened ones stay.
+  const sys = fakeSystem(home, [own, hand, a, b], { front: 'Ghostty' });
+  plan = await buildPlan(room, sys);
+  const quit = plan.decisions.find(d => d.kind === 'studio');
+  assert.equal(quit.action, 'quit');
+  assert.deepEqual(quit.pids, [8302, 8303]);
+  assert.equal(quit.rssKb, 2048);
+  await applyPlan(plan, sys);
+  assert.deepEqual(sys.quits, [8302, 8303]);
+  assert.deepEqual(sys.signals, []);
 });

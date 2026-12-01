@@ -3,7 +3,8 @@
 //
 //   1. Idle Claude Code sessions on every account (and their MCP children go with them).
 //   2. Orphaned MCP servers and runaway dev processes left behind by dead sessions.
-//   3. Roblox Studio when no Claude session has worked on a Roblox project for a while.
+//   3. Roblox Studio windows an agent opened on a build-output place, when no Claude session has
+//      worked on a Roblox project for a while and Studio is not the front window.
 //
 // Usage: node ~/.claude/nebi/reaper.mjs [--apply] [--make-room] [--json]
 //          [--idle-hours N] [--fleet-idle-hours N] [--studio-idle-min N]
@@ -38,6 +39,9 @@ const ORPHAN_MIN_AGE_S = 2 * 60
 const RUNAWAY_RUNTIME = /^(node|vite-node|tsx|bun|deno|python[\d.]*|lune|esbuild)$/i
 const MCP_RUNTIME = /^(node|python[\d.]*|uv|bun)$/i
 const STUDIO_EXE = /\/RobloxStudio\.app\/Contents\/MacOS\/RobloxStudio(\s|$)/
+// Only windows an agent opened on a build-output place file may be quit (the same rule as
+// MeiMei's tools/dev/studio_close.sh). A Studio Nebi opened himself has no such file.
+const PLACE_FILE = /-localPlaceFile\s+(\S+\.rbxlx?)/
 const ROBLOX_MARKERS = [/^default\.project\.json$/, /\.project\.json$/, /^rokit\.toml$/, /^wally\.toml$/]
 
 // ---------- the real machine, behind small functions the tests replace ----------
@@ -64,12 +68,21 @@ export function realSystem({ home = homedir() } = {}) {
         return false
       }
     },
-    quitStudio: () => {
+    // A normal quit of one Studio process (NSRunningApplication terminate), never a kill: a
+    // killed Studio once logged Nebi out. An unsaved-changes dialog keeps the window open.
+    quitStudio: pid => {
       try {
-        run('osascript', ['-e', 'tell application "RobloxStudio" to quit'])
+        run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${Number(pid)}).terminate`])
         return true
       } catch {
         return false
+      }
+    },
+    frontmostApp: () => {
+      try {
+        return run('osascript', ['-e', 'tell application "System Events" to get name of first process whose frontmost is true']).trim()
+      } catch {
+        return ''
       }
     },
     exec: (cmd, args) => run(cmd, args),
@@ -368,7 +381,16 @@ async function planOrphans({ table, sessions, sys, self }) {
   return out
 }
 
-function planStudio({ table, sessions, opts, now, state }) {
+/** The place file a Studio process was opened on, when it is build output an agent made. */
+export function buildOutputPlace(command, home) {
+  const file = PLACE_FILE.exec(command)?.[1]
+  if (!file) return null
+  if (file.startsWith('/private/tmp/claude-501/') || file.startsWith('/tmp/claude-501/')) return file
+  if (file.startsWith(join(home, 'Documents/GitHub/')) && file.includes('/build/')) return file
+  return null
+}
+
+function planStudio({ table, sessions, opts, now, state, home, front }) {
   const procs = [...table.values()].filter(p => STUDIO_EXE.test(p.command))
   const listDir = dir => readdirSync(dir)
   const busyRoblox = sessions.filter(s => s.live && ['busy', 'shell'].includes(s.status) && s.cwd && isRobloxProject(s.cwd, listDir))
@@ -378,6 +400,10 @@ function planStudio({ table, sessions, opts, now, state }) {
   const base = { kind: 'studio', pid: procs[0].pid, label: 'RobloxStudio', rssKb: procs.reduce((sum, p) => sum + p.rssKb, 0) }
   const idleMin = opts.studioIdleMin
   if (busyRoblox.length) return { decision: { ...base, action: 'skip', reason: `${busyRoblox[0].name || busyRoblox[0].pid} is working on a Roblox project` }, state: nextState }
+  const ours = procs.filter(p => buildOutputPlace(p.command, home))
+  if (!ours.length) return { decision: { ...base, action: 'skip', reason: 'only Studio windows opened by hand, not on a build-output place' }, state: nextState }
+  if (/^RobloxStudio$/i.test(front ?? '')) return { decision: { ...base, action: 'skip', reason: 'Studio is the front window, someone is using it' }, state: nextState }
+  Object.assign(base, { pid: ours[0].pid, pids: ours.map(p => p.pid), rssKb: ours.reduce((sum, p) => sum + p.rssKb, 0), label: ours.length > 1 ? `RobloxStudio ×${ours.length}` : 'RobloxStudio' })
   if (idleMin > 0 && lastBusy === null) {
     // No history yet: start the clock now instead of closing Studio on the first run.
     return { decision: { ...base, action: 'skip', reason: `no Roblox session seen yet, waiting ${idleMin} min` }, state: { ...nextState, lastBusyRobloxAt: now } }
@@ -407,7 +433,7 @@ export async function buildPlan(opts, sys) {
   const self = { socket: sys.messagingSocket(), pids: new Set([sys.selfPid(), ...ancestorsOf(table, sys.selfPid())]) }
   const keep = readKeepList(home)
   const sessionDecisions = planSessions({ sessions, table, opts, now, keep, home, self })
-  const studio = planStudio({ table, sessions, opts, now, state: readState(home) })
+  const studio = planStudio({ table, sessions, opts, now, state: readState(home), home, front: sys.frontmostApp?.() ?? '' })
   const orphans = await planOrphans({ table, sessions, sys, self })
   const decisions = [...sessionDecisions, ...(studio.decision ? [studio.decision] : []), ...orphans]
   const acting = decisions.filter(d => ['close', 'quit', 'kill'].includes(d.action))
@@ -470,7 +496,8 @@ export async function applyPlan(plan, sys) {
       results.push({ ...d, result: await closeSession(sys, d.pid) })
     } else if (d.action === 'quit') {
       appendLog(home, { time: new Date(sys.now()).toISOString(), kind: 'studio', rssMb: mb(d.rssKb), reason: d.reason })
-      results.push({ ...d, result: sys.quitStudio() ? 'quit requested' : 'quit failed' })
+      const asked = (d.pids ?? [d.pid]).filter(pid => sys.quitStudio(pid))
+      results.push({ ...d, result: asked.length ? `quit requested (${asked.length})` : 'quit failed' })
     } else if (d.action === 'kill') {
       appendLog(home, { time: new Date(sys.now()).toISOString(), kind: d.kind, pid: d.pid, command: d.detail, cwd: d.cwd, rssMb: mb(d.rssKb), reason: d.reason })
       results.push({ ...d, result: await killOrphan(sys, d.pid) })
