@@ -31,7 +31,7 @@ Capping agents "at most four at once" did not help. It limits concurrency, not t
 4. **Studio:**
    - The Studio owner or integrator session drives Studio for slice checks and the multi-client gates.
    - Other sessions stay headless (Lune specs, Blender, data) unless they own a Studio window on their own build file, addressed by `studio_id`.
-   - Before any multi-client run, run `node ~/.claude/nebi/reaper.mjs --make-room --apply`. Load from idle sessions made the 8-client runs fail.
+   - Before any multi-client run, keep the load down: at most three heavy sessions working, and `node ~/.claude/nebi/reaper.mjs --make-room --apply` to close other projects' idle sessions. A project whose paused lanes must stay open lists them in `~/.agents/nebi/reaper/keep.txt` (MeiMei: `mm-*`).
    - A gate re-runs at most twice. A third failure means fixing the driver headlessly first.
 5. **Nebi plays after every slice:** 10–15 minutes, with one short list of feel verdicts. Never save up a 45-minute batch for the end. His verdict outranks every automated gate on feel.
 6. **Four sessions, three active.** The Mac (16 GB, 10 cores) runs three heavy sessions at once.

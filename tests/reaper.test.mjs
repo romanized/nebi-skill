@@ -117,10 +117,11 @@ test('skips: not idle long enough, busy, the calling session, keep file, bg kind
   const kept = addSession(home, { name: 'kept' });
   const byId = addSession(home, { name: 'kept-by-id', sessionId: 'keep-this-id' });
   const bg = addSession(home, { name: 'bg', record: { kind: 'bg' } });
+  const lane = addSession(home, { name: 'mm-loop-9' });
   fs.mkdirSync(path.join(home, '.agents/nebi/reaper'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.agents/nebi/reaper/keep.txt'), '# never close\nkept\nkeep-this-id  # by id\n');
+  fs.writeFileSync(path.join(home, '.agents/nebi/reaper/keep.txt'), '# never close\nkept\nkeep-this-id  # by id\nmm-*  # paused fleet lanes\n*\n');
   const reaperProc = proc(7000, parent.pid, 'node reaper.mjs');
-  const sys = fakeSystem(home, [fresh, busy, me, parent, kept, byId, bg].map(r => claudeProc(r)).concat(reaperProc), {
+  const sys = fakeSystem(home, [fresh, busy, me, parent, kept, byId, bg, lane].map(r => claudeProc(r)).concat(reaperProc), {
     selfPid: 7000, socket: me.messagingSocketPath,
   });
   const plan = await buildPlan(OPTS, sys);
@@ -130,6 +131,7 @@ test('skips: not idle long enough, busy, the calling session, keep file, bg kind
   assert.match(decisionFor(plan, 'parent-of-reaper').reason, /calling session/);
   assert.match(decisionFor(plan, 'kept').reason, /keep\.txt/);
   assert.match(decisionFor(plan, 'kept-by-id').reason, /keep\.txt/);
+  assert.match(decisionFor(plan, 'mm-loop-9').reason, /keep\.txt/, 'a trailing * keeps every name with that prefix');
   assert.match(decisionFor(plan, 'bg').reason, /bg session/);
   assert.equal(plan.decisions.filter(d => d.action === 'close').length, 0);
 });

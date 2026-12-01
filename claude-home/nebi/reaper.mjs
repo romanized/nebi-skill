@@ -213,6 +213,11 @@ export function readKeepList(home) {
   }
 }
 
+/** A keep-list line matches a session name or id exactly, or as a prefix when it ends in `*` (`mm-*`). */
+export function isKept(keep, ...values) {
+  return values.some(v => v && (keep.has(v) || [...keep].some(k => k.endsWith('*') && k.length > 1 && v.startsWith(k.slice(0, -1)))))
+}
+
 // ---------- transcripts ----------
 
 export function transcriptPath(session, home) {
@@ -342,7 +347,7 @@ function planSessions({ sessions, table, opts, now, keep, home, self }) {
     if (idleMs < idleLimit) skip(`idle ${base.idleHours} h, under ${opts.idleHours} h`)
     else if (session.messagingSocketPath && session.messagingSocketPath === self.socket || self.pids.has(session.pid)) skip('this is the calling session')
     else if (excluded) skip(`excluded: ${excluded}`)
-    else if (keep.has(session.name) || keep.has(session.sessionId)) skip('in keep.txt')
+    else if (isKept(keep, session.name, session.sessionId)) skip('in keep.txt')
     else if (session.kind && session.kind !== 'interactive') skip(`${session.kind} session`)
     else if (peer && idleMs < opts.fleetIdleHours * 3600000) skip(`fleet: ${peer.name || peer.pid} is ${peer.status} in the same project, idle under ${opts.fleetIdleHours} h`)
     else if (hot) skip(`child pid ${hot.pid} at ${hot.cpu}% CPU`)
@@ -647,7 +652,7 @@ const HELP = `reaper: close idle Claude sessions, orphaned MCP servers and idle 
   --studio-idle-min N   minutes without a busy Roblox session before Studio quits (default ${DEFAULTS.studioIdleMin})
   --json                machine-readable output
   --install | --uninstall | --status   LaunchAgent every 20 min (--apply), or the last runs
-Keep list: ~/.agents/nebi/reaper/keep.txt (one session name or id per line).`
+Keep list: ~/.agents/nebi/reaper/keep.txt (one session name or id per line; a trailing * matches a prefix, e.g. mm-*).`
 
 export async function main(argv, sys = realSystem(), out = text => process.stdout.write(`${text}\n`)) {
   const opts = parseArgs(argv)
