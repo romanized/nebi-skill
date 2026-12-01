@@ -195,6 +195,7 @@ function main() {
   throw new Error(`Unknown command: ${command}\n\n${USAGE}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Resolve the link: ~/.claude-max2/skills and the other accounts reach this file through a symlink.
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

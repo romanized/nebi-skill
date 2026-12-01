@@ -41,6 +41,15 @@ function save(dir, args = []) {
   return result.stdout.trim();
 }
 
+test('the helper runs when reached through a symlinked skills folder, as on the other accounts', () => {
+  // ~/.claude-max2/skills is a link to ~/.claude/skills; a guard comparing unresolved paths exited 0 silently.
+  const linked = path.join(temp, 'linked-skills');
+  fs.symlinkSync(path.join(root, 'claude-home/skills'), linked, 'junction');
+  const result = spawnSync(process.execPath, [path.join(linked, 'nebi-prompting/scripts/brief.mjs'), '--help'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Usage: node brief\.mjs/);
+});
+
 test('save writes a dated brief into the task folder and never overwrites', () => {
   const dir = project('save', 'c');
   const first = save(dir, ['--slug', 'Onboarding Rebuild!']);

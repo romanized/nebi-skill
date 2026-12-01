@@ -11,7 +11,7 @@
 // - Absent strings are checked on the final screens and in the scrollback; present strings on the final screen.
 // - Every run, safe mode included, fails when claude did not exit with 0 (meta.json `exit.code`) or when
 //   session.full.txt is missing or unreadable.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -103,7 +103,8 @@ export function checkRun(dir, { present = [], absent = [] } = {}) {
   return result
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Resolve the link: the other accounts reach this file through a symlinked skills folder.
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2)
   const opts = { present: [], absent: [] }
   let dir, baseline
