@@ -46,6 +46,14 @@ const CASES: [string, Record<string, string>][] = [
   ['sonnet/opus scouts', {}],
   ['opus or sonnet for scouts', {}],
   ['opus or sonnet agents, and a fable checker', { checker: 'fable' }],
+  // Two models named together are a mix the lead splits: not a lock either.
+  ['do the creative direction with opus and fable agents', {}],
+  ['use opus and sonnet agents', {}],
+  ['sonnet & opus scouts', {}],
+  ['opus + fable workers', {}],
+  ['agents on opus and fable', {}],
+  // "and" between two separate role bindings still binds both.
+  ['use sonnet for scouts and opus for the checker', { scout: 'sonnet', checker: 'opus' }],
 ]
 
 const SPAWN = {
