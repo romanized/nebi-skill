@@ -61,7 +61,8 @@ function parse(argv) {
 }
 
 const slugify = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
-const tilde = value => value.startsWith(os.homedir() + path.sep) ? `~${value.slice(os.homedir().length)}` : value;
+// A home-relative path is printed with `/` on every platform, so the line also works in Git Bash and PowerShell.
+const tilde = value => value.startsWith(os.homedir() + path.sep) ? `~${value.slice(os.homedir().length).split(path.sep).join('/')}` : value;
 // Single quotes keep $, backticks and spaces literal; an embedded ' becomes '\''.
 const quote = value => /^[A-Za-z0-9_./~:=@%+-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 const cdPath = value => value.startsWith('~/') && /^[A-Za-z0-9_./~-]+$/.test(value) ? value : quote(value);
@@ -160,7 +161,10 @@ function review(file, options) {
   const input = reviewPrompt(brief, fs.readFileSync(brief, 'utf8'));
   const cwd = identify(options.cwd || process.cwd()).checkout;
   if (options['dry-run']) return { stdout: JSON.stringify({ cwd, args, input }, null, 2), status: 0 };
-  const result = spawnSync(process.env.NEBI_CLAUDE_BIN || 'claude', args, {
+  // NEBI_CLAUDE_BIN may be a node script (tests, wrappers); Windows cannot spawn a script directly.
+  const bin = process.env.NEBI_CLAUDE_BIN || 'claude';
+  const [command, commandArgs] = /\.m?js$/.test(bin) ? [process.execPath, [bin, ...args]] : [bin, args];
+  const result = spawnSync(command, commandArgs, {
     cwd, input, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
     timeout: Number(options.timeout || 600) * 1000,
     env: { ...process.env, TE_SIDECALL: '1' },
