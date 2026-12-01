@@ -134,6 +134,9 @@ const NON_SKILL_FILES = [
   // Lists and tidies git worktrees under ~/Documents/GitHub (nebi-orchestration).
   'nebi/worktrees.mjs',
   // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
+  // Reaper: closes idle sessions, orphaned MCP servers and idle Roblox Studio; its LaunchAgent plist runs it.
+  'nebi/reaper.mjs',
+  'nebi/launchd/com.nebi.reaper.plist',
   'nebi/cache_gap_check.py',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
