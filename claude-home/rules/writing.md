@@ -22,6 +22,8 @@ Know when enough is enough. Don't over-place anything.
 
 For AI-tell structure and phrasing — em dashes as sentence punctuation, "not just X, but Y" contrasts, summary-tails, throat-clearing and banned openers, passive voice, metronomic rhythm — apply the `stop-slop` skill. One authority; this file doesn't keep a second copy of that list. Below is only what stop-slop doesn't carry.
 
+The installed `humanizer` skill is only a rewrite pass for a whole draft that already reads as AI-written. It does not replace stop-slop: stop-slop's rules still decide what counts as a tell and what stays.
+
 ## Banned vocabulary (the AI-slop dictionary)
 
 delve, tapestry, landscape (figurative), testament, vibrant, pivotal, crucial, intricate, meticulous, bolster, garner, underscore, interplay, multifaceted, nuanced, foster, **leverage** (→ use), **utilize** (→ use), commence (→ start), facilitate, encompass, paramount, groundbreaking, cutting-edge, game-changing, transformative, revolutionize, **seamless / seamlessly**, robust, comprehensive, endeavor, harness, spearhead, unprecedented, remarkable, stunning, profound, synergy.

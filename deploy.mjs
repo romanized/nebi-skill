@@ -41,6 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { installLeakGuard } from './scripts/install-leak-guard.mjs';
 
 // ---------------------------------------------------------------------------
 // Constants & environment
@@ -1357,6 +1358,10 @@ function main() {
   console.log('Next: restart Claude Code / reload the window to pick up the new settings.');
   console.log('Codex picks up AGENTS.md and shared skills on its next task.');
 }
+  // --- 2c2. Leak guard for this public repo (git hook, set once per clone) ---
+  const leakGuard = installLeakGuard(REPO_ROOT);
+  if (leakGuard) console.log(`\n${leakGuard}`);
+
 
 try {
   main();
