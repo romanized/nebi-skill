@@ -11,7 +11,7 @@
 // per session, the unit the 2026-09-24 baseline ledger uses; entries logged before
 // the session field existed count once each.
 // Set NEBI_SKILL_USAGE=off for probes. Fail-safe: never blocks a tool.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +79,8 @@ export function report(days = 30, now = Date.now()) {
   return { days, used, never };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node builds import.meta.url with fs.realpathSync, so the entry check must too.
+if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--days');
   const days = i > 0 ? Number(process.argv[i + 1]) || 30 : 30;
   const { used, never } = report(days);

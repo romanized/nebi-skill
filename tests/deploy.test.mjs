@@ -336,6 +336,14 @@ test('settings keep user excludes and budget, exclude ~/AGENTS.md once, and wire
   assert.equal(readJson(path.join(fresh, '.claude', 'settings.json')).skillListingBudgetFraction, 0.02);
 });
 
+test('bindings parity report notes the parked Codex core instead of warning split-brain', () => {
+  const home = tempDir();
+  const result = run(home);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /split-brain/);
+  assert.match(result.stdout, /codex-home\/AGENTS\.md is parked/);
+});
+
 test('doctrine-owned settings are set on every run while other keys survive', () => {
   const home = tempDir();
   const settingsPath = path.join(home, '.claude', 'settings.json');
@@ -364,7 +372,9 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
   })) assert.equal(settings[key], value, key);
   assert.deepEqual(settings.env, {
     KEEP_ME: 'yes',
-    DISABLE_AUTOUPDATER: '1',
+    // The LaunchAgent replaces the in-session updater on macOS only; elsewhere the
+    // user's own DISABLE_AUTOUPDATER value survives untouched.
+    DISABLE_AUTOUPDATER: process.platform === 'darwin' ? '1' : '0',
     CLAUDE_CODE_IDLE_THRESHOLD_MINUTES: '100000000',
     CLAUDE_CODE_IDLE_TOKEN_THRESHOLD: '1000000000000',
     CLAUDE_CODE_SUBAGENT_MODEL: 'opus',
@@ -519,4 +529,54 @@ test('macOS gets the hourly claude update LaunchAgent, written idempotently and 
   const missing = run(home, ['--verify']);
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /Claude update agent/);
+});
+
+test('DISABLE_AUTOUPDATER is set only on macOS, where the LaunchAgent replaces the in-session updater', () => {
+  const home = tempDir();
+  assert.equal(run(home).status, 0);
+  const env = readJson(path.join(home, '.claude', 'settings.json')).env;
+  if (process.platform === 'darwin') assert.equal(env.DISABLE_AUTOUPDATER, '1');
+  else assert.equal(Object.hasOwn(env, 'DISABLE_AUTOUPDATER'), false, 'no LaunchAgent off macOS, so the in-session updater stays on');
+  assert.equal(run(home, ['--verify']).status, 0);
+});
+
+test('a failed launchctl bootstrap restores the previous plist and re-loads it before failing', { skip: process.platform !== 'darwin' }, () => {
+  const home = tempDir();
+  const plist = path.join(home, 'Library', 'LaunchAgents', 'com.nebi.claude-update.plist');
+  fs.mkdirSync(path.dirname(plist), { recursive: true });
+  const previous = '<?xml version="1.0"?><plist>previous agent</plist>\n';
+  fs.writeFileSync(plist, previous);
+  const bin = path.join(home, 'fake-bin');
+  fs.mkdirSync(bin);
+  const calls = path.join(home, 'launchctl-calls.log');
+  const boots = path.join(home, 'bootstrap-count');
+  const fake = `#!/bin/sh
+echo "$1" >> ${JSON.stringify(calls)}
+case "$1" in
+  print) exit 0 ;;
+  bootout) exit 0 ;;
+  bootstrap)
+    n=$(cat ${JSON.stringify(boots)} 2>/dev/null || echo 0)
+    n=$((n + 1))
+    echo "$n" > ${JSON.stringify(boots)}
+    if [ "$n" -eq 1 ]; then echo 'bootstrap failed: 5: Input/output error' >&2; exit 5; fi
+    exit 0
+    ;;
+esac
+exit 0
+`;
+  fs.writeFileSync(path.join(bin, 'launchctl'), fake);
+  fs.chmodSync(path.join(bin, 'launchctl'), 0o755);
+  // HOME points at the disposable home, so the real home is never touched and the
+  // launchctl path (normally real-home only) runs against the fake binary.
+  const result = spawnSync(process.execPath, [DEPLOY], {
+    cwd: path.dirname(DEPLOY),
+    encoding: 'utf8',
+    env: { ...process.env, HOME: home, USERPROFILE: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /launchctl bootstrap com\.nebi\.claude-update failed/);
+  assert.equal(fs.readFileSync(plist, 'utf8'), previous, 'the previous plist is put back');
+  const log = fs.readFileSync(calls, 'utf8');
+  assert.equal((log.match(/^bootstrap$/gm) ?? []).length, 2, 'the previous agent is bootstrapped again');
 });

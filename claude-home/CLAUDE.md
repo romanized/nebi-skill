@@ -30,7 +30,7 @@ When I'm in Ultracode or another multi-agent workflow, think in **roles**, not f
 
 | Role | Claude Code model |
 |------|-------------------|
-| Helm / default builder | Opus 5.5 (`settings.json` uses `model: opus`) |
+| Helm / default builder | Opus 5.5 (the sub-agent default is pinned by `CLAUDE_CODE_SUBAGENT_MODEL` in `settings.json`) |
 | Heavy builder / complex build | Opus 5.5 |
 | Highest-capability thinking / audit | Mythos where the account has it, else Fable 5.2 |
 | Scout / online research | Opus 5.5 (Sonnet 5.5 when usage is low) |
@@ -47,7 +47,7 @@ Pick the model for each job yourself; you don't need to ask me. Anthropic's own 
 
 Try a higher effort before a bigger model; Anthropic finds effort is often the better lever. A stronger model that gets it right the first time can cost less than a cheap one that needs a redo. Move more work to Sonnet when I say usage is low. Use Fable or Mythos only where the plan includes it: on an account where it bills usage credits, ask me first. Say in a line when you pick Fable or Mythos. No Haiku unless I name it.
 
-**Mythos over Fable.** When the account you run on has Mythos access (the team account does; another Claude account may), use Mythos wherever you would pick Fable, never hold back from Mythos sub-agents for improving any project, and treat this line as standing permission to run a workflow for them. With access, it is the bigger model in §5's order: use it there instead of asking me. A model I name still wins (§0).
+**Mythos over Fable.** When the account you run on has Mythos access (the team account does; another Claude account may), use Mythos wherever you would pick Fable, never hold back from Mythos sub-agents for improving any project, and treat this line as standing permission to run a workflow for them. With access, it is the bigger model in §1's table: use it there instead of asking me — the ask-first above still wins on an account that bills usage credits. A model I name still wins (§0).
 
 - The id is `claude-mythos-<version>`, with the same version number as the newest Fable the CLI knows. The bare alias `mythos` is rejected, so a probe on a guessed id or the alias proves nothing.
 - Check access once with `claude -p "hi" --model <id>`. An answer of "you may not have access" means this account has none.
@@ -78,7 +78,7 @@ In an environment this table does not cover, use the roles with that harness's d
 - Waiting on another session? Subscribe with `notify_when_idle` instead of polling it or asking it to report back.
 - When several sessions work toward one goal, one of them owns the task list and settles conflicts; the first message says which.
 
-**Cost posture:** nothing in the table is metered; the limit is plan usage, and I tell you when it runs low. If you substitute a different model, say so under §3b. Switch models through a sub-agent rather than mid-session: a mid-session switch rebuilds the prompt cache and usually costs more than it saves.
+**Cost posture:** nothing in the bindings table is metered on my accounts (an account that bills usage credits is the ask-first exception above); the limit is plan usage, and I tell you when it runs low. If you substitute a different model, say so under §3b. Switch models through a sub-agent rather than mid-session: a mid-session switch rebuilds the prompt cache and usually costs more than it saves.
 
 **Size unnamed work first, then use the smallest setup that fits:**
 

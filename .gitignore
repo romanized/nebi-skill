@@ -28,3 +28,6 @@ __pycache__/
 
 # per-project browser route: names this machine's Chrome profile and device
 .claude/browser.json
+
+# Codex harness copy of skills: parked, stays a local variant until Codex is back
+.agents/

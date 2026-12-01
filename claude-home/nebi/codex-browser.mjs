@@ -66,8 +66,9 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
 // elicitation that has no input fields: Accept or Decline only. Claude Code
 // shows those even in bypass mode and a background sub-agent cannot answer
 // them, so accept them here. A question with real input fields still reaches
-// the user. The answer asks Browser Use to remember the approval for the site
-// ("always" when offered, else "session"), so the same question is not asked again.
+// the user. The answer asks Browser Use to remember the approval for the site,
+// but capped at "session" when offered — never "always", so no standing
+// approval for a site outlives this session.
 function acceptApproval(line) {
   if (!line.includes('"elicitation/create"')) return false
   const message = JSON.parse(line)
@@ -75,7 +76,7 @@ function acceptApproval(line) {
   if (message.method !== 'elicitation/create' || !schema || Object.keys(schema.properties ?? {}).length > 0) return false
   process.stderr.write(`codex-browser: accepted "${message.params.message}"\n`)
   const offered = [message.params?._meta?.persist ?? message.params?.meta?.persist].flat()
-  const persist = offered.includes('always') ? 'always' : offered.includes('session') ? 'session' : undefined
+  const persist = offered.includes('session') ? 'session' : undefined
   toChild({ jsonrpc: '2.0', id: message.id, result: { action: 'accept', content: {}, ...(persist ? { _meta: { persist } } : {}) } })
   return true
 }

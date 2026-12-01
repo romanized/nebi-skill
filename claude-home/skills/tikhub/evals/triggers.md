@@ -9,7 +9,7 @@ Must fire (positives):
 6. "Find Instagram posts using #sneakerhead from the last few days."
 
 Must NOT fire (near-misses):
-1. "Log into our TikTok Ads Manager and pause the campaign." (codex-browser, account work)
+1. "Log into our TikTok Ads Manager and pause the campaign." (agent Chrome via chrome-devtools, account work; codex-browser is parked)
 2. "Scrape the product pages of a competitor's webshop." (scrapling-official)
 3. "Search the web for the Shopify API changelog." (web search)
 4. "Post this video to our TikTok account." (publishing, not data)

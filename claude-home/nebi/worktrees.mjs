@@ -22,6 +22,8 @@
 // (an .env copy, local data, renders), because `git worktree remove` deletes ignored files without asking.
 //
 // Gotchas:
+// - When pgrep or lsof cannot run at all, the open-folder lookup is unknown, not empty:
+//   every worktree then counts as open, so `tidy --apply` removes nothing.
 // - Sub-agents cd inside one Claude process, so an open-folder check misses them; the 2-hour mtime check covers that.
 // - `git worktree remove` refuses a dirty worktree and `move` refuses one with submodules; both are reported, never forced.
 // - `git worktree remove` deletes ignored folders, nested worktrees included, so an ignored `.claude/` is never a cache,
@@ -89,20 +91,28 @@ export function laneName(repo, wtPath) {
   return base;
 }
 
+/**
+ * Folders a Claude process has open, or null when the lookup itself failed
+ * (pgrep/lsof missing): that is not "no session open", so callers must treat
+ * null as unknown and keep, not as an empty set.
+ */
 function openFolders() {
   const out = new Set();
-  let pids = '';
+  let pids;
   try {
     pids = execFileSync('pgrep', ['-f', 'claude'], { encoding: 'utf8' }).trim();
-  } catch {
-    return out;
+  } catch (err) {
+    if (err.code === 'ENOENT') return null; // pgrep missing: lookup unavailable
+    return out; // exit 1: no matching process
   }
   for (const pid of pids.split('\n').filter(Boolean)) {
     try {
       const cwd = execFileSync('lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
         .split('\n').find((l) => l.startsWith('n'));
       if (cwd) out.add(real(cwd.slice(1)));
-    } catch {}
+    } catch (err) {
+      if (err.code === 'ENOENT') return null; // lsof missing: lookup unavailable
+    }
   }
   return out;
 }
@@ -161,7 +171,7 @@ function inspect(repo, mainPath, wtPath, branch, locked, ctx) {
     repo, main: mainPath, path: wtPath, branch, lane: laneName(repo, wtPath), dirty, unpushed, merged, keepers,
     ageDays: last ? Math.floor((Date.now() / 1000 - last) / 86400) : 0,
     locked,
-    open: [...ctx.open].some((c) => under(c, real(wtPath))),
+    open: ctx.open === null ? true : [...ctx.open].some((c) => under(c, real(wtPath))),
     railway: [...ctx.railway].some((k) => under(path.resolve(k), wtPath) || under(path.resolve(k), real(wtPath))),
     recent: recentlyChanged(wtPath) || indexChanged(wtPath),
   };
@@ -173,7 +183,9 @@ export function markNested(rows) {
 }
 
 export function discover(root) {
-  const ctx = { open: openFolders(), railway: railwayPaths() };
+  const open = openFolders();
+  if (open === null) console.error('WARNING: could not list open Claude folders (pgrep/lsof unavailable); treating every worktree as open.');
+  const ctx = { open, railway: railwayPaths() };
   const found = [];
   for (const name of fs.readdirSync(root).sort()) {
     const mainPath = path.join(root, name);

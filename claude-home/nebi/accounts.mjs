@@ -184,7 +184,11 @@ function sync (dryRun) {
   const plan = serverPlan(accounts)
   let failures = 0
   for (const account of accounts) {
-    for (const link of linkDrift(account).filter((entry) => entry.fixable)) {
+    for (const link of linkDrift(account)) {
+      if (!link.fixable) {
+        console.log(`${account.id}: WARNING ${link.at} is ${link.problem}; deploy only writes ~/.claude, so this account keeps its own copy — merge or copy it by hand`)
+        continue
+      }
       console.log(`${account.id}: link ${link.at} -> ${link.want}${dryRun ? ' (dry run)' : ''}`)
       if (!dryRun) fs.symlinkSync(link.want, link.at)
     }

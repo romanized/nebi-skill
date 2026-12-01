@@ -1,11 +1,13 @@
 ---
 name: codex-browser
-description: "Drive any Chrome profile or Chromium browser that has the ChatGPT extension, plus macOS desktop apps, from any Claude Code session on either Claude account, sub-agents included, through the codex-browser MCP server (Codex's computer-use runtime). Use for logged-in browser work, several browsers or profiles at once, parallel browser work across sessions, file uploads, downloads, iframes and JS dialogs, or whenever Claude in Chrome is on the wrong account, busy in another session, or stops for approval prompts. Not for scraping public pages at volume (scrapling-official) or social media data (TikHub)."
+description: "PARKED while Codex is parked — do not use; logged-in browser work goes to the project's agent Chrome through the chrome-devtools MCP. Revival-only master. When revived: drive any Chrome profile or Chromium browser that has the ChatGPT extension, plus macOS desktop apps, from any Claude Code session on either Claude account, sub-agents included, through the codex-browser MCP server (Codex's computer-use runtime). Use for logged-in browser work, several browsers or profiles at once, parallel browser work across sessions, file uploads, downloads, iframes and JS dialogs, or whenever Claude in Chrome is on the wrong account, busy in another session, or stops for approval prompts. Not for scraping public pages at volume (scrapling-official) or social media data (TikHub)."
 ---
 
 # Codex browser
 
-The `codex-browser` MCP server runs Codex's computer-use runtime for Claude. Its one working tool, `mcp__codex-browser__js`, runs JavaScript in a persistent REPL that has the `cua` API. No Claude account is involved, so every session and sub-agent can use it at the same time, each with its own tabs, and there is no per-action approval popup. The first call in a session also returns the runtime's own API reference. It needs ChatGPT.app installed and running, signed in to any ChatGPT account (a free one is enough: no OpenAI model runs), even while Codex is parked.
+**Parked while Codex is parked** (ChatGPT.app 26.1117 locked its runtime to OpenAI's own app). Do not use it: logged-in browser work goes to the project's agent Chrome through the chrome-devtools MCP. This master — and the evals under `evals/` — are kept for a revival only.
+
+The `codex-browser` MCP server runs Codex's computer-use runtime for Claude. Its one working tool, `mcp__codex-browser__js`, runs JavaScript in a persistent REPL that has the `cua` API. No Claude account is involved, so every session and sub-agent can use it at the same time, each with its own tabs, and there is no per-action approval popup. The first call in a session also returns the runtime's own API reference. It needs ChatGPT.app installed and running, signed in to any ChatGPT account (a free one is enough: no OpenAI model runs).
 
 ## Start
 
@@ -17,7 +19,7 @@ const tab = await browser.tabs.new()
 await tab.goto("https://…")
 ```
 
-The session-start Browser line names the project's browser: `cua.getBrowser({ extensionInstanceId: "<id>" })`. Use another one when Nebi asks for it. Browsers are told apart only by `metadata.extensionInstanceId`; names repeat. To map a new id to its Chrome profile, find which `~/Library/Application Support/Google/Chrome/<profile>/Local Extension Settings/hehggadaopoacecdllhhajmbjkdcmajg` holds it, then add it as `codexBrowserId` to `.claude/browser.json` or `~/.claude/nebi/browsers.json`.
+Use another browser when Nebi asks for it. Browsers are told apart only by `metadata.extensionInstanceId`; names repeat. To map a new id to its Chrome profile, find which `~/Library/Application Support/Google/Chrome/<profile>/Local Extension Settings/hehggadaopoacecdllhhajmbjkdcmajg` holds it, then add it as `codexBrowserId` to `.claude/browser.json` or `~/.claude/nebi/browsers.json`.
 
 Each call times out after 30 s. Pass `timeout_ms` (up to 120000) for slow steps, and keep each call to one step so you can check the page between steps.
 

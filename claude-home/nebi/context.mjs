@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { HARNESS, HARNESS_HOME } from '../hooks/runtime.mjs';
+import { HARNESS, HARNESS_HOME, locked } from '../hooks/runtime.mjs';
 
 export const STORE = path.join(path.dirname(HARNESS_HOME), '.agents', 'nebi');
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -32,20 +32,6 @@ function write(file, value) {
     fs.writeFileSync(temporary, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
     fs.renameSync(temporary, file);
   } finally { fs.rmSync(temporary, { force: true }); }
-}
-function locked(file, action) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const lock = `${file}.lock`;
-  let fd;
-  try { fd = fs.openSync(lock, 'wx', 0o600); }
-  catch (error) {
-    if (error.code === 'EEXIST') throw new Error(`Context is being updated: ${lock}. No checkpoint changed. Retry after the other writer finishes; if it crashed, inspect the lock's PID before removing it.`);
-    throw error;
-  }
-  try {
-    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, startedAt: now() }));
-    return action();
-  } finally { fs.closeSync(fd); fs.rmSync(lock, { force: true }); }
 }
 // Identity decides which project a session belongs to, so it gets more time
 // than the fact reads, which degrade to unknown and share one budget. Together
@@ -167,6 +153,9 @@ export function save(options, input) {
   }
   if (input.notes !== undefined && typeof input.notes !== 'string') throw new Error('notes must be a string.');
   register(scope);
+  // Facts spawn git, so they are read before the lock: the critical section
+  // stays a plain read-modify-write (observe() already does it this way).
+  const snapshot = facts(scope.project);
   return locked(scope.file, () => {
     const old = read(scope.file);
     const revision = old === null ? null : hash(old);
@@ -181,7 +170,7 @@ export function save(options, input) {
     }
     const checkpoint = {
       version: 1, projectId: scope.project.id, taskId: scope.taskId,
-      checkout: scope.project.checkout, ...facts(scope.project),
+      checkout: scope.project.checkout, ...snapshot,
       goal: input.goal, lastState: input.lastState, nextStep: input.nextStep,
       notes: input.notes ?? previous?.notes ?? '', status, updatedAt: now(), author: HARNESS,
     };

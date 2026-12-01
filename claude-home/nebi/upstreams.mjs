@@ -492,7 +492,8 @@ async function docsMain() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node builds import.meta.url with fs.realpathSync, so the entry check must too.
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const fail = (err) => { console.error(`upstreams: ${err.message}`); process.exitCode = 1; };
   if (flag('--mark-reviewed') && !flag('--docs')) fail(new Error('--mark-reviewed only works with --docs'));
   else if (flag('--docs')) docsMain().catch(fail);

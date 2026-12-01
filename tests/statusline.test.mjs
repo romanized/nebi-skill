@@ -316,3 +316,165 @@ test('garbled, synthetic, sidechain and cut-off lines are skipped; only the tail
   const long = transcript(reply(10 * MIN, { m5: 800 }), big, reply(4 * MIN - HALF));
   assert.equal(plain(run(dir, { transcript_path: long })), 'A · cache 56m');
 });
+
+// --- direct waitingPeers() probes: a fixed clock pins the exact staleness edges ---
+import { pathToFileURL } from 'node:url';
+
+// Import the module with a patched homedir and process.exit (hooks.test.mjs pattern),
+// then call the exported waitingPeers(home, ownId, now) with an explicit now.
+function waitingPeersDirect(homeDir, ownId, now) {
+  const target = pathToFileURL(statusline).href;
+  const bootstrap = [
+    "import os from 'node:os';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `os.homedir = () => ${JSON.stringify(homeDir)};`,
+    'syncBuiltinESMExports();',
+    'process.exit = (code = 0) => { process.exitCode = code; };',
+    `const mod = await import(${JSON.stringify(target)});`,
+    `process.stderr.write(JSON.stringify([...mod.waitingPeers(${JSON.stringify(homeDir)}, ${JSON.stringify(ownId)}, ${JSON.stringify(now)})]));`,
+  ].join('\n');
+  const env = { ...process.env, HOME: homeDir, USERPROFILE: homeDir };
+  delete env.CLAUDE_CONFIG_DIR;
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+    input: '{}', encoding: 'utf8', cwd: temp, env,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stderr);
+}
+
+test('waitingPeers at the exact staleness edges: mod 90s, hook 12h, hold 15m live; 1 ms over all stale', () => {
+  const dir = home();
+  const now = 1_800_000_000_000; // fixed clock: no race with the child's Date.now()
+  const file = (name, data) => write(path.join(dir, '.claude/nebi/beacons', name), data);
+  file('edge-mod.json', { version: 2, writer: 'mod', sessionId: 'edge-mod', kind: 'need', heartbeatAt: now - 90_000 });
+  file('over-mod.json', { version: 2, writer: 'mod', sessionId: 'over-mod', kind: 'need', heartbeatAt: now - 90_001 });
+  file('edge-hook.json', { version: 2, writer: 'hook', sessionId: 'edge-hook', kind: 'need', updatedAt: now - 12 * 3_600_000 });
+  file('over-hook.json', { version: 2, writer: 'hook', sessionId: 'over-hook', kind: 'need', updatedAt: now - 12 * 3_600_000 - 1 });
+  // a v1 file counts as a mod file: heartbeatAt is required, updatedAt alone is not enough
+  file('v1-no-heartbeat.json', { version: 1, sessionId: 'v1-no-heartbeat', kind: 'need', updatedAt: now });
+  // a hook file requires updatedAt; heartbeatAt alone does not make it live
+  file('hook-no-updated.json', { version: 2, writer: 'hook', sessionId: 'hook-no-updated', kind: 'need', heartbeatAt: now });
+  file('edge-hold.hold.json', { version: 1, sessionId: 'edge-hold', heldAt: now - 15 * 60_000 });
+  file('over-hold.hold.json', { version: 1, sessionId: 'over-hold', heldAt: now - 15 * 60_000 - 1 });
+  // holds are v1-only: a version 2 hold never counts
+  file('v2-hold.hold.json', { version: 2, sessionId: 'v2-hold', heldAt: now });
+  // the own session never waits on itself
+  file(`${OWN}.json`, { version: 2, writer: 'mod', sessionId: OWN, kind: 'need', heartbeatAt: now });
+  file(`${OWN}.hold.json`, { version: 1, sessionId: OWN, heldAt: now });
+  assert.deepEqual(waitingPeersDirect(dir, OWN, now).sort(), ['edge-hold', 'edge-hook', 'edge-mod']);
+  // a clock far past every heartbeat: nothing waits at all
+  assert.deepEqual(waitingPeersDirect(dir, OWN, now + 365 * 24 * 3_600_000), []);
+});
+
+test('waitingPeers skips empty ids, non-json names, oversized files and id mismatches; a missing folder is empty', () => {
+  const dir = home();
+  const now = 1_800_000_000_000;
+  const beacons = path.join(dir, '.claude/nebi/beacons');
+  write(path.join(beacons, '.json'), { version: 2, writer: 'mod', sessionId: '', kind: 'need', heartbeatAt: now });
+  write(path.join(beacons, '.hold.json'), { version: 1, sessionId: '', heldAt: now });
+  write(path.join(beacons, 'notes.txt'), 'kind: need');
+  // over the 64 KB read cap: ignored like a garbled file
+  write(path.join(beacons, 'big.json'), { version: 2, writer: 'mod', sessionId: 'big', kind: 'need', heartbeatAt: now, pad: 'x'.repeat(70 * 1024) });
+  write(path.join(beacons, 'mismatch.json'), { version: 2, writer: 'mod', sessionId: 'someone-else', kind: 'need', heartbeatAt: now });
+  write(path.join(beacons, 'live.json'), { version: 2, writer: 'mod', sessionId: 'live', kind: 'need', heartbeatAt: now });
+  assert.deepEqual(waitingPeersDirect(dir, OWN, now), ['live']);
+  // no beacon folder at all
+  const bare = path.join(temp, `h${count++}`);
+  fs.mkdirSync(bare, { recursive: true });
+  assert.deepEqual(waitingPeersDirect(bare, OWN, now), []);
+  // the beacon path is a file, not a folder
+  const asFile = path.join(temp, `h${count++}`);
+  write(path.join(asFile, '.claude/nebi/beacons'), 'not a folder');
+  assert.deepEqual(waitingPeersDirect(asFile, OWN, now), []);
+});
+
+test('a missing beacon folder, or one that is a file, still renders the line with exit 0', () => {
+  const bare = path.join(temp, `h${count++}`);
+  fs.mkdirSync(bare, { recursive: true });
+  assert.equal(plain(run(bare, { model: { display_name: 'Opus 5.5' } })), 'A · Opus 5.5');
+  const asFile = path.join(temp, `h${count++}`);
+  write(path.join(asFile, '.claude/nebi/beacons'), 'not a folder');
+  assert.equal(plain(run(asFile, { model: { display_name: 'Opus 5.5' } })), 'A · Opus 5.5');
+});
+
+test('a beacon file over 64 KB is ignored, a normal one beside it still counts', () => {
+  const dir = home();
+  const now = Date.now();
+  beacon(dir, 'big', { cwd: '/w/big', kind: 'need', updatedAt: now, heartbeatAt: now, pad: 'x'.repeat(70 * 1024) });
+  beacon(dir, 'ok', { cwd: '/w/ok', kind: 'need', updatedAt: now, heartbeatAt: now });
+  assert.equal(run(dir, {}), `1 waiting · ${A}`);
+});
+
+test('a hostile account label is sanitized: SGR/OSC/control stripped, truncated at 24 points, no background', () => {
+  const dir = home();
+  write(path.join(dir, '.agents/nebi/accounts.json'), { version: 1, accounts: {
+    a: { label: '\x1b[41;1mRed\x1b[0mButton\u200D\u0001\x1b]8;;https://evil.example\x07link\x1b]8;;\x07', configDir: null },
+    b: { label: 'b'.repeat(30), configDir: '~/.claude-max2' },
+    c: { label: 'c'.repeat(24), configDir: '~/.claude-c' },
+    d: { label: 42, configDir: '~/.claude-d' },
+    e: 'not an object',
+  } });
+  const out = run(dir, {});
+  assert.equal(out, BOLD('RedButtonlink'), JSON.stringify(out));
+  assert.doesNotMatch(out, BACKGROUND);
+  assert.doesNotMatch(out, /evil\.example/);
+  const on = (folder) => run(dir, {}, { env: { CLAUDE_CONFIG_DIR: folder } });
+  // 30 code points truncate to 23 plus the ellipsis; exactly 24 stay whole
+  assert.equal(on(path.join(dir, '.claude-max2')), BOLD('b'.repeat(23) + '…'));
+  assert.equal(on(path.join(dir, '.claude-c')), BOLD('c'.repeat(24)));
+  // a non-string label falls back to the id uppercased
+  assert.equal(plain(on(path.join(dir, '.claude-d'))), 'D');
+  // a non-object entry is skipped; the folder name still says which one it is
+  assert.equal(plain(on(path.join(dir, '.claude-e'))), 'e');
+});
+
+test('an accounts list over 64 KB falls back to the built-in A/B pair', () => {
+  const dir = home();
+  write(path.join(dir, '.agents/nebi/accounts.json'), JSON.stringify({ accounts: { a: { label: 'Real' } }, pad: 'x'.repeat(70 * 1024) }));
+  assert.equal(plain(run(dir, {})), 'A');
+  assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: '~/.claude-max2' } })), 'B');
+});
+
+test('ctx colour thresholds: green under 55, yellow 55-74, red from 75, after rounding', () => {
+  const dir = home();
+  const ctx = (p) => run(dir, { context_window: { used_percentage: p } });
+  assert.equal(ctx(54), `${A} · \x1b[32mctx 54%\x1b[0m`);
+  assert.equal(ctx(54.5), `${A} · \x1b[33mctx 55%\x1b[0m`); // rounds up into yellow
+  assert.equal(ctx(55), `${A} · \x1b[33mctx 55%\x1b[0m`);
+  assert.equal(ctx(74), `${A} · \x1b[33mctx 74%\x1b[0m`);
+  assert.equal(ctx(75), `${A} · \x1b[31mctx 75%\x1b[0m`);
+  assert.equal(ctx(100), `${A} · \x1b[31mctx 100%\x1b[0m`);
+});
+
+test('the branch also reads from cwd, and survives a non-string dir, a git-less PATH and a detached HEAD', () => {
+  const dir = home();
+  const repo = gitRepo('cwd-repo', 'trunk');
+  assert.equal(plain(run(dir, { cwd: repo })), 'A · ⎇ trunk');
+  // a non-string current_dir: the git step fails silently, the line is intact
+  assert.equal(plain(run(dir, { workspace: { current_dir: 7 } })), 'A');
+  // git missing from PATH: same, still exit 0
+  const out = run(dir, { workspace: { current_dir: repo } }, { env: { PATH: path.join(temp, 'no-such-bin') } });
+  assert.equal(plain(out), 'A');
+  // a detached HEAD reports plainly as HEAD
+  const det = gitRepo('detached-repo', 'main');
+  spawnSync('git', ['checkout', '-q', '--detach'], { cwd: det });
+  assert.equal(plain(run(dir, { workspace: { current_dir: det } })), 'A · ⎇ HEAD');
+});
+
+test('CLAUDE_CONFIG_DIR accepts a ~ prefix, and an unnamed .claude folder shows no account segment', () => {
+  const dir = home();
+  assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: '~/.claude-max2' } })), 'B');
+  write(path.join(dir, '.agents/nebi/accounts.json'), { version: 1, accounts: { b: { label: 'Bee', configDir: '~/.claude-max2' } } });
+  assert.equal(plain(run(dir, { model: { display_name: 'Opus 5.5' } }, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude') } })), 'Opus 5.5');
+});
+
+test('spawned alone with no stdin at all: still exit 0 and the plain account', () => {
+  const dir = home();
+  const env = { ...process.env, HOME: dir, USERPROFILE: dir };
+  delete env.CLAUDE_CONFIG_DIR;
+  for (const options of [{}, { stdio: ['ignore', 'pipe', 'pipe'] }]) {
+    const result = spawnSync(process.execPath, [statusline], { encoding: 'utf8', cwd: temp, env, ...options });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(plain(result.stdout), 'A');
+  }
+});

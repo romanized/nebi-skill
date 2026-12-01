@@ -3590,7 +3590,7 @@
       "decision": "2026-11-25 (1oneam-project, user asked for more of the popular Google skills): INSTALL, global (web perf and a11y work recurs across projects). Pinned to tag chrome-devtools-mcp-v1.13.0, matching the registered MCP 1.13.0. Apache-2.0. Read at pin: SKILL.md plus references only (JS snippets for evaluate_script); no scripts, hooks or allowed-tools, nothing phones home. Copied from the reviewed checkout instead of the skills CLI. Skipped chrome-devtools-cli and cookie-debugging (not asked). memory-leak-debugging needs the MCP's --memoryDebugging flag, which the current registration does not pass.",
       "why": "Google's own workflows for the chrome-devtools MCP: LCP subpart diagnosis, a11y tree checks, heap snapshot diffing, MCP setup failures.",
       "use_when": "Debugging LCP, accessibility or memory leaks on a live page through the chrome-devtools MCP, or when that MCP fails to start or connect.",
-      "localEdits": "none (folders match the upstream trees; licence recorded here, not copied). chrome-devtools says the browser uses a persistent profile; our registration runs --isolated, which wins."
+      "localEdits": "none (folders match the upstream trees; licence recorded here, not copied). chrome-devtools says the browser uses a persistent profile; our registration runs --browserUrl against the project's agent Chrome (agent-browser-mcp.mjs), so the MCP drives that logged-in profile; --isolated is the fallback only on a machine without agent browsers."
     },
     {
       "name": "addyosmani/web-quality-skills",

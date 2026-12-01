@@ -112,7 +112,7 @@ test('the Stop hook records agent concessions once, and nothing for ordinary rep
 });
 
 test('redaction keeps repo links whole and masks keys and phone numbers, not dates', () => {
-  const text = redact('integrate https://github.com/coreyhaines31/marketingskills and skills.sh/anthropics/skills today 2026-09-22; key AKIAABCDEFGHIJKLMNOP; call +31 6 12345678 or 0612345678');
+  const text = redact('integrate https://github.com/coreyhaines31/marketingskills and skills.sh/anthropics/skills today 2026-09-22; key AKIAABCDEFGHIJKLMNOP; call +31 6 12345678 or 0612345678'); // secret-guard: allow (fake key for this redaction test)
   assert.match(text, /https:\/\/github\.com\/coreyhaines31\/marketingskills/);
   assert.match(text, /skills\.sh\/anthropics\/skills/);
   assert.match(text, /2026-09-22/);
@@ -164,4 +164,324 @@ test('harness-injected notifications and reminders are not the user\'s words', (
   submit(home, `${note}\nI already told you to keep the header`);
   const [line] = fs.readFileSync(inbox, 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(line.text, 'I already told you to keep the header');
+});
+
+// ---------------------------------------------------------------------------
+// Appended coverage: classify/redact edge inputs, payload variants, the exact
+// JSONL record shape, fail-safe paths, and direct recordConcession /
+// recentComplaints branches. INBOX is bound at import time, so every function
+// that touches it runs in a child with a fake homedir (same bootstrap as
+// submit() above); classify/redact are pure and stay in-process.
+// ---------------------------------------------------------------------------
+
+const realTemp = fs.realpathSync(temp);
+const inboxOf = (home) => path.join(home, '.agents', 'nebi', 'feedback', 'inbox.jsonl');
+const readInbox = (home) => fs.readFileSync(inboxOf(home), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+
+function callCapture(home, expr, env = {}) {
+  const target = pathToFileURL(path.join(root, 'claude-home/hooks/feedback-capture.mjs')).href;
+  const bootstrap = [
+    "import os from 'node:os';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `os.homedir = () => ${JSON.stringify(home)};`,
+    'syncBuiltinESMExports();',
+    `const mod = await import(${JSON.stringify(target)});`,
+    `process.stdout.write(JSON.stringify((${expr})));`,
+  ].join('\n');
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+    encoding: 'utf8',
+    env: { ...process.env, NEBI_FEEDBACK_CAPTURE: '', TE_SIDECALL: '', NEBI_EVAL: '', ...env },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+function submitPayload(home, payload, env = {}) {
+  const target = pathToFileURL(path.join(root, 'claude-home/hooks/feedback-capture.mjs')).href;
+  const bootstrap = [
+    "import os from 'node:os';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `os.homedir = () => ${JSON.stringify(home)};`,
+    'syncBuiltinESMExports();',
+    `process.argv[1] = ${JSON.stringify(fileURLToPath(target))};`,
+    `await import(${JSON.stringify(target)});`,
+  ].join('\n');
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+    input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+    encoding: 'utf8',
+    env: { ...process.env, NEBI_FEEDBACK_CAPTURE: '', ...env },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '', 'capture must add nothing to the model context');
+  return result;
+}
+
+test('classify returns null for non-string, empty and unicode-only prompts, and reads pasted/unclosed blocks', () => {
+  for (const bad of [null, undefined, 42, true, ['why did you skip it?'], { prompt: 'still broken' }]) {
+    assert.equal(classify(bad), null, String(bad));
+  }
+  assert.equal(classify(''), null);
+  assert.equal(classify('   \n\t  '), null);
+  assert.equal(classify('🎉🎉🎉'), null);
+  assert.equal(classify('nog steeds niet, waarom doe je dat?'), 'complaint', 'a unicode complaint still matches');
+  assert.equal(classify('🔥 why did you break it 🔥'), 'complaint');
+  assert.equal(classify('<task-notification>why did you skip it'), null, 'an unclosed harness block runs to the end');
+  assert.equal(classify('<pasted_content>\nwhy did you skip it\n</pasted_content>'), null, 'pasted content is not the user');
+  assert.equal(classify('<pasted_content>x</pasted_content>why did you skip it'), 'complaint');
+});
+
+test('classify reads only the opening and closing 600 chars of prompts over 1500 chars', () => {
+  const mid = `${'x'.repeat(700)} `;
+  const complaint = 'why did you skip it?';
+  const at1500 = mid + complaint + 'y'.repeat(1500 - mid.length - complaint.length);
+  assert.equal(at1500.length, 1500);
+  assert.equal(classify(at1500), 'complaint', 'exactly 1500 chars is not truncated');
+  assert.equal(classify(`${at1500}y`), null, 'a complaint in the truncated middle of 1501 chars is missed');
+  assert.equal(classify(`${complaint} ${'z'.repeat(2000)}`), 'complaint', 'the opening edge is read');
+  assert.equal(classify(`${'z'.repeat(2000)} ${complaint}`), 'complaint', 'the closing edge is read');
+});
+
+test('redact caps at 500 chars, keeps long repo links whole and masks every token shape', () => {
+  assert.equal(redact('word '.repeat(200)).length, 500, 'output is capped at 500 chars');
+  const link = 'https://github.com/owner/abcdefghijklmnopqrstuvwxyz0123456789';
+  const kept = redact(`install ${link} now`);
+  assert.ok(kept.includes(link), 'a 36-char repo name stays part of the kept link, not a [secret]');
+  assert.doesNotMatch(kept, /\[secret\]/);
+  for (const token of ['sk-abcdefghijklmnop', 'pk_live_abcdefghijklmnop1234', 'ghp_abcdefghijklmnopqrstuvwx', 'xoxb-abcdefghijklmnop-123', 'AKIAIOSFODNN7EXAMPLE', 'abcdefghijklmnopqrstuvwxyz123456']) { // secret-guard: allow (fake tokens for the redaction test)
+    const masked = redact(`leaked ${token} here`);
+    assert.doesNotMatch(masked, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), token);
+    assert.match(masked, /\[secret\]/, token);
+  }
+});
+
+test('submit accepts the codex user_prompt field, writes the exact JSONL shape and never blocks on bad input', () => {
+  const home = path.join(temp, 'shape-home');
+  submitPayload(home, { session_id: 'sess-9', cwd: '/work/x', prompt: 'why did you skip it?' });
+  const [rec] = readInbox(home);
+  assert.deepEqual(Object.keys(rec).sort(), ['cwd', 'harness', 'kind', 'session', 'text', 'ts']);
+  assert.equal(rec.harness, 'claude');
+  assert.equal(rec.session, 'sess-9');
+  assert.equal(rec.cwd, '/work/x');
+  assert.equal(rec.kind, 'complaint');
+  assert.equal(rec.text, 'why did you skip it?');
+  assert.ok(!Number.isNaN(Date.parse(rec.ts)), 'ts is an ISO timestamp');
+  assert.equal('links' in rec, false, 'no links key without named repos');
+
+  const noFields = path.join(temp, 'nofields-home');
+  submitPayload(noFields, { prompt: 'still broken' });
+  const [bare] = readInbox(noFields);
+  assert.equal(bare.session, null, 'missing session_id records null');
+  assert.equal(bare.cwd, null, 'missing cwd records null');
+
+  const codex = path.join(temp, 'codex-home');
+  submitPayload(codex, { user_prompt: "that's not what I asked", session_id: 's', cwd: '/w' });
+  assert.equal(readInbox(codex)[0].kind, 'complaint', 'the codex user_prompt field is read');
+
+  const noPrompt = path.join(temp, 'noprompt-home');
+  submitPayload(noPrompt, { session_id: 's', cwd: '/w' });
+  assert.equal(fs.existsSync(inboxOf(noPrompt)), false, 'a payload without a prompt writes nothing');
+
+  const evalHome = path.join(temp, 'eval-home');
+  submitPayload(evalHome, { prompt: 'why did you skip it?', session_id: 's', cwd: '/w' }, { NEBI_EVAL: '1' });
+  assert.equal(fs.existsSync(inboxOf(evalHome)), false, 'an eval run records nothing');
+
+  const badHome = path.join(temp, 'badstdin-home');
+  submitPayload(badHome, 'not json{');
+  assert.equal(fs.existsSync(inboxOf(badHome)), false, 'malformed stdin is swallowed by the fail-safe');
+});
+
+test('append survives a corrupt last inbox line and fails safe when the inbox path is blocked', () => {
+  const home = path.join(temp, 'corrupt-home');
+  fs.mkdirSync(path.dirname(inboxOf(home)), { recursive: true });
+  fs.writeFileSync(inboxOf(home), 'not json\n');
+  submit(home, 'why did you skip it?');
+  const raw = fs.readFileSync(inboxOf(home), 'utf8').trim().split('\n');
+  assert.equal(raw[0], 'not json');
+  assert.equal(JSON.parse(raw[1]).kind, 'complaint', 'a corrupt last line disables dedupe but not appends');
+
+  const blocked = path.join(temp, 'blocked-home');
+  fs.mkdirSync(blocked, { recursive: true });
+  fs.writeFileSync(path.join(blocked, '.agents'), 'a file, not a directory');
+  submit(blocked, 'why did you skip it?'); // still exit 0 with empty stdout, asserted inside submit()
+  assert.equal(fs.existsSync(inboxOf(blocked)), false);
+});
+
+test('recordConcession reads both payload spellings, masks and truncates, and honors every opt-out', () => {
+  const home = path.join(temp, 'concede-home');
+  const concede = (input, env = {}) => callCapture(home,
+    `(() => { mod.recordConcession(${JSON.stringify(input)}); return 'ok'; })()`, env);
+  concede({ session_id: 's1', cwd: '/w', lastAssistantMessage: 'My fault, I skipped it.' });
+  for (const text of ["Fair, I'll fix it", "That's on me, sorry", 'I was wrong about the cache', 'Good catch, updating now', "You're correct, my bad"]) {
+    concede({ session_id: 's1', cwd: '/w', last_assistant_message: text });
+  }
+  concede({ session_id: 's1', cwd: '/w', last_assistant_message: 'You are wrong about that' });
+  concede({ session_id: 's1', cwd: '/w', last_assistant_message: { text: "You're right" } });
+  concede({ session_id: 's1', cwd: '/w', last_assistant_message: 42 });
+  assert.deepEqual(readInbox(home).map((l) => [l.kind, l.text]), [
+    ['concession', 'My fault, I skipped it.'],
+    ['concession', "Fair, I'll fix it"],
+    ['concession', "That's on me, sorry"],
+    ['concession', 'I was wrong about the cache'],
+    ['concession', 'Good catch, updating now'],
+    ['concession', "You're correct, my bad"],
+  ], 'every concession prefix records; non-concessions and non-strings do not');
+
+  const longHome = path.join(temp, 'concede-long');
+  const longMsg = `You're right — ${'detail '.repeat(60)}`;
+  callCapture(longHome, `(() => { mod.recordConcession(${JSON.stringify({ session_id: 's', cwd: '/w', last_assistant_message: longMsg })}); return 'ok'; })()`);
+  assert.equal(readInbox(longHome)[0].text.length, 200, 'a concession is cut at 200 chars');
+
+  const secretHome = path.join(temp, 'concede-secret');
+  callCapture(secretHome, `(() => { mod.recordConcession(${JSON.stringify({ session_id: 's', cwd: '/w', last_assistant_message: "You're right, I leaked sk-abcdefghijklmnop1234 in the log" })}); return 'ok'; })()`);
+  const [secret] = readInbox(secretHome);
+  assert.match(secret.text, /\[secret\]/);
+  assert.doesNotMatch(secret.text, /sk-abcdef/, 'secrets inside a concession are masked');
+
+  for (const [name, env] of [['off', { NEBI_FEEDBACK_CAPTURE: 'off' }], ['sidecall', { TE_SIDECALL: '1' }], ['eval', { NEBI_EVAL: '1' }]]) {
+    const quiet = path.join(temp, `concede-${name}`);
+    callCapture(quiet, `(() => { mod.recordConcession(${JSON.stringify({ session_id: 's', cwd: '/w', last_assistant_message: "You're right" })}); return 'ok'; })()`, env);
+    assert.equal(fs.existsSync(inboxOf(quiet)), false, `${name} silences recordConcession too`);
+  }
+});
+
+test('the Stop hook never blocks when the concession append fails', () => {
+  const home = path.join(temp, 'stop-blocked');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, '.agents'), 'a file, not a directory');
+  const stop = pathToFileURL(path.join(root, 'claude-home/hooks/verify-before-stop.mjs')).href;
+  const bootstrap = [
+    "import os from 'node:os';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `os.homedir = () => ${JSON.stringify(home)};`,
+    'syncBuiltinESMExports();',
+    'process.exit = (code = 0) => { process.exitCode = code; };',
+    `await import(${JSON.stringify(stop)});`,
+  ].join('\n');
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+    input: JSON.stringify({ session_id: 's9', cwd: '/work/site', last_assistant_message: "You're right, I skipped it." }),
+    encoding: 'utf8',
+    env: { ...process.env, NEBI_FEEDBACK_CAPTURE: '' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  if (result.stdout.trim()) {
+    const out = JSON.parse(result.stdout);
+    assert.equal(out.hookSpecificOutput?.permissionDecision, undefined, 'the stop hook never emits a block decision');
+  }
+});
+
+test('recentComplaints applies the 7-day boundary, newest-first sort and limit, skips corrupt lines and guards sibling paths', () => {
+  const home = path.join(temp, 'recent-home');
+  fs.mkdirSync(path.dirname(inboxOf(home)), { recursive: true });
+  const shop = path.join(realTemp, 'rc-shop');
+  fs.mkdirSync(shop, { recursive: true });
+  const checkout = fs.realpathSync(shop);
+  const now = Date.UTC(2026, 8, 27, 12, 0, 0);
+  const DAY = 86_400_000;
+  const at = (msAgo) => new Date(now - msAgo).toISOString();
+  const entry = (ts, cwd, text, kind = 'complaint') => JSON.stringify({ ts, harness: 'claude', session: 's', cwd, kind, text });
+  const project = { checkout, isGit: true };
+  const call = (proj = project, n = now) => callCapture(home, `mod.recentComplaints(${JSON.stringify(proj)}, ${n})`);
+  const write = (lines) => fs.writeFileSync(inboxOf(home), `${lines.join('\n')}\n`);
+
+  write([
+    entry(at(7 * DAY), shop, 'exactly seven days old'),
+    entry(at(7 * DAY + 1), shop, 'one ms too old'),
+    entry('garbage-ts', shop, 'unparseable timestamp'),
+    entry(at(1000), `${shop}-evil`, 'sibling prefix must not match'),
+    entry(at(1000), shop, 'why did you skip it?'),
+    entry(at(2000), shop, 'still broken'),
+    'not json{',
+    entry(at(500), shop, "You're right, my fault", 'concession'),
+    entry(at(500), 42, 'non-string cwd'),
+    entry(at(500), shop, undefined),
+  ]);
+  assert.deepEqual(call(), [
+    '2026-09-27: why did you skip it?',
+    '2026-09-27: still broken',
+    '2026-09-20: exactly seven days old',
+  ], 'newest first; exactly 7 days old is included, 7d+1ms and noise are not');
+
+  write([
+    entry(at(1000), shop, 'why did you skip it?'),
+    entry(at(2000), shop, 'still broken'),
+    entry(at(7 * DAY), shop, 'exactly seven days old'),
+    entry(at(300), shop, 'the newest one'),
+  ]);
+  assert.deepEqual(call().map((l) => l.split(': ')[1]), ['the newest one', 'why did you skip it?', 'still broken'],
+    'the limit keeps the 3 newest and drops the oldest');
+
+  write([entry(at(1000), shop, 'root itself'), entry(at(900), path.join(shop, 'sub'), 'subdir complaint')]);
+  assert.deepEqual(call({ checkout, isGit: false }), ['2026-09-27: root itself'], 'without a repo only the exact cwd counts');
+  assert.deepEqual(call({ checkout, isGit: true }), ['2026-09-27: subdir complaint', '2026-09-27: root itself'], 'with a repo subdirectories count');
+
+  assert.deepEqual(call({ isGit: true }), [], 'a project without a checkout yields nothing');
+  assert.deepEqual(callCapture(home, `mod.recentComplaints(null, ${now})`), [], 'a null project yields nothing');
+  assert.deepEqual(callCapture(path.join(temp, 'recent-missing'), `mod.recentComplaints(${JSON.stringify(project)}, ${now})`), [], 'a missing inbox fails open');
+  const dirHome = path.join(temp, 'recent-dir');
+  fs.mkdirSync(inboxOf(dirHome), { recursive: true });
+  assert.deepEqual(callCapture(dirHome, `mod.recentComplaints(${JSON.stringify(project)}, ${now})`), [], 'an unreadable inbox fails open');
+});
+
+test('recentComplaints resolves symlinked cwds and re-checks harness-block text as a complaint', () => {
+  const now = Date.UTC(2026, 8, 27, 12, 0, 0);
+  const at = (h) => new Date(now - h * 3_600_000).toISOString();
+  const entry = (ts, cwd, text) => JSON.stringify({ ts, harness: 'claude', session: 's', cwd, kind: 'complaint', text });
+  const realDir = path.join(realTemp, 'rc-real');
+  fs.mkdirSync(realDir, { recursive: true });
+  const project = { checkout: realDir, isGit: true };
+
+  if (process.platform !== 'win32') {
+    const home = path.join(temp, 'recent-symlink');
+    fs.mkdirSync(path.dirname(inboxOf(home)), { recursive: true });
+    const linkDir = path.join(realTemp, 'rc-link');
+    fs.symlinkSync(realDir, linkDir, 'dir');
+    fs.writeFileSync(inboxOf(home), `${entry(at(1), linkDir, 'why did you skip it?')}\n`);
+    assert.deepEqual(callCapture(home, `mod.recentComplaints(${JSON.stringify(project)}, ${now})`),
+      ['2026-09-27: why did you skip it?'], 'the entry cwd is resolved through its symlink');
+  }
+
+  const blockHome = path.join(temp, 'recent-blocks');
+  fs.mkdirSync(path.dirname(inboxOf(blockHome)), { recursive: true });
+  fs.writeFileSync(inboxOf(blockHome), [
+    entry(at(1), realDir, '<task-notification><result>noise</result></task-notification>why did you skip the theme?'),
+    entry(at(2), realDir, '<system-reminder>hello</system-reminder>just chatting'),
+    entry(at(3), realDir, '<task-notification>why did you skip it'),
+  ].join('\n') + '\n');
+  assert.deepEqual(callCapture(blockHome, `mod.recentComplaints(${JSON.stringify(project)}, ${now})`),
+    ['2026-09-27: why did you skip the theme?'],
+    'block text that still classifies as a complaint is shown cleaned; noise and empty remainders are dropped');
+});
+
+test('recentComplaints clips long lines on a word boundary and flattens control characters', () => {
+  const home = path.join(temp, 'recent-clip');
+  fs.mkdirSync(path.dirname(inboxOf(home)), { recursive: true });
+  const shop = path.join(realTemp, 'clip-shop');
+  fs.mkdirSync(shop, { recursive: true });
+  const checkout = fs.realpathSync(shop);
+  const now = Date.UTC(2026, 8, 27, 12, 0, 0);
+  const at = (h) => new Date(now - h * 3_600_000).toISOString();
+  const entry = (ts, text) => JSON.stringify({ ts, harness: 'claude', session: 's', cwd: shop, kind: 'complaint', text });
+  const long = `you ignored the rules and ${'verylongword '.repeat(20)}`;
+  fs.writeFileSync(inboxOf(home), `${entry(at(1), long)}\n${entry(at(2), 'why did you\u0007skip it?')}\n`);
+  const lines = callCapture(home, `mod.recentComplaints(${JSON.stringify({ checkout, isGit: true })}, ${now})`);
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1], '2026-09-27: why did you skip it?', 'control characters are flattened to single spaces');
+  const clipped = lines[0].slice('2026-09-27: '.length);
+  assert.ok(clipped.endsWith('…') && clipped.length <= 141, clipped);
+  assert.ok(long.startsWith(`${clipped.slice(0, -1)} `), `cut on a word boundary: ${clipped}`);
+});
+
+test('named links are capped at ten and a bare repo needs a strong verb within 80 chars', () => {
+  const links = Array.from({ length: 12 }, (_, i) => `https://github.com/owner/repo${i}`);
+  const home = path.join(temp, 'cap-home');
+  submit(home, `install ${links.join(' ')}`);
+  const [rec] = readInbox(home);
+  assert.equal(rec.kind, 'named');
+  assert.equal(rec.links.length, 10, 'at most ten links are kept');
+  assert.equal(rec.links[0], links[0]);
+
+  assert.equal(classify(`install ${'filler '.repeat(20)} owner/repo`), null, 'a verb more than 80 chars before the repo is too far');
+  assert.equal(classify(`install ${'filler '.repeat(5)} owner/repo now`), 'named', 'a verb just before the repo counts');
+  assert.equal(classify('check github.com/foo/bar for me'), null, 'a bare github path is never a bare repo');
+  assert.equal(classify('integrate owner/repo.md'), null, 'file-like names are not repos');
 });

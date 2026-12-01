@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendFileSync, chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -650,4 +650,70 @@ test('session start shows recent complaints from this project only', () => {
   rmSync(inbox);
   assert.match(context(shop), /Nebi claude runtime active/);
   assert.doesNotMatch(context(shop), /Recent complaints/, 'a missing inbox is silent');
+});
+
+// One ledger folder with 1005 old ledgers and one fresh one.
+function ledgerFarm(name) {
+  const home = path.join(fixtureRoot, name);
+  const cwd = path.join(fixtureRoot, `${name}-work`);
+  mkdirSync(cwd, { recursive: true });
+  const ledgers = path.join(home, '.claude', 'nebi', 'ledgers');
+  mkdirSync(ledgers, { recursive: true });
+  const old = new Date(Date.now() - 8 * 24 * 3600_000);
+  for (let i = 0; i < 1005; i++) {
+    const file = path.join(ledgers, `old-${i}.jsonl`);
+    writeFileSync(file, '{}\n');
+    utimesSync(file, old, old);
+  }
+  writeFileSync(path.join(ledgers, 'fresh.jsonl'), '{}\n');
+  return { home, cwd, ledgers };
+}
+
+test('session end prunes every old ledger, past the first 1000 names (hooks-6)', () => {
+  const { home, cwd, ledgers } = ledgerFarm('prune-all');
+  runHook('claude-home/hooks/session-end-state.mjs', home, { cwd, session_id: 'prune' });
+  assert.deepEqual(readdirSync(ledgers), ['fresh.jsonl']);
+});
+
+test('session end prunes ledgers even when the payload cannot be read (hooks-7)', () => {
+  const { home, ledgers } = ledgerFarm('prune-broken');
+  runHook('claude-home/hooks/session-end-state.mjs', home, undefined); // empty stdin: JSON.parse fails
+  assert.deepEqual(readdirSync(ledgers), ['fresh.jsonl']);
+});
+
+test('parallel leads consuming a steer note keep exactly one archive (hooks-9)', async () => {
+  const bootstrapFor = (home) => {
+    const target = pathToFileURL(path.join(root, 'claude-home/hooks/steer-channel.mjs')).href;
+    return [
+      "import os from 'node:os';",
+      "import { syncBuiltinESMExports } from 'node:module';",
+      `os.homedir = () => ${JSON.stringify(home)};`,
+      'syncBuiltinESMExports();',
+      'process.exit = (code = 0) => { process.exitCode = code; };',
+      `await import(${JSON.stringify(target)});`,
+    ].join('\n');
+  };
+  for (let round = 0; round < 12; round++) {
+    const home = path.join(fixtureRoot, `steer-race-${round}`);
+    const nebiDir = path.join(home, '.claude', 'nebi');
+    mkdirSync(nebiDir, { recursive: true });
+    writeFileSync(path.join(nebiDir, 'STEER.md'), `note ${round}\n`);
+    const run = () => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '--eval', bootstrapFor(home)], { env: { ...process.env } });
+      let stdout = '', stderr = '';
+      child.stdout.on('data', (d) => { stdout += d; });
+      child.stderr.on('data', (d) => { stderr += d; });
+      child.on('error', reject);
+      child.on('close', (status) => resolve({ status, stdout, stderr }));
+      child.stdin.end(JSON.stringify({ tool_name: 'Bash' }));
+    });
+    const results = await Promise.all([run(), run()]);
+    for (const r of results) assert.equal(r.status, 0, r.stderr);
+    const injected = results.filter((r) => r.stdout.includes('additionalContext'));
+    assert.equal(injected.length, 1, `round ${round}: ${results.map((r) => r.stdout).join(' --- ')}`);
+    assert.equal(existsSync(path.join(nebiDir, 'STEER.md')), false, `round ${round}: the note is consumed`);
+    const consumed = path.join(nebiDir, 'STEER.consumed.md');
+    assert.equal(existsSync(consumed), true, `round ${round}: the consumed archive must survive the race`);
+    assert.equal(readFileSync(consumed, 'utf8'), `note ${round}\n`);
+  }
 });

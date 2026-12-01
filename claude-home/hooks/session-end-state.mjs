@@ -20,7 +20,7 @@ function removeHookBeacon(sessionId) {
 function pruneLedgers() {
   if (!fs.existsSync(LEDGER_DIR)) return;
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  for (const name of fs.readdirSync(LEDGER_DIR).slice(0, 1000)) {
+  for (const name of fs.readdirSync(LEDGER_DIR)) {
     if (!name.endsWith('.jsonl')) continue;
     try {
       const file = path.join(LEDGER_DIR, name);
@@ -35,7 +35,9 @@ try {
     try { removeHookBeacon(input.session_id); } catch { /* a stale hook beacon expires in 12 h */ }
     observe({ cwd: input.cwd || process.cwd(), session: input.session_id }, 'end');
   }
-  pruneLedgers();
 } catch (error) {
   process.stderr.write(`Nebi context snapshot skipped: ${error.message}\n`);
+} finally {
+  // Pruning runs even when the payload or the snapshot failed, or ledgers grow forever.
+  try { pruneLedgers(); } catch { /* pruning must never fail the hook */ }
 }

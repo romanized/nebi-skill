@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { check } from '../claude-home/hooks/kill-guard.mjs';
+import { check, problemWith } from '../claude-home/hooks/kill-guard.mjs';
 
 const HOOK = fileURLToPath(new URL('../claude-home/hooks/kill-guard.mjs', import.meta.url));
 
@@ -91,4 +91,264 @@ test('hook denies through the PreToolUse JSON contract and passes other tools', 
   assert.equal(run({ tool_name: 'Bash', tool_input: { command: 'ls -la' } }).stdout, '');
   assert.equal(run({ tool_name: 'Read', tool_input: { file_path: '/x' } }).stdout, '');
   assert.equal(spawnSync('node', [HOOK], { input: 'not json', encoding: 'utf8' }).status, 0);
+});
+
+test('only the command word is a call: arguments that name pkill are data (hooks-4)', () => {
+  for (const cmd of [
+    'grep -rn pkill .',
+    'echo pkill -f cat',
+    'grep -rn pkill --include=*.mjs .',
+    'git log --grep=pkill',
+    'man pkill',
+  ]) assert.equal(check(cmd), null, cmd);
+  // Words that lead to the command still do: `timeout 5 pkill …`, `env -i pkill …`.
+  for (const cmd of ['timeout 5 pkill -f cat', 'env -i pkill -f cat', 'xargs pkill -f cat', "timeout 5 'pkill' -f cat"]) {
+    assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+  }
+});
+
+test('shared names are blocked with -x too, and killall is inspected (hooks-5, security-6/7)', () => {
+  for (const cmd of ['pkill -x node', 'pkill -x claude', 'pkill -x ghostty', 'killall node', 'killall -9 claude', 'killall "Google Chrome"']) {
+    assert.match(check(cmd) ?? '', /too broad/, cmd);
+  }
+  assert.equal(check('pkill -x cat'), null);
+  assert.equal(check('killall my-specific-server'), null);
+});
+
+test('long -f patterns that match every session are too broad (security-8)', () => {
+  assert.match(check('pkill -f "Claude Code"') ?? '', /too broad/);
+  assert.match(check('pkill -f "$(echo claude)"') ?? '', /too broad/);
+  assert.equal(check('pkill -f "ChatGPT for Chrome chrome-extension"'), null);
+});
+
+test('quote-split names and interpreter code are scanned (security-5)', () => {
+  for (const cmd of [
+    "p'kill' -f node",
+    'pk\\ill -f node',
+    "python3 -c 'import os; os.system(\"pkill -f node\")'",
+    "node -e 'require(\"child_process\").exec(\"pkill -f node\")'",
+    "osascript -e 'do shell script \"pkill -f node\"'",
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+});
+
+test('a pgrep piped into any kill is checked, and osascript quit app on a shared app is blocked (security-9/7)', () => {
+  assert.match(check('pgrep -f cat | while read p; do kill $p; done') ?? '', /too broad/);
+  assert.match(check('pgrep -f cat | xargs kill') ?? '', /too broad/);
+  assert.equal(check('pgrep -f "vitest run" | head -3'), null);
+  assert.equal(check('pgrep -lf vitest -n'), null);
+  assert.match(check("osascript -e 'quit app \"Google Chrome\"'") ?? '', /Blocked osascript/);
+  assert.equal(check("osascript -e 'quit app \"Safari\"'"), null);
+});
+
+test('the hook gate sees through quote-split names and catches killall (security-5/7 in main)', () => {
+  const run = (command) => spawnSync('node', [HOOK], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
+  const deny = (command) => {
+    const r = run(command);
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout).hookSpecificOutput;
+  };
+  assert.equal(deny("p'kill' -f node").permissionDecision, 'deny');
+  assert.match(deny("p'kill' -f node").permissionDecisionReason, /too broad/);
+  assert.equal(deny('killall node').permissionDecision, 'deny');
+  assert.equal(run('grep -rn pkill .').stdout, '');
+  assert.equal(run('echo pkill -f cat').stdout, '');
+});
+
+test('problemWith judges a bare argument list: signals, value flags, --, empty patterns', () => {
+  // Options with no pattern at all are fine.
+  for (const args of [[], ['-9'], ['-SIGKILL'], ['-USR1'], ['-f'], ['-U'], ['-x', 'cat'],
+    ['--', '-weird-name-server'], ['-TERM', '-f', 'my-specific-server.mjs'], ['-f', 'abcde']]) {
+    assert.equal(problemWith(args), null, JSON.stringify(args));
+  }
+  // Broad patterns are named, with -f (full command line) or without (process name).
+  assert.match(problemWith(['-f', 'cat']), /pattern "cat" is too broad.*full command line/);
+  assert.match(problemWith(['--', 'cat']), /pattern "cat" is too broad.*process name/);
+  assert.match(problemWith(['-f', '--', 'cat']), /too broad/);
+  assert.match(problemWith(['-f', 'abcd']), /too broad/);
+  assert.match(problemWith(['-f', '^node$']), /too broad/, 'anchors are stripped before the checks');
+  assert.match(problemWith(['-f', 'NODE']), /too broad/, 'shared names are case-insensitive');
+  assert.match(problemWith(['-f', '--', '-x', 'cat']), /pattern "-x" is too broad/, '-- ends options, not the breadth rules');
+  assert.match(problemWith(['-f', '-9', 'cat']), /pattern "cat" is too broad/);
+  assert.match(problemWith(['-f', 'my-specific-server.mjs', '-n']), /"-n" comes after the pattern/);
+  // The export assumes an array, which is all check() ever passes it.
+  assert.throws(() => problemWith(), TypeError);
+  assert.throws(() => problemWith('pkill -f cat'), TypeError);
+});
+
+test('breadth boundaries through check: 5 chars pass, 4 fail, shared names and anchors fail', () => {
+  for (const cmd of [
+    'pkill -f abcde',
+    'pkill -f "node server.js"',
+    'pkill -x cat',
+    'pkill -xf cat',
+    'pkill -x -f cat',
+    'pkill -TERM -f "my-specific-server.mjs"',
+    'pkill -f -- "-weird-name-server"',
+    'pkill -n -f "recv.py"',
+    'pkill -f -n recv.py',
+  ]) assert.equal(check(cmd), null, cmd);
+  for (const cmd of [
+    'pkill -f abcd',
+    'pkill -f "^node$"',
+    'pkill -f NODE',
+    'pkill -f ChatGPT',
+    'pkill BUN',
+    'pkill python',
+    'pkill -- cat',
+    'pkill -f -- cat',
+    'pkill -f -- -x cat',
+    'pkill -',
+  ]) assert.match(check(cmd) ?? '', /too broad/, cmd);
+});
+
+test('options with no pattern are allowed, and a lone -c shell has no script to scan', () => {
+  for (const cmd of ['pkill', 'pkill -9', 'pkill -SIGTERM', 'bash -c', 'kill -l']) {
+    assert.equal(check(cmd), null, cmd);
+  }
+});
+
+test('every shell flavor and combined -c flag recurses; eval joins its arguments', () => {
+  for (const cmd of [
+    'sh -c "pkill -f cat"',
+    'zsh -c "pkill -f cat"',
+    'dash -lc "pkill -f cat"',
+    'ksh -c "pkill -f cat"',
+    'sudo bash -c "pkill -f cat"',
+    'sudo -n bash -c "pkill -f cat"',
+    'env FOO=1 bash -c "pkill -f cat"',
+    'eval "eval \\"pkill -f cat\\""',
+    "bash -c $'pkill -f cat'",
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+  for (const cmd of [
+    'bash -c "pkill -f my-specific-server.mjs"',
+    'sh -c "pkill -f my-specific-server.mjs" >/dev/null',
+    'bash -c',
+  ]) assert.equal(check(cmd), null, cmd);
+});
+
+test('shell/eval recursion is capped at depth 4 and fails open beyond it', () => {
+  const nest = (s, n) => (n === 0 ? s : `bash -c "${nest(s, n - 1).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`);
+  for (let n = 1; n <= 4; n++) assert.match(check(nest('pkill -f cat', n)) ?? '', /Blocked pkill/, `nesting depth ${n}`);
+  for (let n = 5; n <= 6; n++) assert.equal(check(nest('pkill -f cat', n)), null, `nesting depth ${n} is past MAX_DEPTH`);
+  // The exported depth argument gates only shell/eval recursion, never the words themselves.
+  assert.match(check('bash -c "pkill -f cat"', 3) ?? '', /Blocked pkill/);
+  assert.equal(check('bash -c "pkill -f cat"', 4), null);
+  assert.equal(check('bash -c "pkill -f cat"', 10), null);
+  assert.match(check('pkill -f cat', 4) ?? '', /Blocked pkill/, 'a direct pkill is caught at any depth');
+  assert.match(check('bash -c "pkill -f cat"', -1) ?? '', /Blocked pkill/);
+});
+
+test('a flag after a prefix word still leaves the shell as the command', { todo: 'bug: kill-guard.mjs:168-172 invocation() skips dash-flags only after sudo, so `env -i bash -c "pkill -f cat"` evades' }, () => {
+  for (const cmd of [
+    'env -i bash -c "pkill -f cat"',
+    'env -i FOO=1 bash -c "pkill -f cat"',
+    'exec -a myname sh -c "pkill -f cat"',
+    'nohup -f bash -c "pkill -f cat"',
+    'time -p bash -c "pkill -f cat"',
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+});
+
+test('a pattern built by command substitution is judged on what it expands to', { todo: 'bug: kill-guard.mjs:211 problemWith measures the literal word incl. $(...)/backtick text, so `pkill -f "$(printf cat)"` passes the breadth check' }, () => {
+  for (const cmd of ['pkill -f "$(printf cat)"', 'pkill -f "`printf cat`"', 'pkill -f "cat$(id -u)"']) {
+    assert.match(check(cmd) ?? '', /too broad/, cmd);
+  }
+});
+
+test('substitutions, process substitution and subshells run; single quotes and mid-word # are data', () => {
+  for (const cmd of [
+    '(pkill -f cat)',
+    'pkill -f cat | tee log',
+    'pkill -f cat &',
+    '$(echo $(pkill -f cat))',
+    'cat <(pkill -f cat)',
+    'true && pkill -f cat',
+    'while true; do pkill -f cat; done',
+    'if true; then pkill -f cat; fi',
+    "'pkill' -f cat",
+    'xargs pkill -f cat',
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+  for (const cmd of [
+    "echo '$(pkill -f cat)'",
+    'echo foo#pkill -f cat',
+    'printf "%s" "pkill -f cat"',
+    'echo "pkill" -f cat',
+    'case x in pkill) echo pkill;; esac',
+    'command -v pkill',
+    'type pkill',
+    'which pkill',
+    'git log --grep=pkill -f cat',
+    'ls | grep -c pkill',
+    'echo pkill -f cat', // only the command word is a call (hooks-4)
+  ]) assert.equal(check(cmd), null, cmd);
+});
+
+test('pgrep is judged only when its output feeds a kill', () => {
+  for (const cmd of [
+    'pgrep -f cat',
+    'pgrep -lf vitest -n',
+    'pgrep -f "my-specific-server.mjs" | xargs kill',
+    'kill -9 $(pgrep -f "my-specific-server.mjs")',
+    'kill 16212 2>/dev/null',
+  ]) assert.equal(check(cmd), null, cmd);
+  for (const cmd of [
+    'pgrep -f cat | xargs kill',
+    'kill $(pgrep cat)',
+    'kill <(pgrep -f cat)',
+    'xargs kill < <(pgrep -f cat)',
+    'xargs -I{} kill {} < <(pgrep -f cat)',
+    'echo kill $(pgrep -f cat)',
+  ]) assert.match(check(cmd) ?? '', /Blocked pgrep: /, cmd);
+});
+
+test('heredoc bodies: a shell reader scans them (quoted or indented tags), a data reader keeps them data', () => {
+  for (const cmd of [
+    'sh <<"TAG"\npkill -f cat\nTAG',
+    "sh <<'END'\npkill -f cat\nEND",
+    'zsh <<EOF\npkill -f cat\nEOF',
+    'bash <<-EOF\n\tpkill -f cat\n\tEOF',
+    'bash <<EOF\necho hi\nEOF\npkill -f cat',
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, JSON.stringify(cmd));
+  for (const cmd of [
+    'cat <<EOF\npkill -f cat\nEOF',
+    "git commit -F - <<'EOF'\npkill -f cat\nEOF",
+  ]) assert.equal(check(cmd), null, JSON.stringify(cmd));
+});
+
+test('unterminated quotes, adjacent quoted parts and line continuations do not split a pattern', () => {
+  assert.match(check('pkill -f "cat') ?? '', /too broad/);
+  assert.match(check('pkill -f "ca"t""') ?? '', /too broad/);
+  assert.match(check('pkill -f \\\ncat') ?? '', /too broad/);
+});
+
+test('hook main(): full deny payload, allow silence, and malformed stdin never blocks', () => {
+  const run = (input) => spawnSync('node', [HOOK], {
+    input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8',
+  });
+  const denied = run({ tool_name: 'Bash', tool_input: { command: "sh -c 'pkill -f cat'" } });
+  assert.equal(denied.status, 0);
+  assert.equal(denied.stderr, '');
+  const out = JSON.parse(denied.stdout);
+  assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /^Blocked pkill: /);
+
+  for (const input of [
+    { tool_name: 'Bash', tool_input: { command: 'pkill -f "my-specific-server.mjs"' } },
+    { tool_name: 'Bash', tool_input: { command: 'pgrep -f cat' } }, // gate matches, check does not
+    { tool_name: 'Bash', tool_input: { command: 'kill -9 1234' } }, // no pkill/pgrep word: early return
+    { tool_name: 'mcp__x__Bash', tool_input: { command: 'pkill -f cat' } }, // only exact 'Bash'
+    { tool_name: 'Bash' },
+    { tool_name: 'Bash', tool_input: {} },
+    { tool_name: 'Bash', tool_input: { command: 42 } },
+    { tool_name: 'Bash', tool_input: { command: null } },
+  ]) {
+    const r = run(input);
+    assert.equal(r.status, 0, JSON.stringify(input));
+    assert.equal(r.stdout, '', JSON.stringify(input));
+  }
+  for (const junk of ['', 'null', '[1,2]', '{"tool_name":"Bash"', '42']) {
+    const r = run(junk);
+    assert.equal(r.status, 0, JSON.stringify(junk));
+    assert.equal(r.stdout, '', JSON.stringify(junk));
+  }
 });

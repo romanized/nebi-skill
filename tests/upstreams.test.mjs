@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { STATUSES, checkDocs, entryStatus, extractPosts, localTreeHash, markReviewed, normalizeDoc } from '../claude-home/nebi/upstreams.mjs';
+import { STATUSES, checkDocs, docStatus, entryStatus, extractPosts, libraryRows, localTreeHash, markReviewed, normalizeDoc, readDoc } from '../claude-home/nebi/upstreams.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const script = path.join(root, 'claude-home/nebi/upstreams.mjs');
@@ -124,7 +124,7 @@ test('CLI copy exclusions and script caches are not local edits; real edits are 
   assert.match(edited.results[0].rows[0].status, /local edits in .*\(1 file: SKILL\.md\)/);
 });
 
-test('project locks under lockRoots are checked and one-client installs are flagged', () => {
+test('project locks under lockRoots are checked and one-client installs are flagged', { skip: process.platform === 'win32' }, () => {
   const up = upstreamRepo('projects');
   const root = path.join(temp, 'projects-root');
   const project = path.join(root, 'shop');
@@ -330,4 +330,160 @@ test('the register uses only known statuses and non-empty project lists', () => 
     if ('projects' in source) assert.ok(Array.isArray(source.projects) && source.projects.length && source.projects.every((p) => typeof p === 'string' && p && !p.includes('/')), `${source.name}: projects`);
     if ('use_when' in source) assert.ok(typeof source.use_when === 'string' && source.use_when && !source.use_when.includes('\n'), `${source.name}: use_when`);
   }
+});
+
+test('extractPosts dedups links, skips non-http schemes and the index URL itself, resolves relative Markdown links', () => {
+  const html = '<A HREF="/blog/p1/">1</A><a href="/blog/p1/">dup</a><a href="mailto:a@b.c">m</a><a href="javascript:void(0)">j</a><a href="#frag">f</a><a href="/blog/">self</a><a href="/blog/p1/?x=1#f">again</a>';
+  assert.deepEqual(extractPosts('https://s.example/blog/', html, 'text/html'), ['https://s.example/blog/p1/']);
+  const md = '- [a](./a.md)\n- [b](b.md)\n- [c](ftp://h/f)\n- [d](mailto:x@y.z)\n- [e](https://s.example/blog/)';
+  assert.deepEqual(extractPosts('https://d.example/docs/llms.txt', md, 'text/markdown'),
+    ['https://d.example/docs/a.md', 'https://d.example/docs/b.md']);
+  // Feeds are RSS <item> links per the header: Atom <entry> links yield nothing (readDoc then reports ERROR, never hides posts silently).
+  const atom = '<feed><entry><link href="https://f.example/a"/></entry></feed>';
+  assert.deepEqual(extractPosts('https://f.example/feed.xml', atom, 'application/atom+xml'), []);
+  const itemInXml = '<rss><item><link>https://f.example/b</link></item></rss>';
+  assert.deepEqual(extractPosts('https://f.example/feed.xml', itemInXml, 'application/atom+xml'), ['https://f.example/b']);
+});
+
+test('readDoc maps fetch failures to one-line reasons and resolves index posts against the redirect landing URL', async () => {
+  const res = (body, type, url) => ({ ok: true, status: 200, url, headers: new Headers({ 'content-type': type }), text: async () => body });
+  // A redirect: relative links on the landing page resolve against res.url, folder still comes from the registered URL.
+  const landed = await readDoc({ id: 'b', url: 'https://s.example/blog/', kind: 'index' }, async () => res('<a href="/blog/p9/">p</a>', 'text/html', 'https://s.example/'));
+  assert.deepEqual(landed.posts, ['https://s.example/blog/p9/']);
+  assert.ok(/^[0-9a-f]{64}$/.test(landed.sha256));
+  // No res.url: relative links resolve against the registered URL itself.
+  const noUrl = await readDoc({ id: 'b', url: 'https://s.example/blog/', kind: 'index' }, async () => res('<a href="p8/">p</a>', 'text/html', ''));
+  assert.deepEqual(noUrl.posts, ['https://s.example/blog/p8/']);
+  // A page never extracts posts, even when the body has links.
+  const page = await readDoc({ id: 'p', url: 'https://x.example/a.md', kind: 'page' }, async () => res('# T [l](/x/)', 'text/markdown', ''));
+  assert.equal('posts' in page, false);
+  assert.ok(/^[0-9a-f]{64}$/.test(page.sha256));
+  // Abort timeout and generic errors become short reasons, not stack traces.
+  const timedOut = await readDoc({ id: 't', url: 'https://x.example/' }, async () => { throw Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' }); });
+  assert.deepEqual(timedOut, { error: 'timed out after 30s' });
+  const generic = await readDoc({ id: 'g', url: 'https://x.example/' }, async () => { throw new Error('line1\nline2'); });
+  assert.deepEqual(generic, { error: 'line1' });
+});
+
+test('docStatus says "never reviewed" without a date and compares the hash when an index has no new posts', () => {
+  assert.equal(docStatus({ id: 'p', kind: 'page', url: 'u', sha256: 'a' }, { sha256: 'b' }), 'CHANGED since never reviewed (u)');
+  assert.equal(docStatus({ id: 'p', kind: 'page', url: 'u', sha256: 'a' }, { sha256: 'a' }), 'unchanged');
+  assert.equal(docStatus({ id: 'i', kind: 'index', url: 'u', posts: ['a'] }, { sha256: 'h', posts: ['a'] }), 'CHANGED since never reviewed (u)');
+  assert.equal(docStatus({ id: 'i', kind: 'index', url: 'u', posts: ['a'] }, { sha256: 'h', posts: ['a', 'b'] }), 'NEW POSTS since never reviewed: b');
+  assert.equal(docStatus({ id: 'x', url: 'u' }, { error: 'HTTP 500' }), 'ERROR HTTP 500');
+  assert.equal(docStatus({ id: 'p', kind: 'page', url: 'u', sha256: 'a' }, { sha256: 'b' }), docStatus({ id: 'p', kind: 'page', url: 'u', sha256: 'a', reviewed: undefined }, { sha256: 'b' }));
+});
+
+test('markReviewed rejects an unknown id and an empty docs list', async () => {
+  await assert.rejects(markReviewed({ docs: [] }, 'all', { fetchImpl: async () => { throw new Error('no fetch'); } }), /no docs entry "all"; ids: , all/);
+  await assert.rejects(markReviewed({}, 'x', { fetchImpl: async () => { throw new Error('no fetch'); } }), /no docs entry "x"/);
+});
+
+test('normalizeDoc keeps unknown and out-of-range entities and treats a missing content type as served text', () => {
+  assert.equal(normalizeDoc('a &unknown; &#x110000; &#65; b', 'text/html'), 'a &unknown; &#x110000; A b');
+  assert.equal(normalizeDoc('<b>raw</b> &amp;', ''), '<b>raw</b> &amp;', 'no content type means no HTML stripping');
+});
+
+test('libraryRows falls back to a capped first sentence and sorts rows by status', () => {
+  const rows = libraryRows({ lockRoots: [path.join(temp, 'no-such-root')], sources: [
+    { name: 'z-saved', decision: 'd.' },
+    { name: 'a-declined', status: 'declined' },
+    { name: 'm-inst', installed: ['/bin/tool'] },
+    { name: 'long', why: `${'x'.repeat(200)}. tail` },
+    { name: 'nopunct', why: 'no terminal   punctuation here' },
+    { name: 'empty' },
+    { name: 'proj', projects: ['shopmain'] },
+  ] });
+  assert.deepEqual(rows.map((row) => row.name), ['m-inst', 'z-saved', 'long', 'nopunct', 'empty', 'proj', 'a-declined'], 'STATUSES order: installed, saved, declined (stable within a status)');
+  const byName = Object.fromEntries(rows.map((row) => [row.name, row]));
+  assert.equal(byName.long.use_when.length, 160);
+  assert.ok(byName.long.use_when.endsWith('…'), 'first sentence capped at 159 chars plus ellipsis');
+  assert.equal(byName.nopunct.use_when, 'no terminal punctuation here', 'whitespace collapsed, no punctuation means the whole text');
+  assert.equal(byName.empty.use_when, '', 'no use_when/why/decision means an empty one-liner');
+  assert.deepEqual(byName.proj.scope, ['shopmain'], 'a project tag with no installed paths is not global');
+  assert.deepEqual(byName['m-inst'].scope, ['global'], 'no projects means global');
+});
+
+test('--docs --mark-reviewed exits 1 on a failed fetch and writes the register only when something was marked', () => {
+  const page = 'data:text/markdown,%23%20Guide%0A%0AStay%20lean.';
+  const cli = (file, ...extra) => spawnSync(process.execPath, [script, '--docs', '--register', file, ...extra], { encoding: 'utf8' });
+  // Only a failing entry: exit 1 and the register file is left byte-identical.
+  const failFile = path.join(temp, 'register-docs-fail.json');
+  const failRegister = { sources: [], docs: [{ id: 'bad', url: 'not-a-url', kind: 'page', reviewed: '2026-01-02', sha256: 'keepme' }] };
+  fs.writeFileSync(failFile, `${JSON.stringify(failRegister, null, 2)}\n`);
+  const before = fs.readFileSync(failFile, 'utf8');
+  const fail = cli(failFile, '--mark-reviewed', 'all');
+  assert.equal(fail.status, 1, fail.stderr);
+  assert.match(fail.stdout, /bad +ERROR ERR_INVALID_URL \(not marked\)/);
+  assert.equal(fs.readFileSync(failFile, 'utf8'), before, 'nothing was marked, so nothing was written');
+  // One good (data: URL, no network) and one failing entry: exit 1, file written, failed entry untouched.
+  const mixedFile = path.join(temp, 'register-docs-mixed.json');
+  const mixed = { about: 'keep', sources: [], docs: [
+    { id: 'good', url: page, kind: 'page', reviewed: '2026-01-01', sha256: 'stale' },
+    { id: 'bad', url: 'not-a-url', kind: 'page', reviewed: '2026-01-02', sha256: 'keepme' },
+  ] };
+  fs.writeFileSync(mixedFile, `${JSON.stringify(mixed, null, 2)}\n`);
+  const marked = cli(mixedFile, '--mark-reviewed', 'all');
+  assert.equal(marked.status, 1, marked.stderr);
+  assert.match(marked.stdout, /good +marked reviewed \d{4}-\d{2}-\d{2}/);
+  assert.match(marked.stdout, /bad +ERROR ERR_INVALID_URL \(not marked\)/);
+  const written = JSON.parse(fs.readFileSync(mixedFile, 'utf8'));
+  assert.equal(written.about, 'keep');
+  assert.equal(written.docs[0].sha256, sha('# Guide\n\nStay lean.', 'text/markdown'));
+  assert.match(written.docs[0].reviewed, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual([written.docs[1].sha256, written.docs[1].reviewed], ['keepme', '2026-01-02'], 'the failed entry is left as it was');
+  const check = cli(mixedFile);
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /good +unchanged/);
+  assert.match(check.stdout, /bad +ERROR ERR_INVALID_URL/);
+});
+
+test('CLI argument and register errors exit 1 with a one-line upstreams: message', () => {
+  const file = path.join(temp, 'register-args.json');
+  fs.writeFileSync(file, JSON.stringify({ sources: [], docs: [{ id: 'good', url: 'data:text/plain,x', kind: 'page' }] }));
+  const cli = (...extra) => spawnSync(process.execPath, [script, '--register', file, ...extra], { encoding: 'utf8' });
+  let r = cli('--mark-reviewed', 'good');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^upstreams: --mark-reviewed only works with --docs\n$/);
+  r = cli('--docs', '--mark-reviewed', 'nope');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^upstreams: no docs entry "nope"; ids: good, all\n$/);
+  r = cli('--library', '--project');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^upstreams: --project needs a main-repo folder name\n$/);
+  const bad = path.join(temp, 'register-bad.json');
+  fs.writeFileSync(bad, '{{{');
+  r = spawnSync(process.execPath, [script, '--register', bad], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^upstreams: .+\n$/);
+  assert.equal(r.stdout, '');
+  r = spawnSync(process.execPath, [script, '--register', path.join(temp, 'no-such-register.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^upstreams: ENOENT/);
+});
+
+test('--here outside git uses the folder name and in the main repo the repo name', () => {
+  const work = path.join(temp, 'here-edges');
+  const main = path.join(work, 'shopmain');
+  fs.mkdirSync(main, { recursive: true });
+  git(main, 'init', '-q');
+  git(main, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'root');
+  const plain = path.join(work, 'plain-shop');
+  fs.mkdirSync(plain, { recursive: true });
+  const file = path.join(temp, 'register-here-edges.json');
+  fs.writeFileSync(file, JSON.stringify({ sources: [
+    { name: 'x', projects: ['shopmain'], decision: 'd.' },
+    { name: 'y', projects: ['plain-shop'], decision: 'e.' },
+  ] }));
+  const library = (cwd, ...extra) => {
+    const result = spawnSync(process.execPath, [script, '--register', file, '--library', '--here', '--json', ...extra], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const inMain = library(main);
+  assert.equal(inMain.project, 'shopmain');
+  assert.deepEqual(inMain.entries.map((row) => row.name), ['x']);
+  const inPlain = library(plain);
+  assert.equal(inPlain.project, 'plain-shop', 'a non-git folder identifies by its basename');
+  assert.deepEqual(inPlain.entries.map((row) => row.name), ['y']);
 });

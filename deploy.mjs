@@ -134,10 +134,10 @@ const NON_SKILL_FILES = [
   'nebi/accounts.mjs',
   // Lists and tidies git worktrees under ~/Documents/GitHub (nebi-orchestration).
   'nebi/worktrees.mjs',
-  // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
   // Reaper: closes idle sessions, orphaned MCP servers and idle Roblox Studio; its LaunchAgent plist runs it.
   'nebi/reaper.mjs',
   'nebi/launchd/com.nebi.reaper.plist',
+  // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
   'nebi/cache_gap_check.py',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
@@ -759,7 +759,9 @@ const DOCTRINE_SETTINGS = {
 const DOCTRINE_ENV = {
   CLAUDE_CODE_IDLE_THRESHOLD_MINUTES: '100000000',   // "new task? /clear to save …"
   CLAUDE_CODE_IDLE_TOKEN_THRESHOLD: '1000000000000',
-  DISABLE_AUTOUPDATER: '1',  // "Update installed · Restart"; the LaunchAgent updates instead
+  // macOS only: there the LaunchAgent is the update path. On Windows/Linux the
+  // in-session autoupdater is the only one, so it stays enabled there.
+  ...(process.platform === 'darwin' ? { DISABLE_AUTOUPDATER: '1' } : {}),  // "Update installed · Restart"
   // Sub-agents and workflow agents with no model of their own run the default-builder binding
   // (CLAUDE.md §1) instead of inheriting the session's model. A dispatch `model` still wins.
   CLAUDE_CODE_SUBAGENT_MODEL: 'opus',
@@ -896,8 +898,9 @@ function updateAgentPlist() {
 function installUpdateAgent() {
   const file = updateAgentPath();
   const plist = updateAgentPlist();
-  let changed = true;
-  try { changed = fs.readFileSync(file, 'utf8') !== plist; } catch { /* first install */ }
+  let previous = null;
+  try { previous = fs.readFileSync(file, 'utf8'); } catch { /* first install */ }
+  const changed = previous !== plist;
   if (changed) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, plist, 'utf8');
@@ -910,6 +913,14 @@ function installUpdateAgent() {
   if (loaded) spawnSync('launchctl', ['bootout', service], { stdio: 'ignore' });
   const boot = spawnSync('launchctl', ['bootstrap', `gui/${process.getuid()}`, file], { encoding: 'utf8' });
   if (boot.status !== 0) {
+    // The bootout already removed the running agent, so a failed bootstrap must not
+    // leave the machine with no update path: put the previous plist back and re-load it.
+    if (loaded && previous !== null) {
+      try {
+        fs.writeFileSync(file, previous, 'utf8');
+        spawnSync('launchctl', ['bootstrap', `gui/${process.getuid()}`, file], { stdio: 'ignore' });
+      } catch { /* the throw below reports the original failure */ }
+    }
     throw new Error(`launchctl bootstrap ${UPDATE_AGENT_LABEL} failed: ${(boot.stderr || boot.error?.message || '').trim()}`);
   }
   return `${changed ? 'written' : 'unchanged'} and loaded`;
@@ -1052,10 +1063,15 @@ function reportOtherSkillSurfaces() {
 // Bindings-parity check across all harness cores
 // ---------------------------------------------------------------------------
 
+// Codex is parked (claude-home/CLAUDE.md §1), so codex-home/AGENTS.md is stale
+// on purpose until revival. Set this to false when Codex is back to enforce
+// date parity between the two cores again (like scripts/check-pack.mjs).
+const CODEX_PARKED = true;
+
 /** The two harness cores whose parity the reports below check. */
 const HARNESS_CORES = [
-  { label: 'claude-home/CLAUDE.md', file: path.join(SOURCE_DIR, 'CLAUDE.md') },
-  { label: 'codex-home/AGENTS.md', file: path.join(CODEX_SOURCE_DIR, 'AGENTS.md') },
+  { label: 'claude-home/CLAUDE.md', file: path.join(SOURCE_DIR, 'CLAUDE.md'), parked: false },
+  { label: 'codex-home/AGENTS.md', file: path.join(CODEX_SOURCE_DIR, 'AGENTS.md'), parked: CODEX_PARKED },
 ];
 
 /** The dated "as of **YYYY-MM-DD**" from a bindings table; null if absent. */
@@ -1073,9 +1089,14 @@ function bindingsDate(file) {
  * Report-only, never fails the deploy.
  */
 function reportBindingsParity() {
-  const cores = HARNESS_CORES.map((core) => ({ ...core, date: bindingsDate(core.file) }));
+  const parked = HARNESS_CORES.filter((core) => core.parked);
+  const cores = HARNESS_CORES.filter((core) => !core.parked)
+    .map((core) => ({ ...core, date: bindingsDate(core.file) }));
 
   console.log('');
+  for (const core of parked) {
+    console.log(`Bindings parity: ${core.label} is parked — its "as of" date stays stale until Codex is back.`);
+  }
   if (cores.some((core) => !core.date)) {
     console.log('Bindings parity: an "as of" date is missing from at least one harness core.');
     for (const core of cores) console.log(`  ${core.label.padEnd(40)} ${core.date ?? '(missing)'}`);
@@ -1083,7 +1104,7 @@ function reportBindingsParity() {
   }
   const dates = new Set(cores.map((core) => core.date));
   if (dates.size === 1) {
-    console.log(`Bindings parity: both harness cores dated ${cores[0].date}, in sync.`);
+    console.log(`Bindings parity: all active harness cores dated ${cores[0].date}, in sync.`);
   } else {
     console.log('WARNING: split-brain bindings dates across harness cores');
     for (const core of cores) console.log(`  ${core.label.padEnd(40)} as of ${core.date}`);
@@ -1337,6 +1358,10 @@ function main() {
     console.log(`LaunchAgent ${UPDATE_AGENT_LABEL} (daily 05:30 \`${UPDATE_AGENT_COMMAND}\`): ${installUpdateAgent()}`);
   }
 
+  // --- 2c2. Leak guard for this public repo (git hook, set once per clone) ---
+  const leakGuard = installLeakGuard(REPO_ROOT);
+  if (leakGuard) console.log(`\n${leakGuard}`);
+
   // --- 2d. Post-write verification (SOURCES.md deploy contract) ------------
   verifyDeployedCopies();
 
@@ -1358,10 +1383,6 @@ function main() {
   console.log('Next: restart Claude Code / reload the window to pick up the new settings.');
   console.log('Codex picks up AGENTS.md and shared skills on its next task.');
 }
-  // --- 2c2. Leak guard for this public repo (git hook, set once per clone) ---
-  const leakGuard = installLeakGuard(REPO_ROOT);
-  if (leakGuard) console.log(`\n${leakGuard}`);
-
 
 try {
   main();

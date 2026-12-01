@@ -142,9 +142,132 @@ test('import-chrome parses quoted fields, dedupes hosts, and deletes the CSV onl
   assert.equal(JSON.parse(ok(dir, ['get', 'example.com', '--show-password'])).password, 'newpass');
 });
 
+// ---------- keychain backend (stubbed security binary) ----------
+
+// A stand-in for /usr/bin/security: the same CLI surface the keychain backend drives,
+// backed by a JSON file, logging every interactive command for assertions. Run
+// through node (NEBI_VAULT_SECURITY), so this works on Windows too.
+const STUB_SECURITY = `
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+const read = () => { try { return JSON.parse(fs.readFileSync(process.env.STUB_STORE, 'utf8')); } catch { return {}; } };
+const opt = (name) => args[args.indexOf(name) + 1];
+if (args[0] === 'find-generic-password') {
+  const value = read()[opt('-a')];
+  if (value === undefined) { console.error('The specified item could not be found in the keychain.'); process.exit(44); }
+  // Like the real tool: printable data comes back quoted, anything else as 0x hex.
+  if ([...value].every((c) => c >= ' ' && c <= '~')) console.error('password: "' + value + '"');
+  else console.error('password: 0x' + Buffer.from(value, 'utf8').toString('hex'));
+} else if (args[0] === '-i') {
+  const command = fs.readFileSync(0, 'utf8');
+  fs.appendFileSync(process.env.STUB_LOG, command);
+  const all = read();
+  all[command.match(/-a ([^ ]+)/)[1]] = Buffer.from(command.match(/-X ([0-9A-Fa-f]+)/)[1], 'hex').toString('utf8');
+  fs.writeFileSync(process.env.STUB_STORE, JSON.stringify(all));
+} else if (args[0] === 'delete-generic-password') {
+  const all = read();
+  delete all[opt('-a')];
+  fs.writeFileSync(process.env.STUB_STORE, JSON.stringify(all));
+} else process.exit(1);
+`;
+
+test('the keychain backend stores, parses and deletes via the security CLI', () => {
+  const dir = home();
+  const stub = path.join(temp, 'fake-security.mjs');
+  fs.writeFileSync(stub, STUB_SECURITY);
+  const store = path.join(dir, 'keychain.json');
+  const cmdlog = path.join(dir, 'security-commands.log');
+  // No NEBI_VAULT_BACKEND: this run exercises the production keychain default.
+  const kc = (args, { input = '', env = {} } = {}) => {
+    const full = { ...process.env, NEBI_VAULT_HOME: dir, NEBI_VAULT_SECURITY: stub, STUB_STORE: store, STUB_LOG: cmdlog, ...env };
+    delete full.NEBI_VAULT_BACKEND;
+    return spawnSync(process.execPath, [vault, ...args], { input, encoding: 'utf8', cwd: temp, env: full });
+  };
+  const kcOk = (args, options) => {
+    const result = kc(args, options);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+
+  kcOk(['add', 'shop', '--domain', 'example.com', '--username', 'agent@example.com', '--totp'], { input: `ascii pw
+${RFC_SECRET}
+` });
+  // The write goes through the interactive -i form with the secret as hex, never in argv.
+  const commands = fs.readFileSync(cmdlog, 'utf8');
+  assert.match(commands, /add-generic-password -U -s nebi-vault -a shop:password -T \/usr\/bin\/security -X [0-9a-f]+/);
+  assert.match(commands, /add-generic-password -U -s nebi-vault -a shop:totp -T \/usr\/bin\/security -X [0-9a-f]+/);
+
+  // get parses the quoted password form; totp reads the stored secret back.
+  assert.equal(JSON.parse(kcOk(['get', 'shop', '--show-password'])).password, 'ascii pw');
+  assert.equal(JSON.parse(kcOk(['totp', 'shop'], { env: { NEBI_VAULT_NOW: '59' } })).code, '287082');
+
+  // A non-printable password round-trips through the 0x hex form.
+  kcOk(['add', 'uni', '--domain', 'example.net', '--username', 'u'], { input: `pässwörd
+` });
+  assert.equal(JSON.parse(kcOk(['get', 'uni', '--show-password'])).password, 'pässwörd');
+  // A missing item (uni has no totp) is the exit-44 path, not an error.
+  assert.equal(JSON.parse(kcOk(['get', 'uni'])).totp, undefined);
+
+  // remove deletes both items from the "keychain".
+  kcOk(['remove', 'shop']);
+  assert.equal(kc(['get', 'shop']).status, 2);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(store, 'utf8'))), ['uni:password']);
+});
+
 // ---------- fill against a real headless Chrome ----------
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+// Some sandboxes ship the Chrome binary but a headless tab opened with a raw
+// /json/new?<url> never loads, so the real-browser test below cannot work there.
+// Probe once in a child process (synchronously, so this module stays synchronous),
+// opening a page exactly the way the test does, instead of trusting the binary path.
+const CHROME_PROBE = `
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+const CHROME = ${JSON.stringify(CHROME)};
+const server = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><input id="p">'); });
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const site = \`http://127.0.0.1:\${server.address().port}\`;
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-chrome-probe-'));
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', \`--user-data-dir=\${profile}\`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+let answer = false;
+try {
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 80 && !fs.existsSync(portFile); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!fs.existsSync(portFile)) throw new Error('no DevToolsActivePort');
+  const port = fs.readFileSync(portFile, 'utf8').split('\\n')[0];
+  const created = await (await fetch(\`http://127.0.0.1:\${port}/json/new?\${site}/\`, { method: 'PUT' })).json();
+  if (!created.webSocketDebuggerUrl) throw new Error('no target');
+  await new Promise((r) => setTimeout(r, 2000));
+  const socket = new WebSocket(created.webSocketDebuggerUrl);
+  const value = await new Promise((resolve) => {
+    const timer = setTimeout(() => { socket.close(); resolve(null); }, 8000);
+    socket.onerror = () => { clearTimeout(timer); resolve(null); };
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'document.querySelectorAll("input").length > 0 && document.querySelector("#p").getClientRects().length > 0', returnByValue: true } }));
+    socket.onmessage = (event) => { const m = JSON.parse(event.data); if (m.id !== 1) return; clearTimeout(timer); socket.close(); resolve(m.result?.result?.value ?? null); };
+  });
+  answer = value === true;
+} catch { answer = false; }
+finally {
+  chrome.kill();
+  await once(chrome, 'exit').catch(() => {});
+  server.closeAllConnections?.();
+  server.close();
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* the crashpad handler may keep the dir busy */ }
+}
+console.log(answer);
+`;
+const chromeDrivesPages = (() => {
+  if (!fs.existsSync(CHROME)) return false;
+  const r = spawnSync(process.execPath, ['--input-type=module', '--eval', CHROME_PROBE], { encoding: 'utf8', timeout: 45_000 });
+  return r.status === 0 && r.stdout.trim() === 'true';
+})();
 
 // Each form keeps its own state from input events, like a React form, and posts
 // that state (not the DOM value) so the test proves the events fired.
@@ -161,7 +284,7 @@ f.onsubmit=e=>{e.preventDefault();if(step2.hidden){step1.hidden=true;step2.hidde
 f.onsubmit=e=>{e.preventDefault();fetch('/done?form=otp&code='+s.join(''))};</script>`,
 };
 
-test('fill and fill-otp drive a real headless Chrome', { skip: !fs.existsSync(CHROME) && 'Google Chrome not installed' }, async (t) => {
+test('fill and fill-otp drive a real headless Chrome', { skip: !chromeDrivesPages && 'Google Chrome not installed or headless tabs cannot load pages here' }, async (t) => {
   const submissions = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -239,4 +362,371 @@ test('fill and fill-otp drive a real headless Chrome', { skip: !fs.existsSync(CH
   const dead = await runAsync(dir, ['fill', 'local'], { NEBI_AGENT_CHROME_PORT: '1' });
   assert.equal(dead.status, 2);
   assert.match(dead.stderr, /^vault: no Chrome DevTools on 127\.0\.0\.1:1\n$/);
+});
+
+// ---------- appended coverage: usage surface, update-in-place, malformed input, backend fallback, stubbed CDP ----------
+
+// RFC 6238 Appendix B seeds (32 and 64 bytes) in base32, for the SHA-256 / SHA-512 vectors.
+const B32_SHA256 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA';
+const B32_SHA512 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA';
+
+// Every backend failure must be one plain "vault: ..." line, never a stack trace.
+const oneLine = (r) => {
+  const lines = r.stderr.split('\n').filter(Boolean);
+  assert.equal(lines.length, 1, r.stderr);
+  assert.match(lines[0], /^vault: /);
+  assert.doesNotMatch(r.stderr, /^\s+at /m, 'no stack trace');
+};
+
+test('no command or --help prints usage with exit 0; extra positionals exit 1', () => {
+  const dir = home();
+  for (const args of [[], ['--help'], ['-h']]) {
+    const r = run(dir, args);
+    assert.equal(r.status, 0, JSON.stringify(args));
+    assert.match(r.stdout, /^usage: node vault\.mjs <command>\n/);
+    assert.equal(r.stderr, '');
+  }
+  const extra = run(dir, ['totp', 'x', 'surplus']);
+  assert.equal(extra.status, 1);
+  assert.match(extra.stderr, /^vault: unexpected argument surplus\n$/);
+  assert.equal(run(dir, ['get', 'a', 'b']).status, 1);
+});
+
+test('re-adding an existing id updates in place and keeps projects, notes and 2FA', () => {
+  const dir = home();
+  ok(dir, ['add', 'shop', '--domain', 'https://Old.Example.COM:8443/x', '--domain', 'WWW.Example.ORG', '--username', 'old', '--project', 'p1', '--notes', 'keep me', '--twofactor', 'app'], { input: 'pw1\n' });
+  let login = JSON.parse(fs.readFileSync(path.join(dir, 'vault.json'), 'utf8')).logins.shop;
+  assert.deepEqual(login.domains, ['old.example.com', 'example.org'], 'domains are normalized: scheme, port, case and www are stripped');
+  assert.equal(login.twoFactor, 'app');
+
+  ok(dir, ['add', 'shop', '--domain', 'new.example.com', '--username', 'new'], { input: 'pw2\n' });
+  login = JSON.parse(fs.readFileSync(path.join(dir, 'vault.json'), 'utf8')).logins.shop;
+  assert.deepEqual(login.domains, ['new.example.com'], 'a re-add replaces the domains, it does not merge them');
+  assert.equal(login.username, 'new');
+  assert.deepEqual(login.projects, ['p1'], 'projects survive a re-add that omits --project');
+  assert.equal(login.notes, 'keep me', 'notes survive a re-add that omits --notes');
+  assert.equal(login.twoFactor, 'app', 'twoFactor survives a re-add that omits --twofactor and --totp');
+  assert.equal(JSON.parse(ok(dir, ['get', 'shop', '--show-password'])).password, 'pw2', 'the stored password is overwritten');
+
+  // --totp flips 2FA to totp and stores the secret; a later re-add without --totp keeps both.
+  ok(dir, ['add', 'shop', '--domain', 'new.example.com', '--username', 'new', '--totp'], { input: `pw3\n${RFC_SECRET}\n` });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'vault.json'), 'utf8')).logins.shop.twoFactor, 'totp');
+  ok(dir, ['add', 'shop', '--domain', 'new.example.com', '--username', 'new'], { input: 'pw4\n' });
+  login = JSON.parse(fs.readFileSync(path.join(dir, 'vault.json'), 'utf8')).logins.shop;
+  assert.equal(login.twoFactor, 'totp', 'the old twoFactor is kept when the re-add omits --totp');
+  assert.equal(JSON.parse(ok(dir, ['get', 'shop'], { env: { NEBI_VAULT_NOW: '59' } })).totp.code, '287082', 'the TOTP secret also survives');
+
+  ok(dir, ['remove', 'shop']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'vault-secrets.test.json'), 'utf8')), {}, 'remove deletes the password and the TOTP secret');
+});
+
+test('a domain claimed by several logins is ambiguous: exit 1 naming the ids', () => {
+  const dir = home();
+  ok(dir, ['add', 'a', '--domain', 'dup.example.com', '--username', 'a'], { input: 'pa\n' });
+  ok(dir, ['add', 'b', '--domain', 'dup.example.com', '--username', 'b'], { input: 'pb\n' });
+  for (const query of ['dup.example.com', 'sub.dup.example.com']) {
+    const r = run(dir, ['get', query]);
+    assert.equal(r.status, 1, query);
+    assert.match(r.stderr, new RegExp(`^vault: several logins match ${query.replace(/\./g, '\\.')}: a, b; use an id\\n$`));
+  }
+  assert.equal(JSON.parse(ok(dir, ['get', 'a'])).id, 'a', 'resolving by id still works');
+});
+
+test('otpauth URI edges: algorithm/digits/period validation, empty secret, unparseable URI, sha256/sha512, custom period', () => {
+  const dir = home();
+  const bad = (uri, message) => {
+    const r = run(dir, ['add', 'bad', '--domain', 'bad.example.com', '--username', 'u', '--totp'], { input: `pw\n${uri}\n` });
+    assert.equal(r.status, 1, uri);
+    assert.match(r.stderr, new RegExp(`^vault: ${message}\\n$`), uri);
+  };
+  bad(`otpauth://totp/x?secret=${RFC_SECRET}&algorithm=MD5`, 'unsupported TOTP algorithm md5');
+  bad(`otpauth://totp/x?secret=${RFC_SECRET}&digits=5`, 'otpauth URI has invalid digits or period');
+  bad(`otpauth://totp/x?secret=${RFC_SECRET}&digits=11`, 'otpauth URI has invalid digits or period');
+  bad(`otpauth://totp/x?secret=${RFC_SECRET}&digits=abc`, 'otpauth URI has invalid digits or period');
+  bad(`otpauth://totp/x?secret=${RFC_SECRET}&period=0`, 'otpauth URI has invalid digits or period');
+  bad('otpauth://totp/x', 'TOTP secret is empty');
+  bad('otpauth://totp/x?secret=', 'TOTP secret is empty');
+  bad('otpauth://[::1', 'otpauth URI does not parse');
+  assert.ok(!fs.existsSync(path.join(dir, 'vault.json')), 'a rejected secret stores no index entry');
+  assert.ok(!fs.existsSync(path.join(dir, 'vault-secrets.test.json')), 'a rejected secret writes no secret file');
+
+  // No issuer param and default digits/period are fine.
+  ok(dir, ['add', 'noissuer', '--domain', 'ni.example.com', '--username', 'u', '--totp'], { input: `pw\notpauth://totp/alice?secret=${RFC_SECRET}\n` });
+  assert.equal(JSON.parse(ok(dir, ['totp', 'noissuer'], { env: { NEBI_VAULT_NOW: '59' } })).code, '287082');
+
+  // RFC 6238 Appendix B vectors for SHA-256 and SHA-512 at 8 digits.
+  ok(dir, ['add', 's256', '--domain', 's256.example.com', '--username', 'u', '--totp'], { input: `pw\notpauth://totp/x?secret=${B32_SHA256}&algorithm=SHA256&digits=8\n` });
+  ok(dir, ['add', 's512', '--domain', 's512.example.com', '--username', 'u', '--totp'], { input: `pw\notpauth://totp/x?secret=${B32_SHA512}&algorithm=sha512&digits=8\n` });
+  const at = (id, now) => JSON.parse(ok(dir, ['totp', id], { env: { NEBI_VAULT_NOW: String(now) } }));
+  assert.equal(at('s256', 59).code, '46119246');
+  assert.equal(at('s256', 1111111109).code, '68084774');
+  assert.equal(at('s512', 59).code, '90693936');
+  assert.equal(at('s512', 1111111109).code, '25091201');
+
+  // A custom period shifts the counter window: T=59 with period=60 is counter 0.
+  ok(dir, ['add', 'slow', '--domain', 'slow.example.com', '--username', 'u', '--totp'], { input: `pw\notpauth://totp/x?secret=${RFC_SECRET}&period=60\n` });
+  const slow = at('slow', 59);
+  assert.equal(slow.code, '755224');
+  assert.equal(slow.secondsLeft, 1);
+
+  // A login with no stored secret is a clean not-found, exit 2.
+  ok(dir, ['add', 'plain', '--domain', 'plain.example.com', '--username', 'u'], { input: 'pw\n' });
+  const noSecret = run(dir, ['totp', 'plain']);
+  assert.equal(noSecret.status, 2);
+  assert.match(noSecret.stderr, /^vault: no TOTP secret for plain\n$/);
+});
+
+test('a corrupted index or secrets file fails with a single plain vault: line and exit 3', () => {
+  const dir = home();
+  fs.writeFileSync(path.join(dir, 'vault.json'), '{ not json');
+  for (const args of [['list'], ['get', 'x'], ['remove', 'x'], ['add', 'x', '--domain', 'd.example.com', '--username', 'u']]) {
+    const r = run(dir, args, { input: 'pw\n' });
+    assert.equal(r.status, 3, args.join(' '));
+    assert.match(r.stderr, /^vault: cannot read .*vault\.json: /);
+    oneLine(r);
+  }
+
+  const dir2 = home();
+  ok(dir2, ['add', 'c', '--domain', 'c.example.com', '--username', 'u'], { input: 'pw\n' });
+  fs.writeFileSync(path.join(dir2, 'vault-secrets.test.json'), 'not json either');
+  const g = run(dir2, ['get', 'c', '--show-password']);
+  assert.equal(g.status, 3);
+  assert.match(g.stderr, /^vault: cannot read .*vault-secrets\.test\.json: /);
+  oneLine(g);
+});
+
+test('an index that is valid JSON but not a vault object is rejected with a clear error', { todo: 'bug: vault.mjs:51 loadIndex never validates the shape, so vault.json=[] makes list/get/remove die with "vault: Cannot convert undefined or null to object" (exit 3) instead of a clear cannot-read error; fix: check index.logins is an object in loadIndex and throw backendError' }, () => {
+  const dir = home();
+  fs.writeFileSync(path.join(dir, 'vault.json'), '[]');
+  const r = run(dir, ['list']);
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^vault: cannot read .*vault\.json: /); // desired; currently the TypeError text
+});
+
+test('import-chrome: unreadable file exits 2, missing columns exit 1, a BOM is stripped, empty CSVs import nothing', () => {
+  const dir = home();
+  const missing = run(dir, ['import-chrome', path.join(dir, 'nope.csv')]);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /^vault: cannot read /);
+
+  const badHeader = path.join(dir, 'bad.csv');
+  fs.writeFileSync(badHeader, 'a,b,c\n1,2,3\n');
+  const h = run(dir, ['import-chrome', badHeader]);
+  assert.equal(h.status, 1);
+  assert.match(h.stderr, /^vault: CSV needs url, username and password columns\n$/);
+  const empty = path.join(dir, 'empty.csv');
+  fs.writeFileSync(empty, '');
+  assert.equal(run(dir, ['import-chrome', empty]).status, 1, 'a zero-byte CSV has no columns either');
+
+  // Chrome exports start with a UTF-8 BOM; it must not break the header match.
+  const bom = path.join(dir, 'bom.csv');
+  fs.writeFileSync(bom, `﻿name,url,username,password\nx,https://bom.example.com/,u,pw,\n`);
+  const out = ok(dir, ['import-chrome', bom, '--delete']);
+  assert.equal(out.trim(), 'imported 1, updated 0, skipped 0; CSV deleted');
+  assert.equal(JSON.parse(ok(dir, ['get', 'bom.example.com', '--show-password'])).password, 'pw');
+
+  // A header with no rows imports nothing and --delete still removes the CSV.
+  const headerOnly = path.join(dir, 'header.csv');
+  fs.writeFileSync(headerOnly, 'name,url,username,password\n');
+  assert.equal(ok(dir, ['import-chrome', headerOnly, '--delete']).trim(), 'imported 0, updated 0, skipped 0; CSV deleted');
+  assert.ok(!fs.existsSync(headerOnly));
+
+  // A row with an empty password is skipped, and --delete keeps the CSV.
+  const nopw = path.join(dir, 'nopw.csv');
+  fs.writeFileSync(nopw, 'name,url,username,password\nx,https://nopw.example.com/,u,,\n');
+  const kept = ok(dir, ['import-chrome', nopw, '--delete']);
+  assert.equal(kept.trim(), 'imported 0, updated 0, skipped 1; kept the CSV because 1 row(s) were not stored');
+  assert.ok(fs.existsSync(nopw));
+  assert.equal(run(dir, ['get', 'nopw.example.com']).status, 2);
+});
+
+test('without NEBI_VAULT_BACKEND the login Keychain is used, and a miss is one clean line, never a stack trace', () => {
+  const dir = home();
+  const id = `kc${Date.now().toString(36)}`; // unique, so the real Keychain is only ever asked about an item that cannot exist
+  ok(dir, ['add', id, '--domain', 'kc.example.com', '--username', 'u'], { input: 'pw\n' }); // stored on the file backend
+  const hasSecurity = fs.existsSync('/usr/bin/security');
+  const keychain = (args, backend) => {
+    const env = envFor(dir, backend === undefined ? {} : { NEBI_VAULT_BACKEND: backend });
+    if (backend === undefined) delete env.NEBI_VAULT_BACKEND; // the default
+    return spawnSync(process.execPath, [vault, ...args], { input: '', encoding: 'utf8', cwd: temp, env, timeout: 30_000 });
+  };
+
+  assert.equal(keychain(['list']).status, 0, 'list never touches the secrets backend');
+
+  const get = keychain(['get', id, '--show-password']);
+  if (hasSecurity) {
+    assert.equal(get.status, 0, get.stderr);
+    assert.equal(JSON.parse(get.stdout).password, null, 'a Keychain miss (security exit 44) reads as null');
+  } else {
+    assert.equal(get.status, 3);
+    assert.match(get.stderr, new RegExp(`^vault: Keychain read failed for ${id}:password\\n$`));
+    oneLine(get);
+  }
+
+  const fill = keychain(['fill', id, '--port', '1']);
+  if (hasSecurity) {
+    assert.equal(fill.status, 2);
+    assert.match(fill.stderr, new RegExp(`^vault: no password stored for ${id}\\n$`));
+  } else {
+    assert.equal(fill.status, 3);
+    assert.match(fill.stderr, /^vault: Keychain read failed /);
+  }
+  oneLine(fill);
+
+  // Any non-"file" backend value takes the same Keychain path as the default.
+  const totpDefault = keychain(['totp', id]);
+  const totpNamed = keychain(['totp', id], 'keychain');
+  assert.equal(totpNamed.status, totpDefault.status);
+  assert.equal(totpNamed.stderr, totpDefault.stderr);
+  assert.equal(totpDefault.status, hasSecurity ? 2 : 3);
+  assert.match(totpDefault.stderr, hasSecurity ? /^vault: no TOTP secret for / : /^vault: Keychain read failed /);
+  oneLine(totpDefault);
+});
+
+// A minimal Chrome DevTools stub: /json/list over HTTP plus a WebSocket endpoint that
+// answers Runtime.evaluate, so fill/fill-otp run end to end without a real browser.
+async function devtoolsStub(t) {
+  const { createHash } = await import('node:crypto');
+  const state = { targets: [], reply: { filled: [], submitted: false }, expressions: [] };
+  const sockets = new Set();
+  const server = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(state.targets));
+    } else { res.writeHead(404); res.end(); }
+  });
+  server.on('upgrade', (req, socket, head) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    let buf = Buffer.from(head ?? []);
+    socket.on('data', (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      for (;;) {
+        if (buf.length < 2) return;
+        const opcode = buf[0] & 0x0f;
+        const masked = (buf[1] & 0x80) !== 0;
+        let len = buf[1] & 0x7f, off = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+        else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+        let mask = null;
+        if (masked) { if (buf.length < off + 4) return; mask = buf.subarray(off, off + 4); off += 4; }
+        if (buf.length < off + len) return;
+        let payload = buf.subarray(off, off + len);
+        if (mask) { const clear = Buffer.alloc(len); for (let i = 0; i < len; i++) clear[i] = payload[i] ^ mask[i % 4]; payload = clear; }
+        buf = buf.subarray(off + len);
+        if (opcode === 0x8) { socket.end(); return; }
+        if (opcode !== 0x1) continue;
+        const message = JSON.parse(payload.toString('utf8'));
+        state.expressions.push(message.params.expression);
+        const value = typeof state.reply === 'function' ? state.reply(message) : state.reply;
+        const body = value instanceof Error
+          ? { id: message.id, error: { message: value.message } }
+          : { id: message.id, result: { result: { value } } };
+        const data = Buffer.from(JSON.stringify(body));
+        const header = data.length < 126 ? Buffer.from([0x81, data.length]) : Buffer.from([0x81, 126, data.length >> 8, data.length & 0xff]);
+        socket.write(Buffer.concat([header, data]));
+      }
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { for (const socket of sockets) socket.destroy(); server.close(); });
+  const port = server.address().port;
+  return { port, state };
+}
+
+test('fill and fill-otp against a stubbed DevTools endpoint: no page, http refusal, dead socket, evaluate round-trip, redaction', async (t) => {
+  const dir = home();
+  ok(dir, ['add', 'web', '--domain', 'example.com', '--username', 'agent@example.com', '--totp'], { input: `hunter2 "quoted"\n${RFC_SECRET}\n` });
+  const stub = await devtoolsStub(t);
+  const page = (url, ws) => ({ type: 'page', url, webSocketDebuggerUrl: ws });
+  const env = { NEBI_VAULT_NOW: '59' };
+  // Async spawns: the test process serves the stub, so the event loop must stay free.
+  const fill = (args, extraEnv = {}) => runAsync(dir, args, { ...env, ...extraEnv });
+
+  // No targets at all: clean not-found naming the login and its domains.
+  stub.state.targets = [];
+  let r = await fill(['fill', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, new RegExp(`^vault: no open page in Chrome on port ${stub.port} matches web \\(example\\.com\\)\\n$`));
+
+  // A matching page over plain http (not loopback) is refused before anything is evaluated.
+  stub.state.targets = [page('http://example.com/login', `ws://127.0.0.1:${stub.port}/page`)];
+  r = await fill(['fill', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^vault: refusing to fill http:\/\/example\.com: not https\n$/);
+  assert.deepEqual(stub.state.expressions, [], 'nothing was evaluated on the refused page');
+
+  // A dead WebSocket behind a matching https page is a clean backend error.
+  const dead = http.createServer();
+  dead.listen(0, '127.0.0.1');
+  await once(dead, 'listening');
+  const deadPort = dead.address().port;
+  dead.close();
+  await once(dead, 'close');
+  stub.state.targets = [page('https://example.com/login', `ws://127.0.0.1:${deadPort}/page`)];
+  r = await fill(['fill', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^vault: cannot connect to the Chrome page\n$/);
+  oneLine(r);
+
+  // A page-script failure surfaces as one plain line.
+  stub.state.targets = [page('https://example.com/login', `ws://127.0.0.1:${stub.port}/page`)];
+  stub.state.reply = () => new Error('page script blew up');
+  r = await fill(['fill', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^vault: page script failed: page script blew up\n$/);
+  oneLine(r);
+
+  // A page with no login fields.
+  stub.state.reply = { filled: [], submitted: false };
+  r = await fill(['fill', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^vault: no login fields found on https:\/\/example\.com\/login\n$/);
+
+  // A full fill: credentials travel as JSON literals inside the evaluated expression,
+  // and the password never reaches stdout.
+  stub.state.reply = { filled: ['username', 'password'], submitted: true };
+  r = await fill(['fill', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { id: 'web', page: 'https://example.com/login', filled: ['username', 'password'], submitted: true });
+  assert.ok(!r.stdout.includes('hunter2'), 'the password never reaches stdout');
+  const expression = stub.state.expressions.at(-1);
+  assert.ok(expression.includes('"hunter2 \\"quoted\\""'), 'the password enters the page script as a JSON literal, so it cannot inject code');
+  assert.ok(expression.includes('"agent@example.com"'));
+
+  // fill-otp sends the current RFC 6238 code for the stored secret (287082 at NEBI_VAULT_NOW=59).
+  stub.state.reply = { filled: ['otp (6 boxes)'], submitted: false };
+  r = await fill(['fill-otp', 'web', '--port', String(stub.port)]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).filled, ['otp (6 boxes)']);
+  assert.ok(stub.state.expressions.at(-1).includes('"287082"'));
+
+  // fill-otp on a login without a secret is a clean not-found.
+  ok(dir, ['add', 'no2fa', '--domain', 'no2fa.example.com', '--username', 'u'], { input: 'pw\n' });
+  r = await fill(['fill-otp', 'no2fa', '--port', String(stub.port)]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^vault: no TOTP secret for no2fa\n$/);
+
+  // fill on an index entry with no stored password is a clean not-found.
+  const ghostDir = home();
+  fs.writeFileSync(path.join(ghostDir, 'vault.json'), JSON.stringify({ version: 1, logins: { ghost: { domains: ['ghost.example.com'], username: 'g', twoFactor: 'none', projects: [], notes: '' } } }));
+  r = await runAsync(ghostDir, ['fill', 'ghost', '--port', String(stub.port)]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^vault: no password stored for ghost\n$/);
+
+  // The port also comes from NEBI_AGENT_CHROME_PORT; a dead port is a clean not-found.
+  r = await fill(['fill', 'web'], { NEBI_AGENT_CHROME_PORT: '1' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^vault: no Chrome DevTools on 127\.0\.0\.1:1\n$/);
+
+  // With no --port and no env port, a folder without an agent Chrome fails plainly.
+  const chromeHome = path.join(temp, `chrome-home-${count++}`);
+  fs.mkdirSync(chromeHome);
+  r = await runAsync(dir, ['fill', 'web'], { NEBI_AGENT_CHROME_HOME: chromeHome, NEBI_AGENT_CHROME_PORT: '', NEBI_VAULT_NOW: '59' });
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^vault: no agent Chrome set up for this folder; pass --port\n$/);
+  oneLine(r);
 });

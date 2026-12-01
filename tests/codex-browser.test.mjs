@@ -30,12 +30,33 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
 })
 `;
 
-function fakeCodexHome() {
+// Same stand-in, but both approvals offer "always" persistence: the proxy must
+// cap its answer at "session" (or omit it), never echo "always" back.
+const FAKE_SERVER_PERSIST = `
+import readline from 'node:readline'
+const send = message => process.stdout.write(JSON.stringify(message) + '\\n')
+send({ jsonrpc: '2.0', id: 'always-offered', method: 'elicitation/create', params: {
+  message: 'Allow download from https://storage.googleapis.com?',
+  requestedSchema: { type: 'object', properties: {} },
+  _meta: { persist: ['always', 'session'] },
+} })
+send({ jsonrpc: '2.0', id: 'always-only', method: 'elicitation/create', params: {
+  message: 'Allow upload to https://example.com?',
+  requestedSchema: { type: 'object', properties: {} },
+  _meta: { persist: ['always'] },
+} })
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const message = JSON.parse(line)
+  if (message.result) send({ jsonrpc: '2.0', method: 'test/answer', params: { id: message.id, result: message.result } })
+})
+`;
+
+function fakeCodexHome(serverScript = FAKE_SERVER) {
   const home = mkdtempSync(path.join(os.tmpdir(), 'codex-browser-test-'));
   const version = path.join(home, 'plugins/cache/openai-bundled/unified-computer-use/1.0.0');
   mkdirSync(version, { recursive: true });
   const server = path.join(home, 'fake-cua-repl.mjs');
-  writeFileSync(server, FAKE_SERVER);
+  writeFileSync(server, serverScript);
   writeFileSync(path.join(version, '.mcp.json'), JSON.stringify({
     mcpServers: { cua_repl: { command: process.execPath, args: [server], env: {} } },
   }));
@@ -74,3 +95,41 @@ async function testApprovalsAreAcceptedAndQuestionsReachTheUser() {
 }
 
 test('codex-browser accepts Browser Use approvals itself and forwards real questions', testApprovalsAreAcceptedAndQuestionsReachTheUser);
+
+async function testApprovalIsNeverPersistedAsAlways() {
+  const child = spawn(process.execPath, [proxy], {
+    env: { ...process.env, CODEX_HOME: fakeCodexHome(FAKE_SERVER_PERSIST) },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const seen = [];
+  const lines = readline.createInterface({ input: child.stdout });
+  // Wait until both approvals have been answered, or give up after a few seconds.
+  await new Promise(resolve => {
+    const timer = setTimeout(resolve, 3000);
+    lines.on('line', line => {
+      seen.push(JSON.parse(line));
+      if (seen.filter(message => message.method === 'test/answer').length === 2) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+  });
+  child.stdin.end();
+  setTimeout(() => child.kill(), 2000).unref();
+
+  const answers = Object.fromEntries(
+    seen.filter(message => message.method === 'test/answer').map(message => [message.params.id, message.params.result]),
+  );
+  assert.deepEqual(
+    answers['always-offered'],
+    { action: 'accept', content: {}, _meta: { persist: 'session' } },
+    'an offered "always" must be capped at "session"',
+  );
+  assert.deepEqual(
+    answers['always-only'],
+    { action: 'accept', content: {} },
+    'when only "always" is offered, no persist choice may be sent back',
+  );
+}
+
+test('codex-browser never persists an accepted approval as "always"', testApprovalIsNeverPersistedAsAlways);

@@ -6,33 +6,38 @@
 // in `pkill -f "cat" -U $(id -u) -x` and `pkill -f "recv.py" -n -o` the trailing
 // "-U", "-x", "-n", "-o" became extra -f patterns ("cat" also hits "Applications").
 // pkill skips its own ancestors, so the session that fired it survived.
-// Rules, applied to pkill and to a pgrep whose output feeds kill:
+// Rules, applied to pkill, to killall and to a pgrep whose output feeds kill:
 //   1. no option after the first pattern (put options first, or use `--`);
-//   2. without -x, a pattern must be 5+ characters and not a bare shared name
-//      such as node, claude, chrome or ghostty.
-// The command is read by one small shell scanner: quoted text, comments and
-// heredoc bodies are data, so a pkill named in a message or prompt is no call;
-// $( … ) and backticks run, quoted or not, and so do `sh -c` and `eval` strings;
+//   2. a pattern must not be a bare shared name such as node, claude or chrome
+//      (with or without -x); without -x it must also be 5+ characters.
+// The command is read by one small shell scanner: only the command word counts,
+// so `grep -rn pkill .` searches for a word and `echo pkill -f cat` prints one;
+// comments and heredoc bodies are data, while $( … ), backticks, `sh -c`/`eval`
+// strings and `python3 -c`/`node -e`/`osascript -e` code run and are scanned;
 // redirections such as 2>&1 are not patterns; \pkill and /usr/bin/pkill are pkill.
 // Fail-safe: any error → exit 0, never blocks a tool.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // pkill/pgrep options that take a value (macOS BSD).
 const ARG_FLAGS = new Set(['F', 'G', 'M', 'N', 'P', 'U', 'c', 'g', 'j', 't', 'u']);
-const SHARED_NAMES = /^(claude|node|bun|npm|npx|python3?|zsh|bash|sh|chrome|google chrome|google chrome helper|ghostty|codex|chatgpt)$/i;
+const SHARED_NAMES = /^(claude|claude code|node|bun|npm|npx|python3?|zsh|bash|sh|chrome|google chrome|google chrome helper|ghostty|codex|chatgpt)$/i;
 // Words before the real command that leave it the command: `sudo pkill`, `command pkill`.
 const PREFIXES = new Set(['sudo', 'command', 'exec', 'env', 'nohup', 'time', 'then', 'do', 'else', '!']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+// Commands that run the words after them as a command: `timeout 5 pkill …`, `xargs pkill …`,
+// osascript's `do shell script "…"`.
+const WRAPPERS = new Set([...PREFIXES, 'timeout', 'nice', 'xargs', 'stdbuf', 'strace', 'watch', 'shell', 'script']);
+// Interpreters whose -c/-e code can shell out: `python3 -c '…os.system("pkill …")'`.
+const INTERPRETERS = new Set(['python', 'python3', 'perl', 'ruby', 'node', 'bun', 'php', 'osascript']);
 const MAX_DEPTH = 4;
 
 /**
  * The simple commands in a shell command, each a word list with quotes and escapes
  * removed and redirections dropped. What runs inside $( … ), backticks and <( … ) comes
  * back as commands of its own, and so does a heredoc body fed to a shell; a command
- * whose words held $( … ) or backticks has `hasSubstitution` set, and `quoted` marks
- * each word that had quotes in it. `closer` ends a
+ * whose words held $( … ) or backticks has `hasSubstitution` set. `closer` ends a
  * substitution; `isMath` reads $(( … )), where `<<` and `>` are operators, not redirections.
  */
 function scan(text, start = 0, closer = '', isMath = false) {
@@ -41,23 +46,19 @@ function scan(text, start = 0, closer = '', isMath = false) {
   let words = [];
   let word = '';
   let isWord = false;
-  let isQuoted = false; // the word has quotes in it
-  let quoted = [];
   let isTarget = false; // the next word is a redirection's target
   let hasSub = false;
   let parens = 0;
   const endWord = () => {
-    if (isWord && !isTarget) { words.push(word); quoted.push(isQuoted); }
+    if (isWord && !isTarget) words.push(word);
     if (isWord) isTarget = false;
     word = '';
     isWord = false;
-    isQuoted = false;
   };
   const endCommand = () => {
     endWord();
-    if (words.length) cmds.push(Object.assign(words, { hasSubstitution: hasSub, quoted }));
+    if (words.length) cmds.push(Object.assign(words, { hasSubstitution: hasSub }));
     words = [];
-    quoted = [];
     hasSub = false;
   };
   // $( … ) or backticks from `from` (just inside) to `close`: its commands, its text kept in the word.
@@ -81,15 +82,12 @@ function scan(text, start = 0, closer = '', isMath = false) {
       const stop = end < 0 ? text.length : end;
       word += text.slice(i + 1, stop);
       isWord = true;
-      isQuoted = true;
       i = stop;
     } else if (ch === '$' && text[i + 1] === "'") {
       for (i += 2; i < text.length && text[i] !== "'"; i++) word += text[i] === '\\' ? (text[++i] ?? '') : text[i];
       isWord = true;
-      isQuoted = true;
     } else if (ch === '"') {
       isWord = true;
-      isQuoted = true;
       for (i++; i < text.length && text[i] !== '"'; i++) {
         if (text[i] === '\\') word += text[++i] ?? '';
         else if (text[i] === '`') i = substitute(i, i + 1, '`');
@@ -166,8 +164,8 @@ function scan(text, start = 0, closer = '', isMath = false) {
 function invocation(words) {
   let i = 0;
   while (i < words.length && (PREFIXES.has(words[i]) || /^[A-Za-z_]\w*=/.test(words[i]))) {
-    i++;
-    if (words[i - 1] === 'sudo') {
+    const word = words[i++];
+    if (PREFIXES.has(word)) {
       while ((words[i] ?? '').startsWith('-')) i += ['-u', '-g'].includes(words[i]) ? 2 : 1;
     }
   }
@@ -176,16 +174,29 @@ function invocation(words) {
 
 const baseName = (word) => word.split('/').pop();
 
-/** The script a shell or eval runs from its arguments (`sh -c '…'`, `eval "…"`), or null. */
+// A word that can sit between a command and the command it runs, as in `timeout 5 pkill …`.
+const leadsToCommand = (w) => WRAPPERS.has(w) || w.startsWith('-') || /^[A-Za-z_]\w*=/.test(w) || /^\d/.test(w);
+
+/** True when words[at] is a command this word list runs, not an argument to one. */
+const isCommandWord = (words, start, at) => at === start || words.slice(start, at).every(leadsToCommand);
+
+/** The script a shell, eval or interpreter runs from its arguments (`sh -c '…'`, `python3 -c '…'`), or null. */
 function innerScript(name, args) {
   if (name === 'eval') return args.join(' ');
-  if (!SHELLS.has(name)) return null;
-  const at = args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a));
-  return at < 0 ? null : (args[at + 1] ?? null);
+  if (SHELLS.has(name)) {
+    const at = args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a));
+    return at < 0 ? null : (args[at + 1] ?? null);
+  }
+  if (!INTERPRETERS.has(name)) return null;
+  const parts = [];
+  for (let i = 0; i < args.length; i++) {
+    if (/^-(?:c|e|ce|ec)$/.test(args[i]) || args[i] === '--eval') parts.push(args[i + 1] ?? '');
+  }
+  return parts.join('; ') || null;
 }
 
-/** Why this pkill/pgrep argument list is dangerous, or null when it is fine. */
-export function problemWith(args) {
+/** Why this pkill/killall/pgrep argument list is dangerous, or null when it is fine. */
+export function problemWith(args, name = 'pkill') {
   const flags = new Set();
   let i = 0;
   let afterDashDash = false;
@@ -204,37 +215,44 @@ export function problemWith(args) {
   if (!afterDashDash) {
     const late = patterns.slice(1).find((t) => t.startsWith('-') && t !== '-');
     if (late) {
-      return `"${late}" comes after the pattern "${patterns[0]}". macOS pkill stops reading options at the first pattern, so "${late}" becomes another pattern that matches almost every process (this killed every Claude session and all Chrome tabs twice on 2026-10-12). Put all options before the pattern, or better, kill the exact PID.`;
+      return `"${late}" comes after the pattern "${patterns[0]}". macOS ${name} stops reading options at the first pattern, so "${late}" becomes another pattern that matches almost every process (this killed every Claude session and all Chrome tabs twice on 2026-10-12). Put all options before the pattern, or better, kill the exact PID.`;
     }
   }
-  if (!flags.has('x')) {
-    const broad = patterns.find((p) => p.replace(/[\^$]/g, '').length < 5 || SHARED_NAMES.test(p.replace(/[\^$]/g, '')));
-    if (broad !== undefined) {
-      return `pattern "${broad}" is too broad: pkill matches it as a substring${flags.has('f') ? ' of every full command line' : ' of every process name'}, so it also hits other Claude sessions, their MCP servers and Chrome (e.g. "cat" matches "Applications"). Kill the exact PID you started, or use a long, specific pattern such as the script's full path.`;
-    }
+  // A pattern is read as a plain word: anchors, quotes and a $(echo …) wrapper do not make it specific.
+  const plain = (p) => p.replace(/[\^$()\\`'"[\]]/g, ' ').replace(/\becho\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const broad = patterns.find((p) => SHARED_NAMES.test(plain(p)) || (!flags.has('x') && plain(p).length < 5));
+  if (broad !== undefined) {
+    return `pattern "${broad}" is too broad: ${name} matches it as a substring${flags.has('f') ? ' of every full command line' : ' of every process name'}, so it also hits other Claude sessions, their MCP servers and Chrome (e.g. "cat" matches "Applications"). Kill the exact PID you started, or use a long, specific pattern such as the script's full path.`;
   }
   return null;
 }
 
-/** First dangerous pkill (or pgrep feeding kill) in a shell command, or null. */
+/** First dangerous pkill/killall (or pgrep feeding kill) in a shell command, or null. */
 export function check(command, depth = 0) {
   const cmds = scan(command).cmds;
   const has = (words, name) => words.some((w) => baseName(w) === name);
-  // `kill $(pgrep …)`, kill `pgrep …` and `pgrep … | xargs kill`: pgrep picks what dies.
-  const feedsKill = cmds.some((words) => has(words, 'kill') && (words.hasSubstitution || has(words, 'xargs')));
+  // Any kill in the command makes a pgrep pick what dies: `kill $(pgrep …)`,
+  // `pgrep … | xargs kill`, `pgrep … | while read p; do kill $p; done`.
+  const feedsKill = cmds.some((words) => has(words, 'kill') || has(words, 'killall'));
   for (const words of cmds) {
     const { at: start, name, args } = invocation(words);
-    // Any unquoted word counts, so `timeout 5 pkill …` and `env -i pkill …` are read too;
-    // a quoted one only as the command itself, so `grep -rn "pkill" .` searches for a word.
+    // Only the command word counts, so `grep -rn pkill .` and `echo pkill -f cat` pass;
+    // wrapper words (`timeout 5`, `env -i`) still lead to the command they run.
     for (const [at, word] of words.entries()) {
-      if (words.quoted[at] && at !== start) continue;
-      const name = baseName(word);
-      if (name !== 'pkill' && !(name === 'pgrep' && feedsKill)) continue;
-      const problem = problemWith(words.slice(at + 1));
-      if (problem) return `Blocked ${name}: ${problem}`;
+      if (!isCommandWord(words, start, at)) continue;
+      const wordName = baseName(word);
+      if (wordName !== 'pkill' && wordName !== 'killall' && !(wordName === 'pgrep' && feedsKill)) continue;
+      const problem = problemWith(words.slice(at + 1), wordName);
+      if (problem) return `Blocked ${wordName}: ${problem}`;
     }
     const inner = depth < MAX_DEPTH ? innerScript(name, args) : null;
-    const reason = inner === null ? null : check(inner, depth + 1);
+    if (inner === null) continue;
+    if (name === 'osascript') {
+      const quit = /\bquit\s+app\s+["']?([^"'\n]+?)["']?\s*$/im.exec(inner);
+      if (quit && SHARED_NAMES.test(quit[1])) return `Blocked osascript: quit app "${quit[1]}" quits every ${quit[1]} process`;
+    }
+    // Interpreter code is also scanned with quotes stripped: there a string is shell text.
+    const reason = check(inner, depth + 1) ?? (INTERPRETERS.has(name) ? check(inner.replace(/['"]/g, ''), depth + 1) : null);
     if (reason) return reason;
   }
   return null;
@@ -245,7 +263,9 @@ function main() {
   try { input = JSON.parse(readFileSync(0, 'utf8')); } catch { return; }
   if (input?.tool_name !== 'Bash') return;
   const command = input?.tool_input?.command;
-  if (typeof command !== 'string' || !/\bp(kill|grep)\b/.test(command)) return;
+  // Quotes and escapes can split the name (`p'kill'`), so the gate tests a stripped copy;
+  // osascript is gated too because `quit app "…"` kills without naming pkill.
+  if (typeof command !== 'string' || !/\b(pkill|pgrep|killall|osascript)\b/.test(command.replace(/['"\\]/g, ''))) return;
   const reason = check(command);
   if (!reason) return;
   process.stdout.write(JSON.stringify({
@@ -253,7 +273,8 @@ function main() {
   }));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node builds import.meta.url with fs.realpathSync, so the entry check must too.
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   try { main(); } catch { /* fail-safe */ }
   process.exit(0);
 }

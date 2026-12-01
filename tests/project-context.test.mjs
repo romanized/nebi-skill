@@ -157,6 +157,76 @@ test('simultaneous writers cannot both replace the same checkpoint revision', as
   assert.ok(['Claude change', 'Codex change'].includes(record.goal));
 });
 
+test('a crashed writer\'s lock is broken once its pid is gone or the lock is old (hooks-2)', () => {
+  const home = setup('stale-lock');
+  const cwd = path.join(home, 'repo'); fs.mkdirSync(cwd);
+  const dead = spawnSync(process.execPath, ['-e', '']); // exited: its pid is gone
+  assert.ok(dead.pid > 0);
+  // One fresh task per case, so expectedRevision null is correct each time.
+  const attempt = (task, lockInfo) => {
+    const file = context(home, '.claude', 'show', cwd, null, null, ['--task', task]).value.file;
+    const lock = `${file}.lock`;
+    fs.mkdirSync(path.dirname(lock), { recursive: true });
+    fs.writeFileSync(lock, JSON.stringify(lockInfo));
+    const result = context(home, '.claude', 'save', cwd, null, checkpoint(`Save ${task}`), ['--task', task]);
+    return { result, lock };
+  };
+
+  // A lock whose recorded pid no longer exists does not block the save.
+  const deadPid = attempt('dead-pid', { pid: dead.pid, startedAt: new Date().toISOString() });
+  assert.equal(deadPid.result.status, 0, deadPid.result.stderr);
+  assert.equal(deadPid.result.value.checkpoint.goal, 'Save dead-pid');
+  assert.equal(fs.existsSync(deadPid.lock), false, 'the broken lock is removed');
+
+  // A lock older than the stale threshold is broken even with a live pid.
+  const aged = attempt('old-lock', { pid: process.pid, startedAt: new Date(Date.now() - 120_000).toISOString() });
+  assert.equal(aged.result.status, 0, aged.result.stderr);
+  assert.equal(fs.existsSync(aged.lock), false);
+
+  // A live writer's fresh lock still refuses the save.
+  const busy = attempt('live-lock', { pid: process.pid, startedAt: new Date().toISOString() });
+  assert.equal(busy.result.status, 1);
+  assert.match(busy.result.stderr, /being updated/);
+  assert.equal(fs.existsSync(busy.lock), true, 'a live lock is left in place');
+});
+
+// The fake git is a sh script on PATH; Windows would not run it, and the lock logic is OS-independent.
+test('save reads git facts outside the lock (hooks-3)', { skip: process.platform === 'win32' && 'needs a POSIX shell shim for git' }, () => {
+  const home = setup('facts-outside-lock');
+  const cwd = path.join(home, 'repo'); fs.mkdirSync(cwd); fs.mkdirSync(path.join(cwd, '.git'));
+  const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
+  const log = path.join(home, 'git.log');
+  const fakeGit = path.join(bin, 'git');
+  fs.writeFileSync(fakeGit, [
+    '#!/usr/bin/env sh',
+    'if [ -f "$FAKE_LOCK" ]; then echo "locked:$*" >> "$FAKE_GIT_LOG"; else echo "free:$*" >> "$FAKE_GIT_LOG"; fi',
+    'case "$4" in',
+    '  --show-toplevel) printf "%s\n%s\n" "$2" "$2/.git"; exit 0 ;;',
+    '  --abbrev-ref) echo main; exit 0 ;;',
+    'esac',
+    'exit 1',
+    '',
+  ].join('\n'));
+  fs.chmodSync(fakeGit, 0o755);
+  // show and save must see the same project identity, so both run the fake git.
+  const baseEnv = {
+    ...process.env, CODEX_THREAD_ID: '', CLAUDE_SESSION_ID: '',
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GIT_LOG: log, FAKE_LOCK: '',
+  };
+  const script = path.join(home, '.claude', 'nebi/context.mjs');
+  const run = (args, input, env) => spawnSync(process.execPath, [script, ...args], { input, encoding: 'utf8', env });
+  const shown = run(['show', '--cwd', cwd, '--task', 't1'], undefined, baseEnv);
+  assert.equal(shown.status, 0, shown.stderr);
+  const lock = `${JSON.parse(shown.stdout).file}.lock`;
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(log, '');
+  const result = run(['save', '--cwd', cwd, '--task', 't1'], JSON.stringify(checkpoint('Facts before the lock')), { ...baseEnv, FAKE_LOCK: lock });
+  assert.equal(result.status, 0, result.stderr);
+  const gitCalls = fs.readFileSync(log, 'utf8').trim().split('\n');
+  assert.ok(gitCalls.length >= 4, gitCalls.join(' | ')); // identity plus the three fact reads
+  assert.doesNotMatch(gitCalls.join('\n'), /^locked:/m, 'no git spawn may run inside the lock');
+});
+
 test('subagent hook events cannot change the lead session observation', () => {
   const home = setup('child');
   const cwd = path.join(home, 'repo'); fs.mkdirSync(cwd);

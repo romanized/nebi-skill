@@ -1,6 +1,6 @@
 ---
 name: tikhub
-description: "Search and read social media through the TikHub API from any project: X/Twitter search and replies, Reddit search, TikTok video and hashtag search, TikTok Creative Center trends, Instagram hashtag posts, and the other platforms TikHub covers. Use to find what people actually post about a tool, fix, product, brand or competitor, for trend and hook research, or to mine replies for confirmations and problems. Not for logged-in account work (codex-browser) or ordinary web pages (scrapling-official)."
+description: "Search and read social media through the TikHub API from any project: X/Twitter search and replies, Reddit search, TikTok video and hashtag search, TikTok Creative Center trends, Instagram hashtag posts, and the other platforms TikHub covers. Use to find what people actually post about a tool, fix, product, brand or competitor, for trend and hook research, or to mine replies for confirmations and problems. Not for logged-in account work (the project's agent Chrome through the chrome-devtools MCP; codex-browser is parked) or ordinary web pages (scrapling-official)."
 ---
 
 # TikHub

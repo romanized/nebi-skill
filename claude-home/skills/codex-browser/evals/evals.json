@@ -1,5 +1,6 @@
 {
   "skill_name": "codex-browser",
+  "note": "Revival-only while Codex is parked: logged-in browser work routes to the project's agent Chrome (chrome-devtools MCP), so these cases grade a revival, not the live pack.",
   "evals": [
     {
       "id": 1,

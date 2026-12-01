@@ -54,7 +54,12 @@ const saveIndex = (index) => writePrivate(indexPath(), index);
 // ---------- secret backends ----------
 
 function keychainBackend() {
-  const security = (args, input) => spawnSync('/usr/bin/security', args, { input, encoding: 'utf8' });
+  // NEBI_VAULT_SECURITY swaps in a stub script (run through node, so tests work on
+  // Windows too) and keeps every test away from the real Keychain.
+  const stub = process.env.NEBI_VAULT_SECURITY;
+  const security = (args, input) => stub
+    ? spawnSync(process.execPath, [stub, ...args], { input, encoding: 'utf8' })
+    : spawnSync('/usr/bin/security', args, { input, encoding: 'utf8' });
   const ITEM_NOT_FOUND = 44;
   return {
     get(account) {

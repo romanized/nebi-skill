@@ -16,7 +16,7 @@
 // after a select_browser refusal.
 // It also records skill loads for the usage report (../nebi/skill-usage.mjs).
 // Fast (existsSync on the hot path) and fail-safe: any error → exit 0.
-import { readFileSync, existsSync, renameSync, rmSync, openSync, readSync, fstatSync, closeSync } from 'node:fs';
+import { readFileSync, existsSync, renameSync, openSync, readSync, fstatSync, closeSync } from 'node:fs';
 import path from 'node:path';
 import { EVAL_RUN, HARNESS, NEBI_DIR, PLUGIN_SIDECALL } from './runtime.mjs';
 
@@ -140,8 +140,9 @@ async function main(input) {
 
   // Consume BEFORE emitting: if the rename fails we skip the inject (next
   // tool call retries); the reverse order could inject the note in a loop.
-  rmSync(CONSUMED_FILE, { force: true });
-  renameSync(STEER_FILE, CONSUMED_FILE);
+  // rename() replaces a previous STEER.consumed.md atomically, so a parallel
+  // lead that already consumed the note never loses its archive to us.
+  try { renameSync(STEER_FILE, CONSUMED_FILE); } catch { return; }
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {

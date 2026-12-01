@@ -404,6 +404,7 @@ export function main() {
     cliVersion: spawnSync('claude', ['--version'], { shell: IS_WINDOWS, encoding: 'utf8', timeout: 15000 }).stdout.trim() });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node builds import.meta.url with fs.realpathSync, so the entry check must too.
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

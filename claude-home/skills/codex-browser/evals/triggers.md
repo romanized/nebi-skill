@@ -1,5 +1,7 @@
 # Trigger evals — codex-browser
 
+Revival-only while Codex is parked: do not run these against the live pack — logged-in browser work routes to the project's agent Chrome (chrome-devtools MCP). Run them only when codex-browser is revived.
+
 Must fire (positives):
 1. "Log into the Karpet24 Shopify admin in my Chrome and check today's orders."
 2. "Claude in Chrome is on the other account again, just do it in the browser some other way."

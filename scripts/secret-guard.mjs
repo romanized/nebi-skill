@@ -89,8 +89,11 @@ export function addedLines(diff) {
   const out = [];
   let file = null;
   let line = 0;
+  let afterOld = false; // a real file header is `--- ` then `+++ `; a bare `+++ x` row is an added line `++ x`
   for (const row of diff.split('\n')) {
-    if (row.startsWith('+++ ')) { file = row === '+++ /dev/null' ? null : row.slice(4).replace(/^b\//, ''); continue; }
+    const headerRow = afterOld && row.startsWith('+++ ');
+    afterOld = row.startsWith('--- ');
+    if (headerRow) { file = row === '+++ /dev/null' ? null : row.slice(4).replace(/^b\//, ''); continue; }
     const hunk = row.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) { line = Number(hunk[1]); continue; }
     if (file && row.startsWith('+')) out.push({ file, line: line++, text: row.slice(1) });

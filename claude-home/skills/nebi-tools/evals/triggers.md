@@ -10,7 +10,7 @@ Must fire (positives):
 7. "Add this scraper repo to our tools so we remember it, but don't install it yet."
 
 Must NOT fire (near-misses):
-1. "Log into our Shopify admin and change the theme." (codex-browser, account work)
+1. "Log into our Shopify admin and change the theme." (agent Chrome via chrome-devtools, account work; codex-browser is parked)
 2. "What are people saying about Claude Code on X this week?" (tikhub)
 3. "Look up how the Stripe Checkout Sessions API handles tax." (nebi-research)
 4. "Run Lighthouse on our homepage." (chrome-devtools)

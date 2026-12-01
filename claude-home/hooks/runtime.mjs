@@ -1,5 +1,6 @@
 // Shared hooks derive their runtime from their deployed location. Never route
 // Codex state through Claude's home, even when both clients run concurrently.
+import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,4 +24,42 @@ export const EVAL_RUN = process.env.NEBI_EVAL === '1';
 
 export function safeSessionId(value) {
   return String(value || 'unknown').replace(/[^A-Za-z0-9._-]/g, '_');
+}
+
+// A writer killed between openSync and the finally leaves its .lock behind. The
+// recorded pid (or, when no pid reads, the lock's own age) says whether that
+// writer can still run; a lock whose writer is gone is broken once, then the
+// usual "being updated" error stands for a live one.
+const LOCK_STALE_MS = 60_000;
+function staleLock(lock) {
+  let info;
+  try { info = JSON.parse(fs.readFileSync(lock, 'utf8')); } catch { info = null; }
+  const startedAt = Date.parse(info?.startedAt ?? '');
+  if (Number.isFinite(startedAt) && Date.now() - startedAt > LOCK_STALE_MS) return true;
+  const pid = info?.pid;
+  if (Number.isInteger(pid) && pid > 0) {
+    try { process.kill(pid, 0); } catch (error) { return error.code === 'ESRCH'; }
+    return false; // EPERM also means the pid exists, just not ours to signal
+  }
+  try { return Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS; } catch { return false; }
+}
+
+/** Run action() while holding file's exclusive lock, removing the lock afterwards. */
+export function locked(file, action) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const lock = `${file}.lock`;
+  const busy = () => new Error(`File is being updated by another writer: ${lock}. Nothing was changed. Retry after the other writer finishes; a crashed writer's lock is broken automatically once its recorded PID is gone.`);
+  let fd;
+  try { fd = fs.openSync(lock, 'wx', 0o600); }
+  catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    if (!staleLock(lock)) throw busy();
+    fs.rmSync(lock, { force: true });
+    try { fd = fs.openSync(lock, 'wx', 0o600); }
+    catch (retry) { if (retry.code === 'EEXIST') throw busy(); throw retry; }
+  }
+  try {
+    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
+    return action();
+  } finally { fs.closeSync(fd); fs.rmSync(lock, { force: true }); }
 }

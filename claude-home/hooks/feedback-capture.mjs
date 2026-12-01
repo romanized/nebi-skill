@@ -192,7 +192,8 @@ function main() {
   append(input, kind, redact(own), named(own));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node builds import.meta.url with fs.realpathSync, so the entry check must too.
+if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   try {
     main();
   } catch {

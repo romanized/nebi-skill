@@ -33,7 +33,7 @@ A machine-wide update (Homebrew, CLIs and runtimes, plugins, skills, MCP servers
 
 While Codex is parked (core §1), maintain Claude Code only: skip this section's Codex steps, `codex-home` edits and Codex copies of skills, and leave the Codex masters as they are so reviving Codex needs no rebuild.
 
-- Model names belong only in the two harness cores. When bindings change, update `claude-home/CLAUDE.md` and `codex-home/AGENTS.md`, including both dates, in the same change.
+- Model names belong only in the two harness cores. When bindings change, update `claude-home/CLAUDE.md` and `codex-home/AGENTS.md`, including both dates, in the same change — while Codex is parked (above), leave the Codex core and its date as they are, stale until revival, instead of chasing parity.
 - Shared skills must use active-harness wording and stay model-free so deployment needs no generated rewrite.
 - In Codex, `codex debug prompt-input` renders what the model sees: prove the core loaded, no `AGENTS.override.md` shadows it, and every skill description is intact. The catalog budget is `skills.max_context_tokens` (default 2% of the context window; explicit values are capped at 10,000). When it overflows, park low-use skills with a `[[skills.config]]` entry set to `enabled = false` whose `path` is the skill's `SKILL.md` file; a folder path is silently ignored, despite the config reference. After deploying changed hooks, trust them in `/hooks`; Codex skips untrusted hooks.
 - Compile the active failure log (`~/.claude/nebi/failure-log.md` for Claude Code; `~/.codex/nebi/failure-log.md` for Codex) into focused rule edits. If prose repeatedly fails, convert the behavior to a harness-supported deterministic check or delete the dead rule.
