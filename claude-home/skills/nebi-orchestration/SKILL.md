@@ -26,6 +26,8 @@ Also split when one long context would fail on its own: many similar items, so g
 
 When a fleet processes untrusted inbound content at scale (scraped sites, support queues, inbound mail), the readers stay read-only and return summaries; the agent that acts never sees the raw content.
 
+For a game build (Roblox, web or native), read [game builds](references/game-builds.md) first: brief by playable slice, focused tests while editing, a total agent budget per session, and Nebi playing after every slice.
+
 Starting sizes, for the lead to adjust: 1 agent for a simple bounded question, 2-4 lanes for a comparison or a few disjoint pieces, 3-5 for a peer team, 10+ only with explicitly divided responsibilities. Every added lane multiplies token cost and coordination. An agent costs something before it starts: the default agent re-reads its whole preamble (tool definitions, skill and connector listings) on every turn. Use the lean native agents the core names, a builder with files, the shell, the web and skills and a read-only scout and checker, and keep the default agent for lanes that need a browser, a connector or their own sub-agents.
 
 Use only available slots, models, and tools. Queue ready lanes in waves when capacity is smaller than the work map; do not invent a dispatch control or silently substitute a requested model. Mixed work can use staged waves. Re-evaluate readiness and collisions between waves instead of forcing one mode across the whole task.
