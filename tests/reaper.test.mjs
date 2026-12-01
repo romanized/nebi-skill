@@ -76,6 +76,8 @@ function fakeSystem(home, procs, over = {}) {
       return true;
     },
     quitStudio: pid => { quits.push(pid); return true; },
+    notify: (title, message) => { sys.notices.push([title, message]); return true; },
+    notices: [],
     frontmostApp: () => over.front ?? '',
     exec: (cmd, args) => { sys.execs.push([cmd, ...args]); },
     execs: [],
@@ -225,7 +227,7 @@ test('fleet rule: an idle lane stays while a same-project session is busy, until
 test('options: defaults, --make-room, explicit flags win over --make-room', () => {
   assert.deepEqual(
     (({ idleHours, fleetIdleHours, studioIdleMin }) => ({ idleHours, fleetIdleHours, studioIdleMin }))(parseArgs([])),
-    { idleHours: 3, fleetIdleHours: 12, studioIdleMin: 30 },
+    { idleHours: 12, fleetIdleHours: 24, studioIdleMin: 30 },
   );
   const room = parseArgs(['--make-room']);
   assert.deepEqual([room.idleHours, room.fleetIdleHours, room.studioIdleMin], [0.5, 2, 0]);
@@ -382,6 +384,36 @@ test('applying: SIGHUP first, SIGTERM after 10 s, never SIGKILL, and the log is 
   assert.deepEqual(Object.keys(entry).sort(), ['account', 'idleHours', 'kind', 'name', 'pid', 'project', 'resume', 'rssMb', 'sessionId', 'time'].sort());
   assert.equal(log.at(-1).kind, 'run');
   assert.match(renderStatus(log), /Last runs:[\s\S]*Recently closed:[\s\S]*claude --resume/);
+});
+
+test('a closed session keeps what it was doing: logged, shown in a banner, listed in --status', async () => {
+  const home = makeHome();
+  const transcript = [
+    JSON.stringify({ type: 'ai-title', aiTitle: 'Laptop WiFi cutting out' }),
+    userTurn('the wifi keeps dropping'),
+    say('Checked the router.\n\n✅ Done — nothing runs until you are home; then say "do the modem"'),
+    JSON.stringify({ type: 'last-prompt', lastPrompt: 'i will tell you when i am home' }),
+    tool('Bash'),
+    toolResult,
+  ].join('\n');
+  const known = addSession(home, { name: 'wifi', transcript });
+  const bare = addSession(home, { name: 'bare' });
+  const stuck = addSession(home, { name: 'stuck', transcript });
+  const sys = fakeSystem(home, [known, bare, stuck].map(r => claudeProc(r)), { dies: { SIGHUP: [known.pid, bare.pid] } });
+  const plan = await buildPlan(OPTS, sys);
+  assert.deepEqual(
+    (({ title, lastPrompt, lastStatus }) => ({ title, lastPrompt, lastStatus }))(decisionFor(plan, 'wifi')),
+    { title: 'Laptop WiFi cutting out', lastPrompt: 'i will tell you when i am home', lastStatus: '✅ Done — nothing runs until you are home; then say "do the modem"' },
+  );
+  assert.match(renderPlan(plan), /about: Laptop WiFi cutting out[\s\S]*it ended: ✅ Done/);
+  await applyPlan(plan, sys);
+  const entry = readLog(home).find(e => e.name === 'wifi');
+  assert.equal(entry.lastStatus, '✅ Done — nothing runs until you are home; then say "do the modem"');
+  // One banner per session that really closed; a session that survived the signals gets none.
+  assert.deepEqual(sys.notices.map(([title]) => title), ['Closed wifi (idle 5 h)', 'Closed bare (idle 5 h)']);
+  assert.match(sys.notices[0][1], /^✅ Done — nothing runs.*resume: reaper --status$/);
+  assert.match(sys.notices[1][1], /idle 5 h in app/);
+  assert.match(renderStatus(readLog(home)), /wifi idle 5 h[\s\S]*about: Laptop WiFi cutting out[\s\S]*you asked: i will tell[\s\S]*it ended: ✅ Done[\s\S]*--resume sess-/);
 });
 
 test('a session that ignores SIGHUP and SIGTERM is reported, not killed harder', async () => {

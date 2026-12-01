@@ -26,7 +26,8 @@ import { fileURLToPath } from 'node:url'
 export const ACCOUNTS = { '.claude': 'a', '.claude-max2': 'b', '.claude-team': 'c', '.claude-team2': 'd' }
 export const LAUNCHERS = { a: 'claude-nebi', b: 'claude-omer', c: 'claude-team', d: 'claude-team2' }
 export const LABEL = 'com.nebi.reaper'
-export const DEFAULTS = { idleHours: 3, fleetIdleHours: 12, studioIdleMin: 30 }
+// 12 h, not 3: Nebi found 3 h closed sessions he still meant to come back to (2026-12-01).
+export const DEFAULTS = { idleHours: 12, fleetIdleHours: 24, studioIdleMin: 30 }
 export const MAKE_ROOM = { idleHours: 0.5, fleetIdleHours: 2, studioIdleMin: 0 }
 
 const EXCLUDED = /withdrawal-desk|mailpit|postgres|docker|orbstack|railway|ollama/i
@@ -83,6 +84,15 @@ export function realSystem({ home = homedir() } = {}) {
         return run('osascript', ['-e', 'tell application "System Events" to get name of first process whose frontmost is true']).trim()
       } catch {
         return ''
+      }
+    },
+    // A macOS banner. The text goes in as argv, so quotes in a session's status line cannot break out.
+    notify: (title, message) => {
+      try {
+        run('osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, message])
+        return true
+      } catch {
+        return false
       }
     },
     exec: (cmd, args) => run(cmd, args),
@@ -301,6 +311,40 @@ export function hasPendingLoop(lines) {
   return true
 }
 
+const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+
+/**
+ * What a session was about, so a closed one can be recognised later: Claude Code's own title for it,
+ * the last thing Nebi asked, and the last line of its last reply (the doctrine's ✅/⏳/❓ status line).
+ * Fields that the transcript tail does not have are left out.
+ */
+export function sessionTopic(lines) {
+  let title = ''
+  let lastPrompt = ''
+  let lastStatus = ''
+  for (const line of lines) {
+    let record
+    try {
+      record = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (record?.type === 'ai-title' && record.aiTitle) title = record.aiTitle
+    else if (record?.type === 'last-prompt' && record.lastPrompt) lastPrompt = record.lastPrompt
+    else if (record?.type === 'assistant' && Array.isArray(record.message?.content)) {
+      const text = record.message.content.filter(item => item?.type === 'text').map(item => item.text).join('\n')
+      const last = text.split('\n').map(l => l.trim()).filter(Boolean).at(-1)
+      if (last) lastStatus = last
+    }
+  }
+  const oneLine = text => clip(text.replace(/\s+/g, ' ').trim(), 200)
+  return {
+    ...(title ? { title: oneLine(title) } : {}),
+    ...(lastPrompt ? { lastPrompt: oneLine(lastPrompt) } : {}),
+    ...(lastStatus ? { lastStatus: oneLine(lastStatus) } : {}),
+  }
+}
+
 // ---------- roblox ----------
 
 export function isRobloxProject(cwd, listDir) {
@@ -344,6 +388,7 @@ function planSessions({ sessions, table, opts, now, keep, home, self }) {
     const excluded = exclusionOf(session.cwd, session.name)
     const idleLimit = opts.idleHours * 3600000
     let file
+    let lines
     if (idleMs < idleLimit) skip(`idle ${base.idleHours} h, under ${opts.idleHours} h`)
     else if (session.messagingSocketPath && session.messagingSocketPath === self.socket || self.pids.has(session.pid)) skip('this is the calling session')
     else if (excluded) skip(`excluded: ${excluded}`)
@@ -351,8 +396,8 @@ function planSessions({ sessions, table, opts, now, keep, home, self }) {
     else if (session.kind && session.kind !== 'interactive') skip(`${session.kind} session`)
     else if (peer && idleMs < opts.fleetIdleHours * 3600000) skip(`fleet: ${peer.name || peer.pid} is ${peer.status} in the same project, idle under ${opts.fleetIdleHours} h`)
     else if (hot) skip(`child pid ${hot.pid} at ${hot.cpu}% CPU`)
-    else if ((file = transcriptPath(session, home)) && hasPendingLoop(tailLines(file, LOOP_TAIL_LINES))) skip('pending loop (ScheduleWakeup or CronCreate)')
-    else decisions.push({ ...base, action: 'close', reason: `idle ${base.idleHours} h` })
+    else if ((file = transcriptPath(session, home)) && hasPendingLoop(lines = tailLines(file, LOOP_TAIL_LINES))) skip('pending loop (ScheduleWakeup or CronCreate)')
+    else decisions.push({ ...base, action: 'close', reason: `idle ${base.idleHours} h`, ...sessionTopic(lines ?? []) })
   }
   return decisions
 }
@@ -489,16 +534,25 @@ export async function killOrphan(sys, pid) {
   return (await waitGone(sys, pid, 2000)) ? 'killed (SIGKILL)' : 'still running'
 }
 
+/** Title and body of the banner for one closed session: who it was and what it had been doing. */
+export function closeNotice(d) {
+  const about = d.lastStatus || d.title || (d.lastPrompt ? `you asked: ${d.lastPrompt}` : `idle ${d.idleHours} h in ${d.project}`)
+  return [`Closed ${d.name || d.project} (idle ${d.idleHours} h)`, clip(`${about} · resume: reaper --status`, 240)]
+}
+
 export async function applyPlan(plan, sys) {
   const home = sys.home
   const results = []
   for (const d of plan.decisions) {
     if (d.action === 'close') {
+      const topic = Object.fromEntries(['title', 'lastPrompt', 'lastStatus'].filter(key => d[key]).map(key => [key, d[key]]))
       appendLog(home, {
         time: new Date(sys.now()).toISOString(), kind: 'session', account: d.account, name: d.name, project: d.project,
-        idleHours: d.idleHours, rssMb: mb(d.rssKb), pid: d.pid, sessionId: d.sessionId, resume: d.resume,
+        idleHours: d.idleHours, rssMb: mb(d.rssKb), pid: d.pid, sessionId: d.sessionId, resume: d.resume, ...topic,
       })
-      results.push({ ...d, result: await closeSession(sys, d.pid) })
+      const result = await closeSession(sys, d.pid)
+      if (result.startsWith('closed')) sys.notify?.(...closeNotice(d))
+      results.push({ ...d, result })
     } else if (d.action === 'quit') {
       appendLog(home, { time: new Date(sys.now()).toISOString(), kind: 'studio', rssMb: mb(d.rssKb), reason: d.reason })
       const asked = (d.pids ?? [d.pid]).filter(pid => sys.quitStudio(pid))
@@ -521,6 +575,12 @@ export async function applyPlan(plan, sys) {
 
 // ---------- output ----------
 
+/** The topic of a closed or closing session, one labelled line per known field. */
+function topicLines(d, indent) {
+  return [['about', d.title], ['you asked', d.lastPrompt], ['it ended', d.lastStatus]]
+    .filter(([, value]) => value).map(([label, value]) => `${indent}${label}: ${value}`)
+}
+
 export function renderPlan(plan, results = null) {
   const lines = []
   const o = plan.opts
@@ -537,6 +597,7 @@ export function renderPlan(plan, results = null) {
     for (const d of acts) {
       const verb = { close: 'close', quit: 'quit ', kill: 'kill ' }[d.action]
       lines.push(`  ${verb}  ${who(d).padEnd(width)} ${String(mb(d.rssKb)).padStart(5)} MB  ${d.reason}${resultOf(d) ? `  -> ${resultOf(d)}` : ''}`)
+      lines.push(...topicLines(d, '         '))
     }
   }
   if (skips.length) {
@@ -563,16 +624,24 @@ export function readLog(home) {
   }
 }
 
+/** "2026-12-01 18:58" in the Mac's own time zone; the log keeps UTC. */
+function localTime(stamp) {
+  const date = new Date(stamp)
+  if (Number.isNaN(date.getTime())) return String(stamp)
+  const pad = n => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export function renderStatus(entries, { runs = 5, closed = 10 } = {}) {
   if (!entries.length) return 'No reaper runs logged yet.'
   const out = ['Last runs:']
   for (const e of entries.filter(x => x.kind === 'run').slice(-runs)) {
-    out.push(`  ${e.time}  ${e.mode}: ${e.sessions} sessions, ${e.orphans} orphans${e.studio ? ', Studio' : ''}, ~${e.freedMb} MB`)
+    out.push(`  ${localTime(e.time)}  ${e.mode}: ${e.sessions} sessions, ${e.orphans} orphans${e.studio ? ', Studio' : ''}, ~${e.freedMb} MB`)
   }
   if (out.length === 1) out.push('  (none, only individual closes)')
   out.push('Recently closed:')
   for (const e of entries.filter(x => x.kind === 'session').slice(-closed)) {
-    out.push(`  ${e.time}  ${e.account} ${e.name} idle ${e.idleHours} h, ${e.rssMb} MB`, `      ${e.resume}`)
+    out.push(`  ${localTime(e.time)}  ${e.account} ${e.name} idle ${e.idleHours} h, ${e.rssMb} MB`, ...topicLines(e, '      '), `      ${e.resume}`)
   }
   return out.join('\n')
 }
@@ -651,7 +720,8 @@ const HELP = `reaper: close idle Claude sessions, orphaned MCP servers and idle 
   --fleet-idle-hours N  idle threshold when a session in the same project is busy (default ${DEFAULTS.fleetIdleHours})
   --studio-idle-min N   minutes without a busy Roblox session before Studio quits (default ${DEFAULTS.studioIdleMin})
   --json                machine-readable output
-  --install | --uninstall | --status   LaunchAgent every 20 min (--apply), or the last runs
+  --install | --uninstall | --status   LaunchAgent every 20 min (--apply), or the last runs and closed sessions
+                        with what each was doing and its resume line (each close also shows a macOS banner)
 Keep list: ~/.agents/nebi/reaper/keep.txt (one session name or id per line; a trailing * matches a prefix, e.g. mm-*).`
 
 export async function main(argv, sys = realSystem(), out = text => process.stdout.write(`${text}\n`)) {
