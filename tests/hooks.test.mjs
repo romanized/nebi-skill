@@ -345,19 +345,27 @@ function testSessionStartNamesTheProjectBrowser() {
   assert.doesNotMatch(context(plain, NO_ACCOUNT), /Browser:/, 'no route, no browser line');
 }
 
-function testSessionStartRoutesToCodexBrowserFromAnyAccount() {
-  const { home, plain, sneakers } = routeFixture('start-codex');
-  const codexId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  writeFileSync(path.join(sneakers, '.claude', 'browser.json'), JSON.stringify({ version: 1, ...SNEAKERS_CHROME, codexBrowserId: codexId, claudeAccount: 'b' }));
+function testSessionStartRoutesToTheAgentChromeFromAnyAccount() {
+  const { home, plain, sneakers } = routeFixture('start-agent');
+  mkdirSync(path.join(home, '.agents', 'nebi', 'agent-chrome'), { recursive: true });
+  writeFileSync(path.join(home, '.agents', 'nebi', 'agent-chrome', 'agents.json'), JSON.stringify({ version: 1, default: 'main', browsers: {
+    main: { profile: 'Default', port: 9300, label: 'Main' },
+    rapidsneakers: { profile: 'Profile 3', port: 9301, label: 'RapidSneakers' },
+  } }));
   const context = (cwd, env) => JSON.parse(runHook('claude-home/hooks/session-start.mjs', home, { cwd, session_id: 'start' }, env))
     .hookSpecificOutput.additionalContext;
 
-  const wrong = context(sneakers, ACCOUNT_A);
-  assert.ok(wrong.includes(`Browser: RapidSneakers Chrome (Chrome profile Profile 3). Drive it with the codex-browser skill: cua.getBrowser({ extensionInstanceId: "${codexId}" }).`), wrong);
-  assert.ok(wrong.includes(`Claude in Chrome, when Nebi wants its side panel: RapidSneakers Chrome (Chrome profile Profile 3, device ${SNEAKERS_CHROME.deviceId}, account b).`), wrong);
-  assert.match(wrong, /Account mismatch: .*Use codex-browser for browser work here\./);
-  assert.doesNotMatch(wrong, /Do no browser work/, 'a codex route never stops browser work on the wrong account');
-  assert.doesNotMatch(context(plain, ACCOUNT_A), /codex-browser/, 'routes without codexBrowserId keep the old line');
+  // On another account the project still gets its own logged-in agent Chrome, and no dead end.
+  const other = context(sneakers, ACCOUNT_A);
+  assert.ok(other.includes('Browser: the agent Chrome "RapidSneakers" (port 9301, a copy of Nebi\'s Chrome profile "Profile 3" with its logins).'), other);
+  assert.match(other, /agent-chrome\.mjs restart rapidsneakers and retry once; never switch to a throwaway browser/);
+  assert.match(other, /vault\.mjs fill <site> --submit/);
+  assert.doesNotMatch(other, /mismatch|Do no browser work|codex-browser|Claude in Chrome/i);
+
+  // On the paired account Claude in Chrome stays available as Nebi's side panel.
+  assert.ok(context(sneakers, ACCOUNT_B).includes(`Claude in Chrome, only when Nebi asks for its side panel: RapidSneakers Chrome (Chrome profile Profile 3, device ${SNEAKERS_CHROME.deviceId}, account b).`));
+  // A project without a route uses the default agent Chrome.
+  assert.match(context(plain, NO_ACCOUNT), /Browser: the agent Chrome "Main" \(port 9300/);
 }
 
 function testSteerChannelKeepsChromeOnTheProjectBrowser() {
@@ -439,7 +447,7 @@ test('stop hook writes a hook beacon only when no fresh mod beacon exists', test
 test('stop hook writes no hook beacon when NEBI_VERIFY=1', testStopWritesNoHookBeaconInAVerificationSession);
 test('session end deletes only its own hook beacon', { skip: process.platform === 'win32' }, testSessionEndDeletesOnlyItsOwnHookBeacon);
 test('session start names the project browser and warns on an account mismatch', testSessionStartNamesTheProjectBrowser);
-test('session start routes to codex-browser from any account when the route names one', testSessionStartRoutesToCodexBrowserFromAnyAccount);
+test('session start routes every account to the project\'s agent Chrome', testSessionStartRoutesToTheAgentChromeFromAnyAccount);
 test('steer channel keeps Claude in Chrome on the project browser', testSteerChannelKeepsChromeOnTheProjectBrowser);
 test('steer note goes to the lead, never a sub-agent', testSteerNoteIsTheLeadsOnly);
 test('stop hook nudges early stops only when nothing is in flight', testStopNudgesEarlyStopsOnlyWhenNothingIsInFlight);

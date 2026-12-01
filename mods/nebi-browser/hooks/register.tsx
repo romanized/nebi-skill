@@ -132,11 +132,13 @@ function wrongAccount(r: BrowserRoute): string {
   return `This project's Chrome is paired with Claude account ${right}, but this session is on ${now}, so Claude in Chrome cannot act here. Use the codex-browser skill instead: it drives the same Chrome from any account.`
 }
 
-/** One footer label: the account and browser off the terminal (its status line has them), a warning anywhere on a mismatch. */
+/**
+ * One footer label off the terminal (its status line names the account and Chrome):
+ * the account and browser. None on a mismatch: that only stops Claude in Chrome,
+ * the guard above already tells the model, and codex-browser drives the same Chrome.
+ */
 function modeLabel(r: BrowserRoute | null, surface: string): string | null {
-  if (r === null) return null
-  if (r.mismatch) return '⚠ wrong account'
-  if (surface === 'terminal') return null
+  if (r === null || r.mismatch || surface === 'terminal') return null
   const head = `${(r.claudeAccount ?? r.account ?? '?').toUpperCase()} · `
   const name = clean(r.label ?? r.chromeProfile ?? r.deviceId ?? '')
   const short = name.replace(/\s+chrome$/i, '') || name

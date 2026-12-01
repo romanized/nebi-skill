@@ -1,5 +1,6 @@
-// Nebi statusline: how many other sessions wait on Nebi, model, context-window %,
-// prompt-cache time left, effort, 5h and weekly limits, account and browser, git branch.
+// Nebi statusline: how many other sessions wait on Nebi, which Claude account
+// this is, model, context-window %, prompt-cache time left, effort, git branch.
+// Usage limits stay out: Nebi's own usage app shows them.
 // Purpose: give the doctrine's dumb-zone rule (nebi-sessions skill) a live number
 // instead of vibes, and say quietly when other sessions wait on Nebi, without any mod.
 // The waiting count is plain text ("3 waiting"): no names, no wait times, no badge.
@@ -12,10 +13,6 @@ import os from "node:os";
 import path from "node:path";
 import { execSync } from "node:child_process";
 
-// The route reader ships beside this file; without it the account label is skipped.
-let resolveRoute = null;
-try { ({ resolveRoute } = await import("./route.mjs")); } catch { /* not deployed yet */ }
-
 const MOD_STALE_MS = 90_000;                // a mod beacon past its heartbeat
 const HOOK_STALE_MS = 12 * 60 * 60 * 1000;  // a Stop-hook beacon
 const HOLD_STALE_MS = 15 * 60 * 1000;       // a Red Button hold
@@ -26,12 +23,12 @@ const CACHE_5M_MS = 5 * 60 * 1000;
 const CACHE_WARN_MS = 10 * 60 * 1000;       // under this the cache meter turns yellow
 const HIT_SHOWN_BELOW = 0.8;                // a normal turn's hit rate stays hidden
 const NAME_MAX = 24;
-const ACCOUNT_DIRS = [".claude", ".claude-max2"]; // account a, account b
+// The launcher's account list (claude-profile, claude-accounts): config folder and name per account.
+const ACCOUNTS_FILE = path.join(".agents", "nebi", "accounts.json");
+// Without that list: account a is the default ~/.claude, account b is ~/.claude-max2.
+const FALLBACK_ACCOUNTS = { a: { configDir: null, label: "A" }, b: { configDir: "~/.claude-max2", label: "B" } };
 
-// The account alert sits on a badge background with black text, readable on light and dark.
 const RESET = "\x1b[0m";
-const ALERT = "\x1b[30;41m";  // black on red
-const badge = (color, text) => `${color} ${text} ${RESET}`;
 
 // Beacon and route text comes from other sessions and repos: keep only what a person can see.
 const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]/g;
@@ -102,21 +99,31 @@ export function waitingPeers(home, ownId, now) {
   return waiting;
 }
 
-// Claude Code's per-process session registry for both accounts
-// (<config>/sessions/<pid>.json), read once a run: a few small files.
-function readRegistry(home) {
-  const sessions = [];
-  for (const account of ACCOUNT_DIRS) {
-    const dir = path.join(home, account, "sessions");
+// Every Claude account on this Mac as { dir, name }, from the launcher's list.
+function readAccounts(home) {
+  const listed = readJson(path.join(home, ACCOUNTS_FILE))?.accounts;
+  const entries = listed && typeof listed === "object" ? listed : FALLBACK_ACCOUNTS;
+  return Object.entries(entries).flatMap(([id, entry]) => {
+    if (!entry || typeof entry !== "object") return [];
+    const own = typeof entry.configDir === "string" && entry.configDir ? entry.configDir : "~/.claude";
+    const dir = path.resolve(own.replace(/^~(?=\/|$)/, home));
+    return [{ dir, name: clean(entry.label, NAME_MAX) || id.toUpperCase() }];
+  });
+}
+
+// The config folder of the session whose id Claude Code's per-process registry
+// (<config>/sessions/<pid>.json) holds, or null when no account's registry names it.
+function registryDir(accounts, sessionId) {
+  if (!sessionId) return null;
+  for (const { dir } of accounts) {
     let files;
-    try { files = fs.readdirSync(dir); } catch { continue; } // no such account here
+    try { files = fs.readdirSync(path.join(dir, "sessions")); } catch { continue; } // no such account here
     for (const file of files) {
-      const data = file.endsWith(".json") ? readJson(path.join(dir, file)) : null;
-      if (typeof data?.sessionId !== "string") continue;
-      sessions.push({ sessionId: data.sessionId, configDir: path.join(home, account) });
+      const data = file.endsWith(".json") ? readJson(path.join(dir, "sessions", file)) : null;
+      if (data?.sessionId === sessionId) return dir;
     }
   }
-  return sessions;
+  return null;
 }
 
 // "3 waiting" in plain text when other sessions need Nebi; nothing when none do.
@@ -175,25 +182,21 @@ function cacheSegment(d, now) {
   return `${color}cache ${age(left)}${hit}${RESET}`;
 }
 
-// The status-line child may not inherit CLAUDE_CONFIG_DIR: account b's session
-// registry (~/.claude-max2/sessions/<pid>.json) still names this session.
-function accountEnv(env, home, sessionId, registry) {
-  if (env.CLAUDE_CONFIG_DIR || !sessionId) return env;
-  const accountB = path.join(home, ".claude-max2");
-  const inB = registry.some((s) => s.sessionId === sessionId && s.configDir === accountB);
-  return inB ? { ...env, CLAUDE_CONFIG_DIR: accountB } : env;
+// This session's config folder. The status-line child may not inherit
+// CLAUDE_CONFIG_DIR; then the account whose session registry names it, else ~/.claude.
+function configDir(env, home, sessionId, accounts) {
+  const own = env.CLAUDE_CONFIG_DIR;
+  if (own) return path.resolve(own.replace(/^~(?=\/|$)/, home));
+  return registryDir(accounts, sessionId) ?? path.join(home, ".claude");
 }
 
-// "A · Main" / "B · RapidSneakers"; a red badge when the project wants the other account.
-function accountLabel(dir, env, home, sessionId, registry) {
-  if (!resolveRoute) return null;
-  const route = resolveRoute({ cwd: dir, env: accountEnv(env, home, sessionId, registry), home });
-  if (!route) return null;
-  const browser = clean(route.label ?? route.chromeProfile ?? "", NAME_MAX).replace(/\s+chrome$/i, "");
-  const text = [route.account?.toUpperCase(), browser].filter(Boolean).join(" · ");
-  if (!text) return null;
-  return route.mismatch ? badge(ALERT, text) : text;
+// The account's name in bold ("Team 2"); a folder no list names shows its own name.
+function accountSegment(config, accounts) {
+  const name = accounts.find((a) => a.dir === config)?.name
+    ?? clean(path.basename(config).replace(/^\.claude-?/, ""), NAME_MAX);
+  return name ? `\x1b[1m${name}${RESET}` : null;
 }
+
 
 function main() {
   let d = {};
@@ -202,13 +205,17 @@ function main() {
   const now = Date.now();
   const sessionId = typeof d?.session_id === "string" ? d.session_id : "";
   const dir = d?.workspace?.current_dir || d?.cwd;
-  const registry = readRegistry(home);
+  const accounts = readAccounts(home);
+  const config = configDir(process.env, home, sessionId, accounts);
 
   const parts = [];
   const step = (fn) => { try { const part = fn(); if (part) parts.push(part); } catch { /* skip this part */ } };
 
   // Other sessions waiting on Nebi (both accounts share the beacon folder)
   step(() => waitingSegment(waitingPeers(home, sessionId, now)));
+
+  // Which Claude account this session runs on, early so a narrow pane keeps it
+  step(() => accountSegment(config, accounts));
 
   // Model, without the "(1M context)" tail
   step(() => d?.model?.display_name?.replace(/\s*\(1M context\)\s*$/i, ""));
@@ -231,19 +238,6 @@ function main() {
 
   // Reasoning effort (ultracode reports as xhigh)
   step(() => d?.effort?.level);
-
-  // 5-hour and weekly rate-limit windows (Max plan) — present after the 1st call
-  step(() => {
-    const rl = d?.rate_limits?.five_hour?.used_percentage;
-    return typeof rl === "number" ? `5h ${Math.round(rl)}%` : null;
-  });
-  step(() => {
-    const wk = d?.rate_limits?.seven_day?.used_percentage;
-    return typeof wk === "number" ? `wk ${Math.round(wk)}%` : null;
-  });
-
-  // Which Claude account this is and which Chrome the project uses
-  step(() => accountLabel(dir || process.cwd(), process.env, home, sessionId, registry));
 
   // Git branch, last (best-effort, fast, silent on failure / non-repo)
   if (dir) step(() => {

@@ -12,36 +12,48 @@ const LAUNCHER = { a: 'claude-nebi', b: 'claude-omer' };
 // Route files can sit in a cloned repository: keep their values to one short plain line.
 const plain = (value, max = 60) => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** The browser line (plus a mismatch warning) for this project, or nothing without a route. */
+/** The project's agent Chrome (nebi/agent-chrome.mjs), or null when this machine has none. */
+async function agentBrowser(cwd) {
+  try {
+    const { resolveAgent } = await import('../nebi/agent-chrome.mjs');
+    return resolveAgent(cwd);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The browser lines for this project. The agent Chrome leads: any Claude account
+ * and sub-agent reaches it, logged in. Claude in Chrome is paired to one account,
+ * so it stays as Nebi's side panel, named only on that account. Without an agent
+ * Chrome, the route's Claude in Chrome line and its mismatch warning remain.
+ */
 async function browserLines(cwd) {
   if (HARNESS !== 'claude') return [];
+  const lines = [];
+  const agent = await agentBrowser(cwd);
+  if (agent) {
+    const tools = path.join(HARNESS_HOME, 'nebi');
+    lines.push(`Browser: the agent Chrome "${plain(agent.label)}" (port ${agent.port}, a copy of Nebi's Chrome profile "${plain(agent.profile)}" with its logins). Drive it with the chrome-devtools MCP tools from any Claude account, next to other sessions: open your own tabs and close them when done. Don't ask which browser to use. If it is unreachable, run node ${tools}/agent-chrome.mjs restart ${agent.name} and retry once; never switch to a throwaway browser. Signed out of a site: node ${tools}/vault.mjs fill <site> --submit, then vault.mjs fill-otp <site> --submit for a code. Ask Nebi only when the vault has no login, then save what he gives with vault.mjs add.`);
+  }
   try {
     const { resolveRoute } = await import('../nebi/route.mjs');
     const route = resolveRoute({ cwd });
-    if (!route?.deviceId && !route?.codexBrowserId) return [];
+    if (!route?.deviceId) return lines;
     const account = route.claudeAccount ?? route.account;
-    const where = `${plain(route.label) || 'project Chrome'} (Chrome profile ${plain(route.chromeProfile) || 'unknown'}`;
-    const lines = [];
-    // codex-browser (skills/codex-browser) drives the profile from any Claude account; Claude in Chrome is paired to one.
-    if (route.codexBrowserId) {
-      lines.push(`Browser: ${where}). Drive it with the codex-browser skill: cua.getBrowser({ extensionInstanceId: "${plain(route.codexBrowserId, 64)}" }). It works from any Claude account, next to other sessions. Don't ask which browser to use. If codex-browser says the browser access host is unavailable, don't retry it: use the chrome-devtools MCP (its own Chrome window; Nebi logs in there once).`);
+    const where = `${plain(route.label) || 'project Chrome'} (Chrome profile ${plain(route.chromeProfile) || 'unknown'}, device ${plain(route.deviceId, 64)}, account ${account ?? 'unknown'})`;
+    const use = 'Use select_browser with this device. Call switch_browser only when the user asks this turn to pair or switch browsers, because it sends a pairing request to every Chrome.';
+    if (agent) {
+      if (!route.mismatch) lines.push(`Claude in Chrome, only when Nebi asks for its side panel: ${where}. ${use}`);
+      return lines;
     }
-    if (route.deviceId) {
-      const use = `Use select_browser with this device. Call switch_browser only when the user asks this turn to pair or switch browsers, because it sends a pairing request to every Chrome.`;
-      lines.push(route.codexBrowserId
-        ? `Claude in Chrome, when Nebi wants its side panel: ${where}, device ${plain(route.deviceId, 64)}, account ${account ?? 'unknown'}). ${use}`
-        : `Browser: ${where}, device ${plain(route.deviceId, 64)}, account ${account ?? 'unknown'}). ${use} Don't ask which browser to use.`);
-    }
+    lines.push(`Browser: ${where}. ${use} Don't ask which browser to use.`);
     if (route.mismatch) {
       const now = route.account ? `account ${route.account}` : 'an unknown account';
-      lines.push(route.codexBrowserId
-        ? `Account mismatch: Claude in Chrome for this project is paired with Claude account ${route.claudeAccount}, but this session is on ${now}. Use codex-browser for browser work here.`
-        : `Account mismatch: this project runs on Claude account ${route.claudeAccount}, but this session is on ${now}. Do no browser work; tell Nebi to restart it with ${LAUNCHER[route.claudeAccount]}.`);
+      lines.push(`Account mismatch: this project runs on Claude account ${route.claudeAccount}, but this session is on ${now}. Do no browser work; tell Nebi to restart it with ${LAUNCHER[route.claudeAccount]}.`);
     }
-    return lines;
-  } catch {
-    return [];
-  }
+  } catch { /* no route reader: the agent line stands alone */ }
+  return lines;
 }
 
 /** One line when the upstream register's library has entries for this project; offline, nothing otherwise. */

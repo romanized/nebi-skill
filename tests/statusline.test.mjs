@@ -13,7 +13,8 @@ test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 const OWN = 'own-0000';
 const MIN = 60_000;
-const ALERT = '\x1b[30;41m';
+const BOLD = (name) => `\x1b[1m${name}\x1b[0m`;
+const A = BOLD('A');
 const WARM = '\x1b[32m';
 const SOON = '\x1b[1;33m';
 const COLD = '\x1b[2m';
@@ -22,11 +23,10 @@ const plain = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
 const BACKGROUND = /\x1b\[(?:[0-9]+;)*(?:4[0-7]|10[0-7])(?:;[0-9]+)*m/;
 
 let count = 0;
-// A fresh home holding the repo's browsers.json, so the account label resolves.
+// A fresh home with an empty beacon folder.
 function home() {
   const dir = path.join(temp, `h${count++}`);
   fs.mkdirSync(path.join(dir, '.claude', 'nebi', 'beacons'), { recursive: true });
-  fs.copyFileSync(path.join(root, 'claude-home/nebi/browsers.json'), path.join(dir, '.claude/nebi/browsers.json'));
   return dir;
 }
 
@@ -46,7 +46,7 @@ function hold(dir, id, fields) {
 function run(homeDir, payload, { env = {}, script = statusline } = {}) {
   const base = { ...process.env, HOME: homeDir, USERPROFILE: homeDir };
   delete base.CLAUDE_CONFIG_DIR;
-  // A folder outside any repo: without current_dir the statusline routes from its own cwd.
+  // A folder outside any repo, so no branch shows unless a test passes current_dir.
   const result = spawnSync(process.execPath, [script], {
     input: typeof payload === 'string' ? payload : JSON.stringify({ session_id: OWN, ...payload }),
     encoding: 'utf8',
@@ -67,17 +67,18 @@ function gitRepo(name, branch) {
   return dir;
 }
 
-test('the own segments read short: model, ctx, effort, limits, account, branch last', () => {
+test('the own segments read short: account, model, ctx, effort, branch last; no limits, no Chrome', () => {
   const repo = gitRepo('plain-repo', 'feat/statusline');
   const out = run(home(), {
     model: { display_name: 'Opus 5.5 (1M context)' },
     context_window: { used_percentage: 45.4, context_window_size: 1_000_000 },
     effort: { level: 'xhigh' },
-    rate_limits: { five_hour: { used_percentage: 8.2 }, seven_day: { used_percentage: 31.6 } },
+    rate_limits: { five_hour: { used_percentage: 58.2 }, seven_day: { used_percentage: 31.6 } },
     workspace: { current_dir: repo },
   });
-  assert.equal(plain(out), 'Opus 5.5 · ctx 45% · xhigh · 5h 8% · wk 32% · A · Main · ⎇ feat/statusline');
-  assert.doesNotMatch(out, /1M|eff:|\|/);
+  assert.equal(plain(out), 'A · Opus 5.5 · ctx 45% · xhigh · ⎇ feat/statusline');
+  assert.ok(out.startsWith(`${A} · `), JSON.stringify(out));
+  assert.doesNotMatch(plain(out), /1M|eff:|\||5h|wk|week|used|Chrome|Main/);
 });
 
 test('nothing leads the line when no other session waits, and done sessions stay quiet', () => {
@@ -86,7 +87,7 @@ test('nothing leads the line when no other session waits, and done sessions stay
   beacon(dir, 'busy', { cwd: '/w/busy', kind: 'working', updatedAt: now, heartbeatAt: now });
   beacon(dir, 'finished', { cwd: '/w/finished', kind: 'done', updatedAt: now - MIN, heartbeatAt: now });
   const out = run(dir, { model: { display_name: 'Opus 5.5' } });
-  assert.match(plain(out), /^Opus 5\.5 · A · Main$/);
+  assert.match(plain(out), /^A · Opus 5\.5$/);
 });
 
 test('one session needing Nebi leads as plain "1 waiting": no name, no wait, no background', () => {
@@ -95,7 +96,7 @@ test('one session needing Nebi leads as plain "1 waiting": no name, no wait, no 
   beacon(dir, 'n1', { cwd: '/w/cnlsneakers', kind: 'need', askedAt: now - 12 * MIN, updatedAt: now, heartbeatAt: now });
   session(dir, '.claude-max2', 'n1', { name: 'rs-growth', nameSource: 'user' });
   const out = run(dir, { model: { display_name: 'Opus 5.5' } });
-  assert.equal(out, '1 waiting · Opus 5.5 · A · Main');
+  assert.equal(out, `1 waiting · ${A} · Opus 5.5`);
   assert.doesNotMatch(out, BACKGROUND);
 });
 
@@ -110,9 +111,9 @@ test('three sessions needing Nebi read "3 waiting", whatever writer or version m
   beacon(dir, 'd1', { cwd: '/w/finished', kind: 'done', updatedAt: now - MIN, heartbeatAt: now });
   const out = run(dir, { model: { display_name: 'Opus 5.5' } });
   assert.equal(out.split(' · ')[0], '3 waiting');
-  assert.equal(out, '3 waiting · Opus 5.5 · A · Main');
+  assert.equal(out, `3 waiting · ${A} · Opus 5.5`);
   assert.doesNotMatch(out, BACKGROUND);
-  assert.doesNotMatch(out, /cnlsneakers|ecom|hooked|finished|\d+[smh]\b|\+/);
+  assert.doesNotMatch(plain(out), /cnlsneakers|ecom|hooked|finished|\d+[smh]\b|\+/);
 });
 
 test('stale, garbled, mislabeled and own beacons are not counted', () => {
@@ -127,10 +128,10 @@ test('stale, garbled, mislabeled and own beacons are not counted', () => {
   write(path.join(dir, '.claude/nebi/beacons/v3.json'), { version: 3, writer: 'mod', sessionId: 'v3', cwd: '/w/v3', kind: 'need', heartbeatAt: now });
   hold(dir, 'old-hold', { cwd: '/w/oldhold', heldAt: now - 16 * MIN });
   hold(dir, OWN, { cwd: '/w/me', heldAt: now });
-  assert.match(plain(run(dir, { model: { display_name: 'Opus 5.5' } })), /^Opus 5\.5 · A · Main$/);
+  assert.match(plain(run(dir, { model: { display_name: 'Opus 5.5' } })), /^A · Opus 5\.5$/);
   // One live peer beside them all counts alone.
   beacon(dir, 'live', { cwd: '/w/live', kind: 'need', askedAt: now, updatedAt: now, heartbeatAt: now });
-  assert.equal(run(dir, { model: { display_name: 'Opus 5.5' } }), '1 waiting · Opus 5.5 · A · Main');
+  assert.equal(run(dir, { model: { display_name: 'Opus 5.5' } }), `1 waiting · ${A} · Opus 5.5`);
 });
 
 test('a hold file counts its session as waiting, once even beside a need beacon', () => {
@@ -141,7 +142,7 @@ test('a hold file counts its session as waiting, once even beside a need beacon'
   hold(dir, 'h2', { cwd: '/w/holdonly', heldAt: now - 2 * MIN });
   beacon(dir, 'h3', { cwd: '/w/both', kind: 'need', askedAt: now - MIN, updatedAt: now, heartbeatAt: now });
   hold(dir, 'h3', { cwd: '/w/both', heldAt: now - MIN });
-  assert.equal(run(dir, { model: { display_name: 'Opus 5.5' } }), '3 waiting · Opus 5.5 · A · Main');
+  assert.equal(run(dir, { model: { display_name: 'Opus 5.5' } }), `3 waiting · ${A} · Opus 5.5`);
 });
 
 // One <config>/sessions/<pid>.json, shaped like Claude Code's per-process registry file.
@@ -153,40 +154,66 @@ function session(dir, account, id, fields = {}) {
 
 test('account b comes from CLAUDE_CONFIG_DIR, or from its session registry when the env is missing', () => {
   const dir = home();
-  assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude-max2') } })), 'B · RapidSneakers');
-  assert.equal(plain(run(dir, {})), 'A · Main');
+  assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude-max2') } })), 'B');
+  assert.equal(plain(run(dir, {})), 'A');
   write(path.join(dir, '.claude-max2/sessions/4242.json'), { pid: 4242, sessionId: OWN, cwd: '/w' });
   write(path.join(dir, '.claude-max2/sessions/4343.json'), '{garbled');
-  assert.equal(plain(run(dir, {})), 'B · RapidSneakers');
-  assert.equal(plain(run(dir, { session_id: 'someone-else' })), 'A · Main');
+  assert.equal(plain(run(dir, {})), 'B');
+  assert.equal(plain(run(dir, { session_id: 'someone-else' })), 'A');
   // A sessions path that is a file, not a folder, is no registry at all.
   const odd = home();
   write(path.join(odd, '.claude-max2/sessions'), 'not a folder');
-  assert.equal(plain(run(odd, {})), 'A · Main');
+  assert.equal(plain(run(odd, {})), 'A');
 });
 
-test('a project that wants the other account shows a red badge', () => {
+// The launcher's private account list: one config folder and one name per account.
+function accounts(dir) {
+  write(path.join(dir, '.agents/nebi/accounts.json'), { version: 1, accounts: {
+    a: { label: 'Nebi', configDir: null }, b: { label: 'Omer', configDir: '~/.claude-max2' },
+    c: { label: 'Team', configDir: '~/.claude-team' }, d: { label: 'Team 2', configDir: '~/.claude-team2' },
+  } });
+}
+
+test('every account in the launcher list shows by name, from the env or its session registry', () => {
   const dir = home();
+  accounts(dir);
+  const on = (folder, payload = {}) => plain(run(dir, payload, { env: folder ? { CLAUDE_CONFIG_DIR: folder } : {} }));
+  assert.equal(on(null), 'Nebi');
+  assert.equal(on(path.join(dir, '.claude-max2')), 'Omer');
+  // ".claude-team" never reads as Team 2.
+  assert.equal(on(path.join(dir, '.claude-team')), 'Team');
+  assert.equal(on(`${path.join(dir, '.claude-team2')}/`), 'Team 2');
+  assert.equal(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude-team2') } }), BOLD('Team 2'));
+  write(path.join(dir, '.claude-team2/sessions/5151.json'), { pid: 5151, sessionId: OWN, cwd: '/w' });
+  assert.equal(on(null), 'Team 2');
+  // A folder no list names still says which one it is.
+  assert.equal(on(path.join(dir, '.claude-lab')), 'lab');
+});
+
+test('a project whose Chrome is paired with another account shows no alarm', () => {
+  const dir = home();
+  accounts(dir);
   const repo = gitRepo('rapid-repo', 'main');
   write(path.join(repo, '.claude/browser.json'), {
     version: 1, label: 'RapidSneakers Chrome', chromeProfile: 'Profile 3',
     deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', claudeAccount: 'b',
   });
-  const wrong = run(dir, { workspace: { current_dir: repo } });
-  assert.equal(wrong, `${ALERT} A · RapidSneakers \x1b[0m · ⎇ main`);
-  const right = run(dir, { workspace: { current_dir: repo } }, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude-max2') } });
-  assert.equal(right, 'B · RapidSneakers · ⎇ main');
+  const other = run(dir, { workspace: { current_dir: repo } }, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude-team2') } });
+  assert.equal(other, `${BOLD('Team 2')} · ⎇ main`);
+  assert.doesNotMatch(other, BACKGROUND);
+  const paired = run(dir, { workspace: { current_dir: repo } }, { env: { CLAUDE_CONFIG_DIR: path.join(dir, '.claude-max2') } });
+  assert.equal(plain(paired), 'Omer · ⎇ main');
 });
 
-test('it never throws: blank stdin, junk payloads, a missing route reader', () => {
+test('it never throws: blank stdin, junk payloads, a copy run alone', () => {
   const dir = home();
-  assert.equal(plain(run(dir, '')), 'A · Main');
-  assert.equal(plain(run(dir, 'not json')), 'A · Main');
-  assert.equal(plain(run(dir, JSON.stringify({ model: 7, context_window: { used_percentage: 'x' }, rate_limits: null, workspace: { current_dir: '/does/not/exist' } }))), 'A · Main');
+  assert.equal(plain(run(dir, '')), 'A');
+  assert.equal(plain(run(dir, 'not json')), 'A');
+  assert.equal(plain(run(dir, JSON.stringify({ model: 7, context_window: { used_percentage: 'x' }, rate_limits: null, workspace: { current_dir: '/does/not/exist' } }))), 'A');
   const lone = path.join(temp, 'lone');
   fs.mkdirSync(lone, { recursive: true });
   fs.copyFileSync(statusline, path.join(lone, 'statusline.mjs'));
-  assert.equal(run(dir, { model: { display_name: 'Opus 5.5' } }, { script: path.join(lone, 'statusline.mjs') }), 'Opus 5.5');
+  assert.equal(run(dir, { model: { display_name: 'Opus 5.5' } }, { script: path.join(lone, 'statusline.mjs') }), `${A} · Opus 5.5`);
 });
 
 // A transcript fixture: entries become JSON lines, strings stay as written.
@@ -224,42 +251,42 @@ test('the cache meter follows ctx: green while 10+ minutes of a 1h cache are lef
   const out = run(dir, {
     model: { display_name: 'Opus 5.5' }, context_window: { used_percentage: 45.4 }, effort: { level: 'xhigh' }, transcript_path: file,
   });
-  assert.equal(plain(out), 'Opus 5.5 · ctx 45% · cache 47m · xhigh · A · Main');
+  assert.equal(plain(out), 'A · Opus 5.5 · ctx 45% · cache 47m · xhigh');
   assert.ok(out.includes(`${WARM}cache 47m\x1b[0m`), JSON.stringify(out));
-  assert.equal(run(dir, { transcript_path: transcript(reply(50 * MIN - HALF, { h1: 9 })) }), `${WARM}cache 10m\x1b[0m · A · Main`);
+  assert.equal(run(dir, { transcript_path: transcript(reply(50 * MIN - HALF, { h1: 9 })) }), `${A} · ${WARM}cache 10m\x1b[0m`);
   // No entry in the tail wrote cache: a pure read still restarts the clock, on the 1h default.
-  assert.equal(plain(run(dir, { transcript_path: transcript(reply(20 * MIN - HALF)) })), 'cache 40m · A · Main');
+  assert.equal(plain(run(dir, { transcript_path: transcript(reply(20 * MIN - HALF)) })), 'A · cache 40m');
 });
 
 test('a 5m cache counts down from the last response, a pure read keeping the newest tier', () => {
   const file = transcript(reply(30 * MIN, { h1: 4000 }), reply(4 * MIN, { m5: 800 }), asked(2 * MIN), reply(2 * MIN - HALF));
-  assert.equal(run(home(), { transcript_path: file }), `${SOON}cache 3m\x1b[0m · A · Main`);
+  assert.equal(run(home(), { transcript_path: file }), `${A} · ${SOON}cache 3m\x1b[0m`);
 });
 
 test('under 10 minutes left the meter turns yellow, and seconds show in the last minute', () => {
   const dir = home();
-  assert.equal(run(dir, { transcript_path: transcript(reply(52 * MIN - HALF, { h1: 500 })) }), `${SOON}cache 8m\x1b[0m · A · Main`);
-  assert.match(run(dir, { transcript_path: transcript(reply(5 * MIN - 20_000, { m5: 500 })) }), /^\x1b\[1;33mcache 1\ds\x1b\[0m · /);
+  assert.equal(run(dir, { transcript_path: transcript(reply(52 * MIN - HALF, { h1: 500 })) }), `${A} · ${SOON}cache 8m\x1b[0m`);
+  assert.match(run(dir, { transcript_path: transcript(reply(5 * MIN - 20_000, { m5: 500 })) }), /^\x1b\[1mA\x1b\[0m · \x1b\[1;33mcache 1\ds\x1b\[0m$/);
 });
 
 test('an expired cache reads dim "cache cold", with no hit rate', () => {
   const dir = home();
   const rebuilt = { context_window: { current_usage: { input_tokens: 5, cache_creation_input_tokens: 90_000, cache_read_input_tokens: 0, output_tokens: 9 } } };
-  assert.equal(run(dir, { ...rebuilt, transcript_path: transcript(reply(61 * MIN, { h1: 500 })) }), `${COLD}cache cold\x1b[0m · A · Main`);
-  assert.equal(run(dir, { transcript_path: transcript(reply(10 * MIN, { h1: 500 }), reply(6 * MIN, { m5: 500 })) }), `${COLD}cache cold\x1b[0m · A · Main`);
+  assert.equal(run(dir, { ...rebuilt, transcript_path: transcript(reply(61 * MIN, { h1: 500 })) }), `${A} · ${COLD}cache cold\x1b[0m`);
+  assert.equal(run(dir, { transcript_path: transcript(reply(10 * MIN, { h1: 500 }), reply(6 * MIN, { m5: 500 })) }), `${A} · ${COLD}cache cold\x1b[0m`);
 });
 
 test('before the first API response the meter is absent', () => {
   const dir = home();
   const system = { type: 'system', subtype: 'turn_duration', timestamp: ago(0) };
-  assert.equal(plain(run(dir, { model: { display_name: 'Opus 5.5' }, transcript_path: transcript(asked(MIN), system) })), 'Opus 5.5 · A · Main');
-  assert.equal(plain(run(dir, { transcript_path: transcript() })), 'A · Main');
+  assert.equal(plain(run(dir, { model: { display_name: 'Opus 5.5' }, transcript_path: transcript(asked(MIN), system) })), 'A · Opus 5.5');
+  assert.equal(plain(run(dir, { transcript_path: transcript() })), 'A');
 });
 
 test('a missing or unreadable transcript drops the meter, never the line', () => {
   const dir = home();
   for (const transcriptPath of [path.join(temp, 'gone.jsonl'), temp, 7, '', null]) {
-    assert.equal(plain(run(dir, { model: { display_name: 'Opus 5.5' }, transcript_path: transcriptPath })), 'Opus 5.5 · A · Main');
+    assert.equal(plain(run(dir, { model: { display_name: 'Opus 5.5' }, transcript_path: transcriptPath })), 'A · Opus 5.5');
   }
 });
 
@@ -268,11 +295,11 @@ test('the last request\'s hit rate shows only under 80%', () => {
   const file = transcript(reply(13 * MIN - HALF, { h1: 1579 }));
   const usage = (input_tokens, cache_creation_input_tokens, cache_read_input_tokens) =>
     ({ transcript_path: file, context_window: { current_usage: { input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens: 300 } } });
-  assert.equal(run(dir, usage(500, 87_500, 12_000)), `${WARM}cache 47m · 12% hit\x1b[0m · A · Main`);
-  assert.equal(plain(run(dir, usage(5, 90_000, 0))), 'cache 47m · 0% hit · A · Main');
-  assert.equal(plain(run(dir, usage(2, 1579, 298_317))), 'cache 47m · A · Main');
-  assert.equal(plain(run(dir, usage(0, 20_000, 80_000))), 'cache 47m · A · Main');
-  assert.equal(plain(run(dir, { transcript_path: file, context_window: { current_usage: null } })), 'cache 47m · A · Main');
+  assert.equal(run(dir, usage(500, 87_500, 12_000)), `${A} · ${WARM}cache 47m · 12% hit\x1b[0m`);
+  assert.equal(plain(run(dir, usage(5, 90_000, 0))), 'A · cache 47m · 0% hit');
+  assert.equal(plain(run(dir, usage(2, 1579, 298_317))), 'A · cache 47m');
+  assert.equal(plain(run(dir, usage(0, 20_000, 80_000))), 'A · cache 47m');
+  assert.equal(plain(run(dir, { transcript_path: file, context_window: { current_usage: null } })), 'A · cache 47m');
 });
 
 test('garbled, synthetic, sidechain and cut-off lines are skipped; only the tail is read', () => {
@@ -283,9 +310,9 @@ test('garbled, synthetic, sidechain and cut-off lines are skipped; only the tail
     { ...reply(MIN, { m5: 700 }), isSidechain: true }, synthetic, { ...reply(0), timestamp: 'not a date' },
     asked(10_000), '{"type":"assistant","timestamp":"',
   );
-  assert.equal(run(dir, { transcript_path: file }), `${WARM}cache 47m\x1b[0m · A · Main`);
+  assert.equal(run(dir, { transcript_path: file }), `${A} · ${WARM}cache 47m\x1b[0m`);
   // A 5m write before 300 KB of tool output lies outside the tail, so the clock uses the 1h default.
   const big = { type: 'user', timestamp: ago(5 * MIN), message: { role: 'user', content: 'x'.repeat(300 * 1024) } };
   const long = transcript(reply(10 * MIN, { m5: 800 }), big, reply(4 * MIN - HALF));
-  assert.equal(plain(run(dir, { transcript_path: long })), 'cache 56m · A · Main');
+  assert.equal(plain(run(dir, { transcript_path: long })), 'A · cache 56m');
 });

@@ -266,7 +266,7 @@ describe('nebi-browser', () => {
       isRan(await $.tool.call({ ...chrome('select_browser', { deviceId: RS_ID }), ...agent }))
     })
 
-    test(`the footer label: account and browser off the terminal, a warning on any surface when the account is wrong, on ${surface}`, async ($, on) => {
+    test(`the footer label: account and browser off the terminal, nothing on any surface when the account differs, on ${surface}`, async ($, on) => {
       const world = shop()
       engine(on, world)
       await start($, world)
@@ -274,7 +274,7 @@ describe('nebi-browser', () => {
 
       world.env = { HOME }
       await start($, world)
-      expect(await footer($)).toBe('focus & ⚠ wrong account')
+      expect(await footer($)).toBe('focus')
 
       // A long name still fits in 20 cells.
       world.env = { HOME, CLAUDE_CONFIG_DIR: B_DIR }
