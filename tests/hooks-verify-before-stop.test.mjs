@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const fixtureRoot = mkdtempSync(path.join(os.tmpdir(), 'nebi-vbs-test-'));
+
+const HOOK = 'claude-home/hooks/verify-before-stop.mjs';
+// Keep every child away from real account state and the real feedback inbox.
+const BASE_ENV = { CLAUDE_CONFIG_DIR: '', NEBI_FEEDBACK_CAPTURE: 'off' };
+
+function runHookRaw(home, input, env = {}) {
+  const target = pathToFileURL(path.join(root, HOOK)).href;
+  const bootstrap = [
+    "import os from 'node:os';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `os.homedir = () => ${JSON.stringify(home)};`,
+    'syncBuiltinESMExports();',
+    'process.exit = (code = 0) => { process.exitCode = code; };',
+    `await import(${JSON.stringify(target)});`,
+  ].join('\n');
+  return spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+    input: typeof input === 'string' ? input : JSON.stringify(input),
+    encoding: 'utf8',
+    env: { ...process.env, ...BASE_ENV, ...env },
+  });
+}
+
+function runHook(home, input, env = {}) {
+  const result = runHookRaw(home, input, env);
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+
+function ledgerPath(home, sessionId) {
+  return path.join(home, '.claude', 'nebi', 'ledgers', `${sessionId}.jsonl`);
+}
+
+function appendLedger(home, sessionId, entries) {
+  const file = ledgerPath(home, sessionId);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const lines = entries.map((entry) => (typeof entry === 'string' ? entry : JSON.stringify(entry)));
+  writeFileSync(file, `${lines.join('\n')}\n`);
+}
+
+function beaconPath(home, sessionId) {
+  return path.join(home, '.claude', 'nebi', 'beacons', `${sessionId}.json`);
+}
+
+const EARLY = /ends without ✅ Done or ❓ Need you/;
+const PROOF = /command-order heuristic/;
+const BARE = /leans on context the user may not have seen/;
+const RUNNING = /background task(s)? still running/;
+
+test.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+
+test('malformed stdin never blocks the stop: exit 0 and no output', () => {
+  const home = path.join(fixtureRoot, 'malformed');
+  for (const input of ['not json{{', '', 'null', '123', '[1,2]', '"just a string"']) {
+    const result = runHookRaw(home, input);
+    assert.equal(result.status, 0, `input ${JSON.stringify(input)}: ${result.stderr}`);
+    assert.equal(result.stdout, '', `input ${JSON.stringify(input)} must stay silent`);
+  }
+});
+
+test('the reply is read from lastAssistantMessage or an object text field', () => {
+  const home = path.join(fixtureRoot, 'alt-message');
+  appendLedger(home, 'altmsg', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  const stop = (input) => runHook(home, { session_id: 'altmsg', ...input });
+
+  assert.match(stop({ lastAssistantMessage: 'Done' }), PROOF, 'camelCase fallback field');
+  assert.match(stop({ last_assistant_message: { text: 'Everything verified' } }), PROOF, 'object payload takes .text');
+  assert.equal(stop({ last_assistant_message: 42 }), '', 'a non-string reply without text is empty, hence silent');
+});
+
+test('stop_hook_active suppresses every nudge kind, not just the early-stop one', () => {
+  const home = path.join(fixtureRoot, 'loop-guard');
+  appendLedger(home, 'loop', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  const running = [{ id: 't1', type: 'shell', status: 'running', description: 'build' }];
+  const stop = (message, extra = {}) => runHook(home, {
+    session_id: 'loop', last_assistant_message: message, stop_hook_active: true, ...extra,
+  });
+
+  assert.equal(stop('✅ Done — shipped'), '', 'loop guard beats the §6 proof nudge');
+  assert.equal(stop('⏳ Working — updating tests next', { background_tasks: [] }), '', 'loop guard beats the §3 early stop');
+  assert.equal(stop('✅ Done — build started', { background_tasks: running }), '', 'loop guard beats the background-task nudge');
+  assert.equal(stop('❓ Need you — say go to deploy the Karpet24 app'), '', 'loop guard beats the bare-ask nudge');
+});
+
+test('background_tasks as an object map (2.1.145+ shape) counts running work and skips watchers', () => {
+  const home = path.join(fixtureRoot, 'object-tasks');
+  const stop = (message, background_tasks) => runHook(home, {
+    session_id: 'obj', last_assistant_message: message, background_tasks,
+  });
+
+  const map = {
+    t1: { id: 't1', type: 'shell', status: 'running', description: 'build' },
+    t2: { id: 't2', type: 'shell', status: 'running', description: 'tests' },
+    m1: { id: 'm1', type: 'monitor', status: 'running', description: 'live updates for artifact https://claude.ai/code/artifact/abc' },
+  };
+  assert.match(stop('✅ Done — all green', map), /2 background tasks still running — wait for them and use their results/,
+    'object map values count, watchers are filtered, plural wording');
+  const watchersOnly = { m1: map.m1, m2: { id: 'm2', type: 'monitor', status: 'running', description: 'presence on artifact https://x' } };
+  assert.match(stop('⏳ Working — wiring next', watchersOnly), EARLY, 'watcher-only object map shrinks to zero tasks');
+  assert.equal(stop('✅ Done', watchersOnly), '', 'watcher-only map with a done-claim and no ledger stays silent');
+
+  assert.match(stop('✅ Done', ['junk', null, { status: 'RUNNING', description: 'build' }]),
+    /1 background task still running — wait for it and use its result/, 'junk entries are ignored, status is case-insensitive');
+  assert.equal(stop('⏳ Working — next', 'oops'), '', 'a non-array non-object field is unknown task state, stays silent');
+});
+
+test('a done-claim without any ledger file stays silent', () => {
+  const home = path.join(fixtureRoot, 'no-ledger');
+  assert.equal(runHook(home, {
+    session_id: 'ghost', last_assistant_message: '✅ Done — shipped and verified', background_tasks: [],
+  }), '', 'empty task list + done status reaches the ledger check, finds no file, stays silent');
+  assert.equal(runHook(home, { session_id: 'ghost2', last_assistant_message: '✅ Done' }), '',
+    'unknown task state also stays silent without a ledger');
+});
+
+test('read-only sessions stay silent even when the reply claims done', () => {
+  const home = path.join(fixtureRoot, 'read-only');
+  const stop = (sessionId) => runHook(home, {
+    session_id: sessionId, last_assistant_message: '✅ Done — verified it all', background_tasks: [],
+  });
+
+  appendLedger(home, 'bash-only', [{ tool: 'Bash', ok: false }, { tool: 'Bash', ok: true }]);
+  assert.equal(stop('bash-only'), '', 'commands but no edit: nothing to prove');
+
+  appendLedger(home, 'failed-edit', [{ tool: 'Write', ok: false }, { tool: 'Bash', ok: false }]);
+  assert.equal(stop('failed-edit'), '', 'a failed edit (ok:false) is not an edit');
+
+  appendLedger(home, 'corrupt-only', ['garbage{{', '{"tool":"Bash"', '']);
+  assert.equal(stop('corrupt-only'), '', 'a ledger of only corrupt lines parses to zero entries: read-only silence');
+});
+
+test('corrupt ledger lines are skipped while valid entries around them still count', () => {
+  const home = path.join(fixtureRoot, 'corrupt-mixed');
+  appendLedger(home, 'mixed', [
+    { tool: 'Write', ok: true },
+    'not json{',
+    { tool: 'Bash', ok: false },
+  ]);
+  assert.match(runHook(home, {
+    session_id: 'mixed', last_assistant_message: '✅ Done', background_tasks: [],
+  }), PROOF, 'the corrupt line is skipped and the later failed Bash is the latest command');
+});
+
+test('a done-claim after an edit needs a tracked Bash success after that edit', () => {
+  const home = path.join(fixtureRoot, 'proof-order');
+  const stop = (sessionId, message, extra = {}) => runHook(home, {
+    session_id: sessionId, last_assistant_message: message, ...extra,
+  });
+
+  appendLedger(home, 'no-command', [{ tool: 'Write', ok: true }]);
+  assert.match(stop('no-command', '✅ Done', { background_tasks: [] }), PROOF,
+    'an edit with no Bash after it has no known-successful latest command');
+
+  appendLedger(home, 'command-before-edit', [{ tool: 'Bash', ok: true }, { tool: 'Write', ok: true }]);
+  assert.match(stop('command-before-edit', '✅ Done', { background_tasks: [] }), PROOF,
+    'a success before the edit cannot prove the claim');
+
+  appendLedger(home, 'unproven', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  assert.equal(stop('unproven', 'Refactored the parser; more to come.'), '',
+    'no done-claim and no ✅ in the reply: the failed command alone does not nag');
+  assert.match(stop('unproven', 'All tests passes now'), PROOF,
+    '"passes" is a done-claim word even without a status line (unknown task state reaches the ledger)');
+});
+
+test('each stop emits at most one soft additionalContext and never decision block', () => {
+  const home = path.join(fixtureRoot, 'contract');
+  appendLedger(home, 'contract', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  const running = [{ id: 't1', type: 'shell', status: 'running', description: 'build' }];
+  const scenarios = [
+    { session_id: 'contract', last_assistant_message: '⏳ Working — next', background_tasks: [] },
+    { session_id: 'contract', last_assistant_message: '✅ Done — build started', background_tasks: running },
+    { session_id: 'contract', last_assistant_message: '❓ Need you — say go to deploy the Karpet24 app' },
+    { session_id: 'contract', last_assistant_message: '✅ Done', background_tasks: [] },
+  ];
+  const expected = [EARLY, RUNNING, BARE, PROOF];
+  scenarios.forEach((input, i) => {
+    const result = runHookRaw(home, input);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split('\n').filter(Boolean);
+    assert.equal(lines.length, 1, `scenario ${i} must emit exactly one line`);
+    const parsed = JSON.parse(lines[0]);
+    assert.equal(parsed.decision, undefined, 'a Stop nudge never blocks');
+    assert.equal(parsed.permissionDecision, undefined);
+    assert.equal(parsed.hookSpecificOutput.hookEventName, 'Stop');
+    assert.equal(typeof parsed.hookSpecificOutput.additionalContext, 'string');
+    assert.match(parsed.hookSpecificOutput.additionalContext, expected[i]);
+  });
+});
+
+test('the ledger path sanitizes the session id and the beacon guard denies it', () => {
+  const home = path.join(fixtureRoot, 'sanitize');
+  appendLedger(home, 'we_ird_id', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  assert.match(runHook(home, {
+    session_id: 'we/ird id', last_assistant_message: '✅ Done', background_tasks: [],
+  }), PROOF, 'session ids with unsafe characters read the sanitized ledger file');
+  assert.equal(existsSync(path.join(home, '.claude', 'nebi', 'beacons')), false,
+    'a session id that does not round-trip through safeSessionId writes no beacon');
+});
+
+test('the early-stop check runs before the ledger, so it wins over the proof nudge', () => {
+  const home = path.join(fixtureRoot, 'precedence');
+  appendLedger(home, 'prec', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  const output = runHook(home, {
+    session_id: 'prec', last_assistant_message: '⏳ Working — updating the tests next', background_tasks: [],
+  });
+  assert.match(output, EARLY);
+  assert.doesNotMatch(output, PROOF, 'one stop, one nudge: the §6 check never runs after the §3 one');
+  // Only an array counts as scheduled; a malformed session_crons field is not scheduled.
+  assert.match(runHook(home, {
+    session_id: 'prec', last_assistant_message: '⏳ Working — next', background_tasks: [], session_crons: { id: 'c1' },
+  }), EARLY, 'a non-array session_crons is not "scheduled"');
+  assert.match(runHook(home, {
+    session_id: 'prec', last_assistant_message: '⏳ Working — next', background_tasks: [], session_crons: [],
+  }), EARLY, 'an empty cron array is not scheduled either');
+});
+
+test('an empty or missing reply is always silent', () => {
+  const home = path.join(fixtureRoot, 'empty-msg');
+  appendLedger(home, 'empty', [{ tool: 'Write', ok: true }, { tool: 'Bash', ok: false }]);
+  const running = [{ id: 't1', type: 'shell', status: 'running', description: 'build' }];
+  for (const input of [
+    { session_id: 'empty' },
+    { session_id: 'empty', last_assistant_message: '', background_tasks: [] },
+    { session_id: 'empty', last_assistant_message: '', background_tasks: running },
+    { session_id: 'empty', last_assistant_message: 42, background_tasks: [] },
+  ]) {
+    assert.equal(runHook(home, input), '', JSON.stringify(input));
+  }
+});
+
+test('hook beacon text is cleaned and truncated at 300 code points', () => {
+  const home = path.join(fixtureRoot, 'beacon-trunc');
+  const cwd = path.join(fixtureRoot, 'beacon-project');
+  mkdirSync(cwd, { recursive: true });
+  const message = `Shipped it.\n\n✅ Done — \x1b[31m${'y'.repeat(400)}`;
+  const output = runHook(home, {
+    session_id: 'trunc', cwd, last_assistant_message: message, background_tasks: [],
+  });
+  assert.equal(output, '');
+  const beacon = JSON.parse(readFileSync(beaconPath(home, 'trunc'), 'utf8'));
+  assert.equal(beacon.writer, 'hook');
+  assert.equal(beacon.kind, 'done');
+  assert.ok(!beacon.text.includes('\x1b'), 'escape sequences are stripped');
+  assert.equal([...beacon.text].length, 300, 'truncated to 299 code points plus the ellipsis');
+  assert.ok(beacon.text.endsWith('…'));
+  assert.ok(beacon.text.startsWith('y'), 'the "Done —" status label is stripped from the text');
+});
