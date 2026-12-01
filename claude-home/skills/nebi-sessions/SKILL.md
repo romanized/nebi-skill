@@ -57,6 +57,8 @@ Continue from the **first unfinished step.** Don't repeat completed work. Follow
 
 ## Save useful progress and handoffs
 
+In a long or busy session, keep the user's asks word for word in the checkpoint notes, mark each with its proof when it is done, and read that list, not the scrollback, before any wrap-up: "what did I ask and what did you do" is the complaint it prevents.
+
 The lead saves a checkpoint at meaningful boundaries: a substantial verified result, a pause/blocker, or a handoff. Do not turn every reply into bookkeeping. Workers return receipts to the lead instead of editing shared intent.
 
 Use the same helper's `save` command with JSON on stdin: `expectedRevision` from `show` (`null` for a new task), `goal`, `lastState`, `nextStep`, and optional `notes`/`status`. Status is explicit: active, blocked, done, cancelled, superseded or unverified. Put decisions, failed approaches, evidence pointers and unverified claims in notes. Avoid transcripts and generic advice. A stale revision is rejected: reload, reconcile, and retry; do not bypass the guard with direct writes. Previous checkpoint versions are retained under that task's `history/`.

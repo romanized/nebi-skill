@@ -58,7 +58,9 @@ const CONCESSION = /^(?:you'?re (?:right|correct)|fair(?:\s*[—–.,:!-])|my (?
 
 // Blocks the harness injects into a prompt (background task results, reminders) are not
 // the user's words. An unclosed block (cut off by truncation) runs to the end of the text.
-const HARNESS_BLOCK = /<(task-notification|system-reminder)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/g;
+// Text the harness injects into a prompt, not Nebi's words: another session's message counted as his
+// complaint 16 times by 2026-12-01.
+const HARNESS_BLOCK = /<(task-notification|system-reminder|cross-session-message|in-app-browser-context)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/g;
 
 /** Drop harness blocks, quoted lines and code so a notification, pasted log or diff cannot trigger capture. */
 function ownWords(text) {
@@ -98,6 +100,11 @@ export function redact(text) {
   let masked = text;
   kept.forEach((link, i) => { masked = masked.split(link).join(`\u0000${i}\u0000`); });
   masked = masked
+    // A password Nebi pastes: after a label, a long token mixing letters, digits and symbols, and a
+    // Google app password (four groups of four letters) when the text talks about a password.
+    .replace(/\b(password|passwd|pwd|wachtwoord|passcode)(\s*(?:is|:|=)\s*)\S+/gi, '$1$2[secret]')
+    .replace(/(?<!\S)(?=\S*[A-Za-z])(?=\S*\d)(?=\S*[!@#$%^&*()?])\S{16,}/g, '[secret]')
+    .replace(/\b[a-z]{4}(?: [a-z]{4}){3}\b/g, (group, at, all) => (/pass|wachtwoord/i.test(all) ? '[secret]' : group))
     .replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{10,}/g, '[secret]')
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[secret]')
     .replace(/\b[A-Za-z0-9+_-]{32,}\b/g, '[secret]')

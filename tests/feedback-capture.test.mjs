@@ -151,6 +151,21 @@ test('a plugin sidecall (TE_SIDECALL=1) captures nothing', () => {
   assert.equal(fs.existsSync(path.join(home, '.agents/nebi/feedback/inbox.jsonl')), false);
 });
 
+test('another session\'s message and the browser context block are not the user\'s words', () => {
+  const peer = '<cross-session-message from="uds:/tmp/cc-socks/1.sock" from-name="rs-growth">URGENT: you broke the bridge, why did you skip the check?</cross-session-message>';
+  const browser = '<in-app-browser-context source="ambient-ui-state">that is wrong, still broken</in-app-browser-context>';
+  assert.equal(classify(peer), null);
+  assert.equal(classify(browser), null);
+  assert.equal(classify(`${peer}\nI already told you to keep the header`), 'complaint');
+});
+
+test('redaction masks a pasted password, a symbol-heavy token and an app password, not plain speech', () => {
+  assert.equal(redact('the modem password is Hunter2Example its whatever'), 'the modem password is [secret] its whatever'); // secret-guard: allow (fake password for this redaction test)
+  assert.equal(redact('1. aB3!xY9@qW2#eR5$tZ add it yourself'), '1. [secret] add it yourself'); // secret-guard: allow (fake token for this redaction test)
+  assert.equal(redact('abcd efgh ijkl mnop | that is the password'), '[secret] | that is the password'); // secret-guard: allow (fake app password)
+  assert.equal(redact('what does this mean here'), 'what does this mean here', 'four short words without a password nearby stay');
+});
+
 test('harness-injected notifications and reminders are not the user\'s words', () => {
   const note = '<task-notification>\n<status>completed</status>\n<result>You didn\'t run the tests; why did you skip them?</result>\n</task-notification>';
   const reminder = '<system-reminder>that\'s not what I asked, still broken</system-reminder>';

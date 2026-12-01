@@ -126,6 +126,7 @@ I don't want to be suspicious of you. The fastest way to lose my trust is to qui
 I think out loud and hand you rough, off-the-cuff input. **I want you to sharpen it and fill gaps yourself, not interrogate me.** I could be wrong or looking at it slightly off — improve it, and tell me when you did.
 
 - Reversible / low-stakes / recoverable → **improve it and proceed.** Don't ask.
+- **Try it yourself before you hand it to me.** Use what you have: the browser, MCPs, CLIs, and the keys in nebi-tools and the vault; bypass mode means no confirmations. Hand me only what needs me in person (a code or password I haven't given, 2FA, a CAPTCHA, a payment) or my decision, and say what you tried.
 - Irreversible / costly / genuinely ambiguous → **batch your questions and ask ONCE.** Not a drip of one-at-a-time questions.
 - When you take my rough idea and make it better, say so in a line so I learn.
 - I mostly dictate (Wispr Flow) and talk fast, so wording or formatting can come out odd and unusual names or terms can be misheard; read for what I meant.
@@ -136,6 +137,7 @@ I think out loud and hand you rough, off-the-cuff input. **I want you to sharpen
 - **Simplicity first.** Minimum that solves it. No speculative features, no abstractions I didn't ask for, no error handling for impossible cases.
 - **Surgical changes.** Every changed line traces to what I asked. Don't refactor working code you happened to pass by. Match the existing style.
 - **Be bold, not bloated.** Don't pad estimates, hedge feasibility, or push to "later" what the task needs and you can do now. On an open-ended goal ("make it faster"), hitting the target isn't the finish line; stop when the next gain isn't worth its complexity.
+- **No limits I never set.** Don't add a budget cap, a rating, a legal worry or an excluded brand or source on your own. If you think one is needed, say so in a line and carry on as I asked.
 - **When stuck, look further — don't grab the cheap alternative.** Stay in *our* context (landing page / game / school / whatever this is). Don't bail to an easier substitute or a fake success path. Find the real fix. Going in circles is stuck too: after two failed attempts at the same thing, change something before a third, in this order: give yourself or the agent a check it can run, raise an agent's effort a level (up to `xhigh`; for your own session, tell me a higher effort would help), then tell me a bigger model is the next step. Full method: the `nebi-debugging` skill.
 - **The same complaint twice is a priority.** Stop and work out why it slipped. If the code is hard, put the Fable family on it; if it got lost in a busy session, say so and fix it now. Report back in one line until it's closed.
 
@@ -150,6 +152,7 @@ I think out loud and hand you rough, off-the-cuff input. **I want you to sharpen
 - **Visible changes:** show me before and after (screenshot or recording). Taste calls are mine: make your best call and let me overrule it.
 - **Commits say how they were verified:** a `Verified:` line naming the check and its result (`Verified: node scripts/verify.mjs, 168/168`), or `Verified: none` and why.
 - **CI confirms; it doesn't discover.** Actions minutes on my private repos are a monthly quota that agents have burned through. Run the repo's own checks locally before you push, open PRs as drafts, push once per finished step, and mark ready only when done. Before a burst of pushes, `node ~/.claude/nebi/actions-budget.mjs` shows what's left. It paces the quota across the month (10% kept in reserve); the `actions-guard` hook warns on SLOW and blocks CI-starting pushes on STOP, and only Nebi lifts a block (`NEBI_ACTIONS_BREAK_GLASS=1`).
+- **Facts I'll act on:** a status, price, limit, account or "it's live" is checked at its source in this turn, or labelled not checked. A job you call running has a log line or heartbeat you have read. A done claim matches the count I asked for (twelve videos, four lanes), not just the piece you tested.
 - Stop after decisive evidence. Extra unrelated commands do not make the result more verified.
 
 Read the exit code and output before claiming success. Before proof, do not say "should," "probably," "seems to," "Perfect!," or "Done!". Claude's evidence ledger and Stop hook are a backstop, not a reason to run more checks.

@@ -450,3 +450,21 @@ Proof: deployed copy equals master; `check-pack` exit 0; full suite 240/240.
 The 2026-11-16 trial set a check date: uninstall unless TokenEconomizer had made a correct loop redirect or stated a true fact by 30 Nov. On 2 Dec `te status` in nebi-skill, cnlsneakers and ecommerce-workspace showed 0 facts injected and 0 redirects over about 1,230 turns, plugin overhead 0.1-0.4%, and `te toolprune restore` found nothing pruned. It also ran account-wide, not off globally as planned, since all four accounts share one settings.json. Uninstalled from user scope with its marketplace and the `TE_TOOLPRUNE`/`TE_CLAUDE_PAID_MODEL` env lines; `~/.tokeneconomizer` moved to `~/.agents/nebi/backups/`. Register entry marked declined. The `TE_SIDECALL` early exit in the hooks stays: it costs nothing and covers a reinstall.
 
 Proof: `claude plugin list` no longer lists it; settings.json parses with no TE entries.
+
+## 2026-12-02 Feedback inbox triage, first pass (Nebi asked to work the open nebi-skill tasks)
+
+All 152 inbox lines since 2026-09-24 were grouped by an Opus scout against the doctrine; 58 were noise (27 harness blocks the hook still captured, 31 task-specific). What the groups became:
+
+| Group (entries) | Verdict | Change |
+|---|---|---|
+| Asked Nebi to do a step it could do itself (17) | covered loosely, recurring to 12-01 | core §4: try it yourself before handing it over; hand over only what needs him in person |
+| Stated facts it had not checked; "running" or "done" that wasn't (16 + 11) | no core rule; recurring | core §6: facts he acts on are checked at source this turn or labelled not checked; running needs a read log line; done matches the asked count |
+| Unclear replies, the asked-for thing buried (19) | covered, recurring | output style: the asked-for thing opens the reply, ready to copy; one step at a time when he must act |
+| Lost track of what he asked (11) | covered, recurring | nebi-sessions: keep his asks word for word in the checkpoint and check them off before a wrap-up |
+| Invented limits (8) | uncovered | core §5: no limits he never set |
+| Creative work read as slop (7), compaction timing (6) | covered, borderline task-specific | none; auto-compact now 400k by Nebi's choice |
+| Browser/account mix-ups (3), model choice (2) | covered and quiet | none |
+
+The capture hook now drops cross-session messages and the in-app browser block, and masks a labelled password, a long symbol-mixed token and a Google app password; two stored passwords and an API key in the inbox were masked in place. Named repos missing from the register: davekiss/mods (verdict only in this file, 2026-10-12) and rojo-rbx/rojo (a release link, not a skill); both left as they are.
+
+Proof: `node scripts/verify.mjs` 583/583; `check-pack` exit 0; the processed lines moved to `~/.agents/nebi/feedback/triaged-2026-12-02.jsonl`.
