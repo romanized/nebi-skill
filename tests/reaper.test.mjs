@@ -7,8 +7,16 @@ import { fileURLToPath } from 'node:url';
 
 import {
   applyPlan, buildPlan, hasPendingLoop, installAgent, parseArgs, parseEtime, parseProcessList, readLog, renderPlan,
-  renderPlist, renderStatus, resumeCommand, templatePath, uninstallAgent,
+  renderPlist, renderStatus, resumeCommand, stableNode, templatePath, uninstallAgent,
 } from '../claude-home/nebi/reaper.mjs';
+
+test('the LaunchAgent runs node through Homebrew\'s opt link, so an upgrade plus cleanup cannot strand it', () => {
+  const yes = () => true;
+  assert.equal(stableNode('/opt/homebrew/Cellar/node/26.13.1_2/bin/node', yes), '/opt/homebrew/opt/node/bin/node');
+  assert.equal(stableNode('/opt/homebrew/Cellar/node@22/22.9.0/bin/node', yes), '/opt/homebrew/opt/node@22/bin/node');
+  assert.equal(stableNode('/opt/homebrew/Cellar/node/26.13.1_2/bin/node', () => false), '/opt/homebrew/Cellar/node/26.13.1_2/bin/node');
+  assert.equal(stableNode('/Users/x/.nvm/versions/node/v26.1.0/bin/node', yes), '/Users/x/.nvm/versions/node/v26.1.0/bin/node');
+});
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-reaper-')));

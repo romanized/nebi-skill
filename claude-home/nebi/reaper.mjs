@@ -108,9 +108,20 @@ export function realSystem({ home = homedir() } = {}) {
     selfPid: () => process.pid,
     messagingSocket: () => process.env.CLAUDE_CODE_MESSAGING_SOCKET ?? '',
     home,
-    node: process.execPath,
+    node: stableNode(process.execPath),
     path: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin',
   }
+}
+
+/**
+ * Homebrew's versioned node (.../Cellar/node/26.13.1_2/bin/node) disappears at the next upgrade plus
+ * `brew cleanup`, which would silently stop the LaunchAgent; its opt link (.../opt/node/bin/node) follows
+ * every upgrade. Any other node is kept as it is.
+ */
+export function stableNode(execPath, exists = existsSync) {
+  const match = /^(.*)\/Cellar\/(node(?:@[\d.]+)?)\/[^/]+\/bin\/node$/.exec(execPath)
+  const link = match ? `${match[1]}/opt/${match[2]}/bin/node` : null
+  return link && exists(link) ? link : execPath
 }
 
 // ---------- process table ----------
