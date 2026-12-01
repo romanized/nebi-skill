@@ -238,7 +238,7 @@ test('shell/eval recursion is capped at depth 4 and fails open beyond it', () =>
   assert.match(check('bash -c "pkill -f cat"', -1) ?? '', /Blocked pkill/);
 });
 
-test('a flag after a prefix word still leaves the shell as the command', { todo: 'bug: kill-guard.mjs:168-172 invocation() skips dash-flags only after sudo, so `env -i bash -c "pkill -f cat"` evades' }, () => {
+test('a flag after a prefix word still leaves the shell as the command', () => {
   for (const cmd of [
     'env -i bash -c "pkill -f cat"',
     'env -i FOO=1 bash -c "pkill -f cat"',
@@ -248,10 +248,90 @@ test('a flag after a prefix word still leaves the shell as the command', { todo:
   ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
 });
 
-test('a pattern built by command substitution is judged on what it expands to', { todo: 'bug: kill-guard.mjs:211 problemWith measures the literal word incl. $(...)/backtick text, so `pkill -f "$(printf cat)"` passes the breadth check' }, () => {
+test('a pattern built by command substitution is judged on what it expands to', () => {
   for (const cmd of ['pkill -f "$(printf cat)"', 'pkill -f "`printf cat`"', 'pkill -f "cat$(id -u)"']) {
     assert.match(check(cmd) ?? '', /too broad/, cmd);
   }
+});
+
+test('a value option of a prefix word does not hide a split string or the command after it', () => {
+  for (const cmd of [
+    'env -uSSH_AUTH_SOCK bash -c "pkill -f cat"',
+    'env -uSHELL bash -c "pkill -f cat"',
+    'env -uPS1 bash -c "pkill -f cat"',
+    'env -uSUDO_USER bash -c "pkill -f cat"',
+    'env -u FOO bash -c "pkill -f cat"',
+    'env --unset FOO bash -c "pkill -f cat"',
+    'sudo -u root bash -c "pkill -f cat"',
+    'timeout 5 bash -c "pkill -f cat"',
+    'timeout -s KILL 5 bash -c "pkill -f cat"',
+    'timeout --signal=KILL 5 bash -c "pkill -f cat"',
+    'timeout -k 5 10 bash -c "pkill -f cat"',
+    'nice -n 5 bash -c "pkill -f cat"',
+    'nice -10 bash -c "pkill -f cat"',
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+});
+
+test('env -S runs its split string, and the words after it stay single words', () => {
+  for (const cmd of [
+    `env -S 'bash -c "pkill -f cat"'`,
+    "env -iS 'pkill -f cat'",
+    "env --split-string='pkill -f cat'",
+    "env -S 'bash -c' 'pkill -f cat'",
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+  assert.equal(check('env -S "node server.mjs"'), null);
+});
+
+test('bundled short flags and long options with a value still lead to the command', () => {
+  for (const cmd of [
+    'sudo -Eu root bash -c "pkill -f cat"',
+    'env -iu FOO pkill -f cat',
+    'exec -la name pkill -f cat',
+    'timeout -vs KILL 5 bash -c "pkill -f cat"',
+    'sudo --user root pkill -f cat',
+    'sudo --user root bash -c "pkill -f cat"',
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+});
+
+test('gtimeout, caffeinate, stdbuf, xargs and builtin lead to the command they run', () => {
+  for (const cmd of [
+    'gtimeout 5 pkill -f cat',
+    'gtimeout 5 bash -c "pkill -f cat"',
+    "xargs sh -c 'pkill -f cat'",
+    'caffeinate -i bash -c "pkill -f cat"',
+    'builtin exec bash -c "pkill -f cat"',
+    'stdbuf -oL bash -c "pkill -f cat"',
+    'stdbuf -o L bash -c "pkill -f cat"',
+  ]) assert.match(check(cmd) ?? '', /Blocked pkill: .*too broad/, cmd);
+});
+
+test('a pattern with expansions is judged on its literal part', () => {
+  for (const cmd of [
+    'pkill -f "$PATTERN"',
+    'PATTERN=cat; pkill -f "$PATTERN"',
+    'pkill -f "${PATTERN}"',
+    'pkill -f "$((1 + 2))"',
+    'pkill -x "$NAME"',
+  ]) assert.match(check(cmd) ?? '', /literal part .*too broad/, cmd);
+  for (const cmd of [
+    'pkill -f "$HOME/Documents/GitHub/x/server.mjs"',
+    'pkill -f "$(pwd)/node_modules/.bin/vite"',
+  ]) assert.equal(check(cmd), null, cmd);
+});
+
+test('prefix and wrapper words still allow ordinary commands', () => {
+  for (const cmd of [
+    'pkill -f "/Users/nebi/.claude/nebi/reaper.mjs"',
+    'pkill -U $(id -u) -f "/tmp/scratchpad/recv.py"',
+    'kill 12345',
+    'env FOO=1 node script.js',
+    'timeout 30 npm test',
+    'nice -n 5 make build',
+    'sudo -n true',
+    'env -S "node server.mjs"',
+    'xargs -n1 echo',
+    'caffeinate -i -t 300',
+  ]) assert.equal(check(cmd), null, cmd);
 });
 
 test('substitutions, process substitution and subshells run; single quotes and mid-word # are data', () => {

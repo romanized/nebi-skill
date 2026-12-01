@@ -177,7 +177,7 @@ test('readRegistry falls back to an empty registry when agents.json is missing, 
   assert.deepEqual(readRegistry(), { version: 1, default: null, browsers: {} }, 'missing again after removal');
 });
 
-test('readRegistry treats an array "browsers" as malformed', { todo: 'bug: claude-home/nebi/agent-chrome.mjs readRegistry only checks typeof registry.browsers === "object", and typeof [] is "object", so agents.json with browsers: [...] is accepted and resolveAgent then builds agents with undefined port/label; fix: add !Array.isArray(registry.browsers) (route.mjs readJson already does)' }, () => {
+test('readRegistry treats an array "browsers" as malformed', () => {
   write(REGISTRY_FILE, JSON.stringify({ version: 1, browsers: ['a', 'b'] }));
   try {
     assert.deepEqual(readRegistry(), { version: 1, default: null, browsers: {} });

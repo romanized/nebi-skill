@@ -497,12 +497,12 @@ test('a corrupted index or secrets file fails with a single plain vault: line an
   oneLine(g);
 });
 
-test('an index that is valid JSON but not a vault object is rejected with a clear error', { todo: 'bug: vault.mjs:51 loadIndex never validates the shape, so vault.json=[] makes list/get/remove die with "vault: Cannot convert undefined or null to object" (exit 3) instead of a clear cannot-read error; fix: check index.logins is an object in loadIndex and throw backendError' }, () => {
+test('an index that is valid JSON but not a vault object is rejected with a clear error', () => {
   const dir = home();
   fs.writeFileSync(path.join(dir, 'vault.json'), '[]');
   const r = run(dir, ['list']);
   assert.equal(r.status, 3);
-  assert.match(r.stderr, /^vault: cannot read .*vault\.json: /); // desired; currently the TypeError text
+  assert.match(r.stderr, /^vault: cannot read .*vault\.json: /);
 });
 
 test('import-chrome: unreadable file exits 2, missing columns exit 1, a BOM is stripped, empty CSVs import nothing', () => {

@@ -24,11 +24,12 @@ import { fileURLToPath } from 'node:url';
 const ARG_FLAGS = new Set(['F', 'G', 'M', 'N', 'P', 'U', 'c', 'g', 'j', 't', 'u']);
 const SHARED_NAMES = /^(claude|claude code|node|bun|npm|npx|python3?|zsh|bash|sh|chrome|google chrome|google chrome helper|ghostty|codex|chatgpt)$/i;
 // Words before the real command that leave it the command: `sudo pkill`, `command pkill`.
-const PREFIXES = new Set(['sudo', 'command', 'exec', 'env', 'nohup', 'time', 'then', 'do', 'else', '!']);
+const PREFIXES = new Set(['sudo', 'command', 'builtin', 'exec', 'env', 'nohup', 'time', 'nice', 'timeout', 'gtimeout',
+  'caffeinate', 'stdbuf', 'xargs', 'then', 'do', 'else', '!']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 // Commands that run the words after them as a command: `timeout 5 pkill …`, `xargs pkill …`,
 // osascript's `do shell script "…"`.
-const WRAPPERS = new Set([...PREFIXES, 'timeout', 'nice', 'xargs', 'stdbuf', 'strace', 'watch', 'shell', 'script']);
+const WRAPPERS = new Set([...PREFIXES, 'strace', 'watch', 'shell', 'script']);
 // Interpreters whose -c/-e code can shell out: `python3 -c '…os.system("pkill …")'`.
 const INTERPRETERS = new Set(['python', 'python3', 'perl', 'ruby', 'node', 'bun', 'php', 'osascript']);
 const MAX_DEPTH = 4;
@@ -160,14 +161,49 @@ function scan(text, start = 0, closer = '', isMath = false) {
   return { cmds, end: i };
 }
 
+// Options of a word in PREFIXES that take a value: short letters, which may be bundled (`sudo -Eu root`)
+// or carry the value attached (`stdbuf -oL`), and long names given as `--user root` (`--user=root` is one word).
+const TIMEOUT_OPTIONS = { short: 'ks', long: ['--kill-after', '--signal'] };
+const VALUE_OPTIONS = {
+  sudo: {
+    short: 'aCcDgpRrTtUu', // -h takes only an attached value
+    long: ['--auth-type', '--chdir', '--chroot', '--close-from', '--command-timeout', '--group', '--host', '--login-class',
+      '--other-user', '--prompt', '--role', '--type', '--user'],
+  },
+  env: { short: 'aCLPUu', long: ['--argv0', '--chdir', '--unset'] },
+  exec: { short: 'a', long: [] },
+  nice: { short: 'n', long: ['--adjustment'] },
+  timeout: TIMEOUT_OPTIONS,
+  gtimeout: TIMEOUT_OPTIONS,
+  caffeinate: { short: 'tw', long: [] },
+  stdbuf: { short: 'eio', long: ['--error', '--input', '--output'] },
+  xargs: { short: 'adEIJLnPRSs', long: ['--arg-file', '--delimiter', '--max-args', '--max-chars', '--max-procs'] },
+};
+// `env -S 'cmd args'` runs the split string, so env stays the command and innerScript reads it.
+// Only no-value letters may come before the S: in `-uSSH_AUTH_SOCK` the S starts -u's value.
+const ENV_SPLIT = /^(-[0iv]*S|--split-string)/;
+
+/** How many words an option word of a PREFIXES word takes up: 2 when its value is the next word. */
+function optionLength(command, option) {
+  const { short = '', long = [] } = VALUE_OPTIONS[command] ?? {};
+  if (option.startsWith('--')) return long.includes(option) ? 2 : 1;
+  const letters = option.slice(1);
+  const at = [...letters].findIndex((c) => short.includes(c));
+  return at >= 0 && at === letters.length - 1 ? 2 : 1;
+}
+
 /** The command a word list runs, without its path, and its arguments: `sudo /usr/bin/pkill -f x` is pkill. */
 function invocation(words) {
   let i = 0;
   while (i < words.length && (PREFIXES.has(words[i]) || /^[A-Za-z_]\w*=/.test(words[i]))) {
+    const at = i;
     const word = words[i++];
-    if (PREFIXES.has(word)) {
-      while ((words[i] ?? '').startsWith('-')) i += ['-u', '-g'].includes(words[i]) ? 2 : 1;
+    if (!PREFIXES.has(word)) continue;
+    while ((words[i] ?? '').startsWith('-')) {
+      if (word === 'env' && ENV_SPLIT.test(words[i])) return { at, name: 'env', args: words.slice(at + 1) };
+      i += optionLength(word, words[i]);
     }
+    if ((word === 'timeout' || word === 'gtimeout') && /^[\d.]/.test(words[i] ?? '')) i++; // the duration
   }
   return { at: i, name: baseName(words[i] ?? ''), args: words.slice(i + 1) };
 }
@@ -183,6 +219,14 @@ const isCommandWord = (words, start, at) => at === start || words.slice(start, a
 /** The script a shell, eval or interpreter runs from its arguments (`sh -c '…'`, `python3 -c '…'`), or null. */
 function innerScript(name, args) {
   if (name === 'eval') return args.join(' ');
+  if (name === 'env') {
+    const at = args.findIndex((a) => ENV_SPLIT.test(a));
+    if (at < 0) return null;
+    const attached = /^(?:-[0iv]*S|--split-string=)(.+)$/.exec(args[at]);
+    // Only the split string is split; each later argument stays one word, so it is quoted back.
+    const rest = args.slice(at + (attached ? 1 : 2)).map((a) => `'${a.replace(/'/g, "'\\''")}'`);
+    return [attached ? attached[1] : (args[at + 1] ?? ''), ...rest].join(' ');
+  }
   if (SHELLS.has(name)) {
     const at = args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a));
     return at < 0 ? null : (args[at + 1] ?? null);
@@ -193,6 +237,29 @@ function innerScript(name, args) {
     if (/^-(?:c|e|ce|ec)$/.test(args[i]) || args[i] === '--eval') parts.push(args[i + 1] ?? '');
   }
   return parts.join('; ') || null;
+}
+
+/** A word with every shell expansion taken out ($( … ), $(( … )), backticks, ${ … }, $NAME, $1): what is known before it runs. */
+function literalPart(word) {
+  let out = '';
+  for (let i = 0; i < word.length; i++) {
+    if (word[i] === '`') {
+      const end = word.indexOf('`', i + 1);
+      i = end < 0 ? word.length : end;
+    } else if (word[i] === '$' && (word[i + 1] === '(' || word[i + 1] === '{')) {
+      const [open, close] = word[i + 1] === '(' ? '()' : '{}';
+      let depth = 0;
+      for (i++; i < word.length; i++) {
+        if (word[i] === open) depth++;
+        else if (word[i] === close && --depth === 0) break;
+      }
+    } else {
+      const name = /^\$(?:[A-Za-z_]\w*|[0-9@*#?$!])/.exec(word.slice(i));
+      if (name) i += name[0].length - 1;
+      else out += word[i];
+    }
+  }
+  return out;
 }
 
 /** Why this pkill/killall/pgrep argument list is dangerous, or null when it is fine. */
@@ -218,11 +285,15 @@ export function problemWith(args, name = 'pkill') {
       return `"${late}" comes after the pattern "${patterns[0]}". macOS ${name} stops reading options at the first pattern, so "${late}" becomes another pattern that matches almost every process (this killed every Claude session and all Chrome tabs twice on 2026-10-12). Put all options before the pattern, or better, kill the exact PID.`;
     }
   }
-  // A pattern is read as a plain word: anchors, quotes and a $(echo …) wrapper do not make it specific.
-  const plain = (p) => p.replace(/[\^$()\\`'"[\]]/g, ' ').replace(/\becho\b/g, ' ').replace(/\s+/g, ' ').trim();
-  const broad = patterns.find((p) => SHARED_NAMES.test(plain(p)) || (!flags.has('x') && plain(p).length < 5));
+  // A pattern is read as a plain word: anchors and quotes do not make it specific. Only its literal
+  // part is known here, since the shell fills in $( … ), $NAME and the like when it runs:
+  // "$(printf cat)" may well be "cat", and with -x any expansion leaves the exact name unknown.
+  const plain = (p) => literalPart(p).replace(/[\^$()\\'"[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  const expands = (p) => literalPart(p) !== p;
+  const broad = patterns.find((p) => SHARED_NAMES.test(plain(p)) || (flags.has('x') ? expands(p) : plain(p).length < 5));
   if (broad !== undefined) {
-    return `pattern "${broad}" is too broad: ${name} matches it as a substring${flags.has('f') ? ' of every full command line' : ' of every process name'}, so it also hits other Claude sessions, their MCP servers and Chrome (e.g. "cat" matches "Applications"). Kill the exact PID you started, or use a long, specific pattern such as the script's full path.`;
+    const known = expands(broad) ? `, judged on its literal part "${plain(broad)}" because the shell fills in the rest when it runs,` : '';
+    return `pattern "${broad}"${known} is too broad: ${name} matches it as a substring${flags.has('f') ? ' of every full command line' : ' of every process name'}, so it also hits other Claude sessions, their MCP servers and Chrome (e.g. "cat" matches "Applications"). Kill the exact PID you started, or use a long, specific pattern such as the script's full path.`;
   }
   return null;
 }

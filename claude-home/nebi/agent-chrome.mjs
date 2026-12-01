@@ -63,7 +63,7 @@ function writeJson (file, value) {
 /** The registry: { version, default, browsers: { <name>: { profile, port, label } } }. */
 export function readRegistry () {
   const registry = readJson(REGISTRY)
-  return registry?.browsers && typeof registry.browsers === 'object' ? registry : { version: 1, default: null, browsers: {} }
+  return registry?.browsers && typeof registry.browsers === 'object' && !Array.isArray(registry.browsers) ? registry : { version: 1, default: null, browsers: {} }
 }
 
 const agentOf = (name, entry) => ({

@@ -48,7 +48,14 @@ function readJson(file, fallback) {
   }
 }
 
-const loadIndex = () => readJson(indexPath(), { version: 1, logins: {} });
+function loadIndex() {
+  const index = readJson(indexPath(), { version: 1, logins: {} });
+  const logins = index?.logins;
+  if (!logins || typeof logins !== 'object' || Array.isArray(logins)) {
+    throw backendError(`cannot read ${indexPath()}: no "logins" object`);
+  }
+  return index;
+}
 const saveIndex = (index) => writePrivate(indexPath(), index);
 
 // ---------- secret backends ----------
