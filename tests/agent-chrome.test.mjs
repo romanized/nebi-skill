@@ -328,6 +328,19 @@ test('cookieParam passes special characters in names and values through verbatim
   assert.equal(cookieParam({ name: 'p', value: 'v', expires: 1893456000 }).expires, 1893456000);
 });
 
+test('sync-logins refuses unless Nebi unlocks it, and points agents to the vault', () => {
+  const home = path.join(temp, 'cli-sync-off');
+  let r = runCli(home, ['sync-logins', 'main'], { extraEnv: { NEBI_ALLOW_COOKIE_SYNC: '' } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /sync-logins is off/);
+  assert.match(r.stderr, /vault\.mjs fill <site> --submit/);
+  // Unlocked, it goes past the gate to the normal checks (here: no such agent browser).
+  r = runCli(home, ['sync-logins', 'ghost'], { extraEnv: { NEBI_ALLOW_COOKIE_SYNC: '1' } });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stderr, /sync-logins is off/);
+  assert.match(r.stderr, /no agent browser named "ghost"/);
+});
+
 test('CLI guards: unknown command, unknown name, empty registry and bad seed arguments all exit 1 with a message', () => {
   const home = path.join(temp, 'cli-guards');
   let r = runCli(home, ['bogus']);

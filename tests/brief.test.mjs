@@ -58,6 +58,8 @@ test('save writes a dated brief into the task folder and never overwrites', () =
   assert.equal(second, first.replace(/\.md$/, '-2.md'));
   assert.equal(fs.readFileSync(first, 'utf8'), '# Brief\n\n## Goal\nShip it.\n');
   assert.match(posix(save(dir, ['--slug', 'wrap', '--kind', 'handoff'])), /\/handoffs\/\d{4}-\d{2}-\d{2}-wrap\.md$/);
+  // A slug that already starts with a date keeps only the date save adds.
+  assert.match(posix(save(dir, ['--slug', '2026-11-30-outbreak-game'])), /\/briefs\/\d{4}-\d{2}-\d{2}-outbreak-game\.md$/);
 });
 
 test('save refuses an empty brief or a slug with no letters', () => {

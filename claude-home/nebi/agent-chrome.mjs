@@ -9,7 +9,8 @@
 //   agent-chrome seed <name> --profile "<Chrome profile folder>" --port <n> [--label <text>] [--force]
 //   agent-chrome start [name]      start it when it is down and wait for its port
 //   agent-chrome restart [name]    restart a hung or crashed one
-//   agent-chrome sync-logins [name]  copy the logins of Nebi's own Chrome profile into its agent copy
+//   agent-chrome sync-logins [name]  copy the logins of Nebi's own Chrome profile into its agent copy; off unless
+//                                    NEBI_ALLOW_COOKIE_SYNC=1, since it signed Nebi out of his sites (agents use vault.mjs)
 //   agent-chrome resolve [cwd]     the agent browser a folder uses, as JSON
 //
 // Without a name, start and restart act on the browser the current folder uses.
@@ -352,7 +353,11 @@ async function main () {
     case 'status': return status()
     case 'seed': return seed(positional[0] ?? die('seed <name> --profile <folder> --port <n>'), options)
     case 'resolve': return console.log(JSON.stringify(resolveAgent(positional[0] ?? process.cwd())))
-    case 'sync-logins': return syncLogins(pick())
+    case 'sync-logins':
+      // 2026-12-01: copying Nebi's session cookies into an agent Chrome got Gmail, Shopify and other sites
+      // signed out, in his own Chrome too. Agents sign in with vault.mjs; this runs only when Nebi unlocks it.
+      if (process.env.NEBI_ALLOW_COOKIE_SYNC !== '1') die('sync-logins is off: copying your Chrome\'s cookies into an agent Chrome signed you out of Gmail, Shopify and other sites (2026-12-01). Sign the agent browser in with `node ~/.claude/nebi/vault.mjs fill <site> --submit` instead. Only Nebi unlocks it, with NEBI_ALLOW_COOKIE_SYNC=1.')
+      return syncLogins(pick())
     case 'start':
     case 'restart': {
       const agent = pick()

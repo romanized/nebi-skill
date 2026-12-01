@@ -75,7 +75,8 @@ function readBrief(file) {
 
 export function save(options, text) {
   if (!text || !text.trim()) throw new Error('save reads the brief on stdin; it was empty');
-  const slug = slugify(options.slug);
+  // save adds today's date, so a slug that starts with one would carry two.
+  const slug = slugify(String(options.slug || '').replace(/^\d{4}-\d{2}-\d{2}[-_\s]*/, ''));
   if (!slug) throw new Error('save needs --slug with at least one letter or digit');
   const kind = options.kind || 'brief';
   if (!['brief', 'handoff'].includes(kind)) throw new Error('--kind is brief or handoff');
