@@ -33,13 +33,23 @@ Capping agents "at most four at once" did not help. It limits concurrency, not t
    - Other sessions stay headless (Lune specs, Blender, data) unless they own a Studio window on their own build file, addressed by `studio_id`.
    - Before any multi-client run, keep the load down: at most three heavy sessions working, and `node ~/.claude/nebi/reaper.mjs --make-room --apply` to close other projects' idle sessions. A project whose paused lanes must stay open lists them in `~/.agents/nebi/reaper/keep.txt` (MeiMei: `mm-*`).
    - A gate re-runs at most twice. A third failure means fixing the driver headlessly first.
-5. **Nebi plays after every slice:** 10–15 minutes, with one short list of feel verdicts. Never save up a 45-minute batch for the end. His verdict outranks every automated gate on feel.
+5. **Nebi plays at milestones, not on a timer.** Short playtests every 15 minutes were unclear and hard for him to run, so:
+   - Ask for a playtest only when two or three slices together change what playing feels like. That's usually once or twice a session.
+   - First play it yourself: a bot or scripted run, a short video capture and the console. What reaches Nebi already works.
+   - Each ask is a test card he can follow cold. It has one line to launch (or "already open in Studio"), three to five things to try, what good looks like for each, and a 1–5 or yes/no per item.
+   - Keep building the next slice while you wait. Never block the fleet on a playtest.
+   - His verdict outranks every automated gate on feel.
 6. **Four sessions, three active.** The Mac (16 GB, 10 cores) runs three heavy sessions at once.
    - S1 owns Studio and integration, and Nebi plays there.
    - S2 builds systems headless.
    - S3 builds the look (Blender, art, VFX data) headless.
    - S4 takes UI and flow, and pauses whenever the load is high.
-7. **Effort:** builders run at `high`. Keep `xhigh` for architecture, netcode and security. Checkers run at `high`, with one per milestone, not per wave. A project's own recorded decision (for example MeiMei N-9/N-19, xhigh everywhere) wins until Nebi changes it.
+7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet. Nebi replaced MeiMei's "xhigh everywhere" (N-19) with this on 2026-12-01. Every brief names its model and effort with a few words why. A guide for games:
+   - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. Nebi notices xhigh over high on builders, so when a builder's call is close, pick xhigh.
+   - `high` for a well-specified slice with a focused check it can run.
+   - `medium` for content and data wiring; `low` for mechanical passes.
+   - Checkers run at `high`, one per milestone, not one per wave.
+   - Models follow the core: Opus by default, the Fable family (Mythos where the account has it) for what keeps failing, Sonnet for a quick look whose answer can be checked.
 8. **Measure weekly.** Run `python3 ~/.claude/skills/nebi-tools/tools/session-stats/session_stats.py <repo> --since <date>`. Watch four numbers:
    - usage per week
    - share of usage in sub-agents (target under 50%)

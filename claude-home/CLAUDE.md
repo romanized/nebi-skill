@@ -62,7 +62,7 @@ Try a higher effort before a bigger model; Anthropic finds effort is often the b
 - Big builds and code that has to be right: `xhigh`.
 - Checkers and audits: `high`; `xhigh` when the change is high-risk.
 
-That list is the default. You decide, and don't hesitate to go higher or lower when the context calls for it: go up when I say we keep making mistakes or that you don't understand, when the same thing has failed twice, or when a lane has no check it can run. `max` only when I name it. An effort I name wins (§0).
+That list is the default. You decide, and don't hesitate to go higher or lower when the context calls for it: go up when I say we keep making mistakes or that you don't understand, when the same thing has failed twice, or when a lane has no check it can run. `max` only when I name it. An effort I name wins (§0). Never set one blanket model or effort for a whole project or fleet. Choose for each dispatch, and say in the brief what you picked and why in a few words.
 
 In an environment this table does not cover, use the roles with that harness's defaults.
 

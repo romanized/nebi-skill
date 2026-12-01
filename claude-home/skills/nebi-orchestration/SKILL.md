@@ -64,7 +64,7 @@ Before parallel writing, record a compact work map:
 
 Give a fresh worker exactly what it needs, not the session history:
 
-1. **Task:** one concrete job and its budget: a wall-clock time or turn count a little above the target, what to hand back if it runs out, and a hard stop the lead enforces (the lean native agents carry their own turn cap).
+1. **Task:** one concrete job and its budget: a wall-clock time or turn count a little above the target, what to hand back if it runs out, and a hard stop the lead enforces (the lean native agents carry their own turn cap). Name the model and effort picked for this job and why in a few words, and pass both on the dispatch call.
 2. **Scope / interfaces:** owned write scope, read-only interfaces, dependencies, and exclusions.
 3. **Global constraints:** only the fleet-wide invariants that apply, and whether the worker may spawn its own agents (default: no; some harnesses allow it unless told). Every brief says: report risky commands (destructive, outward, publishing or sending) to the lead instead of running them.
 4. **Proof:** the acceptance check to run fresh, or source receipts for read-only work.
