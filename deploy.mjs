@@ -120,6 +120,8 @@ const NON_SKILL_FILES = [
   'nebi/browser-open',
   // Denies pkill calls that would kill other sessions and Chrome (Claude Bash only).
   'hooks/kill-guard.mjs',
+  // Paces GitHub Actions minutes: warns or denies CI-starting pushes on private repos (Claude Bash only).
+  'hooks/actions-guard.mjs',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
   'nebi/agent-chrome.mjs',
   'nebi/agent-browser-mcp.mjs',
@@ -703,6 +705,12 @@ function mergeHooks(existingHooks) {
     hooks.PreToolUse,
     'hooks/kill-guard.mjs',
     buildNodeHookGroup('hooks/kill-guard.mjs', 5, 'Bash'),
+  );
+  // Actions guard reads a cached verdict and refreshes it in the background, so it answers fast.
+  hooks.PreToolUse = mergeHookEvent(
+    hooks.PreToolUse,
+    'hooks/actions-guard.mjs',
+    buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash'),
   );
   // Ledger only cares about commands and file writes — matcher keeps the
   // per-call overhead off read-only tools.
