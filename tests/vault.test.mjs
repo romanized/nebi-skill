@@ -57,8 +57,10 @@ test('add, list, get and remove round-trip on the file backend; the password sta
   assert.deepEqual(index.logins.shop.domains, ['example.com', 'example.org']);
   assert.equal(index.logins.shop.twoFactor, 'none');
   assert.ok(!JSON.stringify(index).includes('s3cret'), 'the index never holds a secret');
-  assert.equal(fs.statSync(path.join(dir, 'vault.json')).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(path.join(dir, 'vault-secrets.test.json')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') { // Windows files have no permission bits
+    assert.equal(fs.statSync(path.join(dir, 'vault.json')).mode & 0o777, 0o600);
+    assert.equal(fs.statSync(path.join(dir, 'vault-secrets.test.json')).mode & 0o777, 0o600);
+  }
 
   const listed = ok(dir, ['list']);
   assert.match(listed, /^shop\texample\.com,example\.org\tagent@example\.com\t2FA none$/m);
@@ -559,7 +561,8 @@ test('without NEBI_VAULT_BACKEND the login Keychain is used, and a miss is one c
     assert.equal(JSON.parse(get.stdout).password, null, 'a Keychain miss (security exit 44) reads as null');
   } else {
     assert.equal(get.status, 3);
-    assert.match(get.stderr, new RegExp(`^vault: Keychain read failed for ${id}:password\\n$`));
+    // get reads the TOTP secret before the password, so that is the read that fails first.
+    assert.match(get.stderr, new RegExp(`^vault: Keychain read failed for ${id}:totp\\n$`));
     oneLine(get);
   }
 

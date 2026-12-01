@@ -57,7 +57,7 @@ function fixture(name, content) {
   return file;
 }
 
-// Async spawn, because this process also serves the mock API. HOME points at the temp folder so
+// Async spawn, because this process also serves the mock API. HOME (USERPROFILE on Windows) points at the temp folder so
 // the real tools.env is never read.
 async function run(args, options) {
   const result = await spawnTool(args, options);
@@ -67,7 +67,7 @@ async function run(args, options) {
 
 function spawnTool(args, { input = '', env = {}, key = KEY } = {}) {
   return new Promise((resolve) => {
-    const childEnv = { ...process.env, HOME: temp, MISTRAL_BASE_URL: base, ...env };
+    const childEnv = { ...process.env, HOME: temp, USERPROFILE: temp, MISTRAL_BASE_URL: base, ...env };
     delete childEnv.MISTRAL_API_KEY;
     if (key) childEnv.MISTRAL_API_KEY = key;
     const child = spawn(python, [tool, ...args], { cwd: temp, env: childEnv });
@@ -75,7 +75,8 @@ function spawnTool(args, { input = '', env = {}, key = KEY } = {}) {
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
-    child.on('close', (status) => resolve({ status, stdout, stderr }));
+    // Python's text-mode stdout writes CRLF on Windows.
+    child.on('close', (status) => resolve({ status, stdout: stdout.replaceAll('\r\n', '\n'), stderr: stderr.replaceAll('\r\n', '\n') }));
     child.stdin.end(input);
   });
 }

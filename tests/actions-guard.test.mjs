@@ -48,8 +48,9 @@ test('recognises the commands that start CI, and ignores the rest', () => {
 });
 
 test('follows cd, git -C and --repo to the target', () => {
-  assert.equal(ciCommand('cd ../api && git push', '/work/shop').cwd, '/work/api');
-  assert.equal(ciCommand('git -C /srv/site push', '/work/shop').cwd, '/srv/site');
+  // path.resolve gives the native form (D:\\work\\api on Windows), so compare against the same.
+  assert.equal(ciCommand('cd ../api && git push', '/work/shop').cwd, path.resolve('/work/api'));
+  assert.equal(ciCommand('git -C /srv/site push', '/work/shop').cwd, path.resolve('/srv/site'));
   assert.equal(ciCommand('gh pr create -R nebi/shop', '/x').repo, 'nebi/shop');
   assert.equal(ciCommand('gh workflow run ci.yml --repo=nebi/api', '/x').repo, 'nebi/api');
 });

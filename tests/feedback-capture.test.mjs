@@ -174,7 +174,8 @@ test('harness-injected notifications and reminders are not the user\'s words', (
 // submit() above); classify/redact are pure and stay in-process.
 // ---------------------------------------------------------------------------
 
-const realTemp = fs.realpathSync(temp);
+// The hook resolves cwds with the native realpath, which expands Windows 8.3 names (RUNNER~1).
+const realTemp = fs.realpathSync.native(temp);
 const inboxOf = (home) => path.join(home, '.agents', 'nebi', 'feedback', 'inbox.jsonl');
 const readInbox = (home) => fs.readFileSync(inboxOf(home), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
 
@@ -374,7 +375,7 @@ test('recentComplaints applies the 7-day boundary, newest-first sort and limit, 
   fs.mkdirSync(path.dirname(inboxOf(home)), { recursive: true });
   const shop = path.join(realTemp, 'rc-shop');
   fs.mkdirSync(shop, { recursive: true });
-  const checkout = fs.realpathSync(shop);
+  const checkout = fs.realpathSync.native(shop);
   const now = Date.UTC(2026, 8, 27, 12, 0, 0);
   const DAY = 86_400_000;
   const at = (msAgo) => new Date(now - msAgo).toISOString();
@@ -457,7 +458,7 @@ test('recentComplaints clips long lines on a word boundary and flattens control 
   fs.mkdirSync(path.dirname(inboxOf(home)), { recursive: true });
   const shop = path.join(realTemp, 'clip-shop');
   fs.mkdirSync(shop, { recursive: true });
-  const checkout = fs.realpathSync(shop);
+  const checkout = fs.realpathSync.native(shop);
   const now = Date.UTC(2026, 8, 27, 12, 0, 0);
   const at = (h) => new Date(now - h * 3_600_000).toISOString();
   const entry = (ts, text) => JSON.stringify({ ts, harness: 'claude', session: 's', cwd: shop, kind: 'complaint', text });

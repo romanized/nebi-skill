@@ -14,6 +14,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-reaper-')));
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
+// The reaper targets macOS (launchd, ps, POSIX project paths): its path-shaped tests skip on Windows.
+const NOT_WINDOWS = { skip: process.platform === 'win32' && 'the reaper is macOS-only: POSIX paths, launchd and ps' };
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const HOUR = 3600000;
 let count = 0;
@@ -160,7 +162,7 @@ test('a child using more than 5% CPU keeps the session', async () => {
   assert.equal(decisionFor(plan, 'quiet').action, 'close');
 });
 
-test('pending self-paced loops keep the session; a stop or a finished wakeup does not', async () => {
+test('pending self-paced loops keep the session; a stop or a finished wakeup does not', NOT_WINDOWS, async () => {
   const home = makeHome();
   const cases = {
     wake: [say('check'), tool('ScheduleWakeup', { delaySeconds: 1200 })].join('\n'),
@@ -178,7 +180,7 @@ test('pending self-paced loops keep the session; a stop or a finished wakeup doe
   assert.equal(hasPendingLoop([]), false);
 });
 
-test('the transcript is found through the shared projects symlink of another account', async () => {
+test('the transcript is found through the shared projects symlink of another account', NOT_WINDOWS, async () => {
   const home = makeHome();
   const a = addSession(home, { name: 'teamlane', folder: '.claude-team', transcript: tool('CronCreate') });
   const plan = await buildPlan(OPTS, fakeSystem(home, [claudeProc(a)]));
@@ -423,7 +425,7 @@ test('resume line: the account launcher when it exists, else CLAUDE_CONFIG_DIR',
   assert.equal(resumeCommand(spaced, { launcherExists: all }), "cd '/Users/x/My Projects/it'\\''s' && claude-team --resume abc-123");
 });
 
-test('the resume line in the plan checks ~/.local/bin for the launcher', async () => {
+test('the resume line in the plan checks ~/.local/bin for the launcher', NOT_WINDOWS, async () => {
   const home = makeHome();
   const a = addSession(home, { name: 'team-lane', folder: '.claude-team' });
   fs.writeFileSync(path.join(home, '.local/bin/claude-team'), '');
@@ -434,7 +436,7 @@ test('the resume line in the plan checks ~/.local/bin for the launcher', async (
   assert.match(without, new RegExp(`CLAUDE_CONFIG_DIR=${home}/.claude-team claude --resume`));
 });
 
-test('launchd plist: template fills every placeholder, is valid, runs --apply every 20 min', () => {
+test('launchd plist: template fills every placeholder, is valid, runs --apply every 20 min', NOT_WINDOWS, () => {
   const template = fs.readFileSync(templatePath(), 'utf8');
   const text = renderPlist(template, { node: '/opt/homebrew/bin/node', script: '/Users/x/.claude/nebi/reaper.mjs', home: '/Users/x', path: '/opt/homebrew/bin:/usr/bin' });
   assert.doesNotMatch(text, /\{\{/);

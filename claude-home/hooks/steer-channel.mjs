@@ -18,7 +18,7 @@
 // Fast (existsSync on the hot path) and fail-safe: any error → exit 0.
 import { readFileSync, existsSync, renameSync, openSync, readSync, fstatSync, closeSync } from 'node:fs';
 import path from 'node:path';
-import { EVAL_RUN, HARNESS, NEBI_DIR, PLUGIN_SIDECALL } from './runtime.mjs';
+import { EVAL_RUN, HARNESS, NEBI_DIR, PLUGIN_SIDECALL, locked } from './runtime.mjs';
 
 const STOP_FILE = path.join(NEBI_DIR, 'AGENT_STOP');
 const STEER_FILE = path.join(NEBI_DIR, 'STEER.md');
@@ -135,14 +135,22 @@ async function main(input) {
   }
 
   if (input.agent_id || PLUGIN_SIDECALL || !existsSync(STEER_FILE)) return;
-  const note = readFileSync(STEER_FILE, 'utf8');
-  if (!note.trim()) return;
-
   // Consume BEFORE emitting: if the rename fails we skip the inject (next
   // tool call retries); the reverse order could inject the note in a loop.
-  // rename() replaces a previous STEER.consumed.md atomically, so a parallel
-  // lead that already consumed the note never loses its archive to us.
-  try { renameSync(STEER_FILE, CONSUMED_FILE); } catch { return; }
+  // The claim is an exclusive lock, not the rename alone: on Windows two
+  // parallel leads can both rename the same file, and both would inject.
+  // The loser finds the lock held, or the note already gone, and stays quiet.
+  let note = null;
+  try {
+    note = locked(STEER_FILE, () => {
+      if (!existsSync(STEER_FILE)) return null;
+      const text = readFileSync(STEER_FILE, 'utf8');
+      if (!text.trim()) return null;
+      renameSync(STEER_FILE, CONSUMED_FILE);
+      return text;
+    });
+  } catch { return; }
+  if (note === null) return;
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {

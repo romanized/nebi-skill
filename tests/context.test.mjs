@@ -340,7 +340,7 @@ test('save() reports a held checkpoint lock and changes nothing', () => {
   const file = path.join(store(h), 'projects', id, 'tasks', 't1', 'checkpoint.json');
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(lock), { recursive: true });
-  fs.writeFileSync(lock, '{"pid":1}');
+  fs.writeFileSync(lock, JSON.stringify({ pid: process.pid })); // a live writer; pid 1 does not exist on Windows
   const blocked = call(h, 'save', [{ cwd, task: 't1' }, checkpoint('g')]);
   assert.equal(blocked.value.ok, false);
   assert.match(blocked.value.error, /being updated/);
@@ -443,7 +443,7 @@ test('select() binds a session to an existing task of this project only', () => 
   assert.equal(JSON.parse(fs.readFileSync(sessionFile, 'utf8')).taskId, 't1');
 
   const lock = `${sessionFile}.lock`;
-  fs.writeFileSync(lock, '{"pid":1}');
+  fs.writeFileSync(lock, JSON.stringify({ pid: process.pid })); // a live writer; pid 1 does not exist on Windows
   const blocked = call(h, 'select', [{ cwd, session: 's', task: 't1' }]);
   assert.equal(blocked.value.ok, false);
   assert.match(blocked.value.error, /being updated/);

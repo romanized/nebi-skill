@@ -128,7 +128,8 @@ test('missing, corrupt, account-less or unreadable registry dies with exit 2 and
   const r = run(empty, ['status']);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /cannot read/);
-  if (process.getuid?.() !== 0) {
+  // chmod 000 does not block reads on Windows, and root reads anything.
+  if (process.platform !== 'win32' && process.getuid?.() !== 0) {
     const locked = home();
     write(regOf(locked), JSON.stringify({ accounts: {} }));
     fs.chmodSync(regOf(locked), 0o000);

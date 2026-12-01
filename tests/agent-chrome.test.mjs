@@ -11,6 +11,8 @@ test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 process.env.NEBI_AGENT_CHROME_HOME = path.join(temp, 'agents');
 const { cookieParam, plistFor, resolveAgent, seedProfile } = await import('../claude-home/nebi/agent-chrome.mjs');
 
+// seedProfile copies with rsync, which ships with macOS and most Linux but not Windows; profile seeding is a macOS feature.
+const NO_RSYNC = spawnSync('rsync', ['--version']).error ? 'rsync is not installed here (profile seeding is macOS-only)' : false;
 const write = (file, text = 'x') => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 const REGISTRY = { version: 1, default: 'main', browsers: {
   main: { profile: 'Default', port: 9300, label: 'Main' },
@@ -48,7 +50,7 @@ test('the launchd job runs Chrome on its own folder and localhost port, restarts
   assert.match(plist, /<key>RunAtLoad<\/key><true\/>/);
 });
 
-test('seeding copies site storage and settings, skips caches, tabs, history and the encrypted cookie and password stores', () => {
+test('seeding copies site storage and settings, skips caches, tabs, history and the encrypted cookie and password stores', { skip: NO_RSYNC }, () => {
   const chrome = path.join(temp, 'Chrome');
   const source = path.join(chrome, 'Profile 3');
   write(path.join(chrome, 'Local State'), JSON.stringify({ profile: { info_cache: { 'Profile 3': { name: 'Shop', avatar_icon: 'x' }, Default: { name: 'Mine' } }, last_used: 'Profile 3' } }));
@@ -277,7 +279,7 @@ test('plistFor escapes XML special characters in the job label and the user-data
   assert.ok(!plist.includes('x&<y>'));
 });
 
-test('re-seeding over an existing copy deletes stale files, restores changed ones, keeps excluded stores and re-normalizes Preferences', () => {
+test('re-seeding over an existing copy deletes stale files, restores changed ones, keeps excluded stores and re-normalizes Preferences', { skip: NO_RSYNC }, () => {
   const source = path.join(temp, 'idem-chrome', 'Default');
   write(path.join(source, 'Preferences'), JSON.stringify({ profile: { name: 'Mine', exit_type: 'Crashed' } }));
   write(path.join(source, 'Bookmarks'), 'original-bookmarks');
@@ -300,7 +302,7 @@ test('re-seeding over an existing copy deletes stale files, restores changed one
   assert.deepEqual([prefs.profile.name, prefs.profile.exit_type, prefs.session.restore_on_startup], ['Agent · Idem', 'Normal', 5]);
 });
 
-test('seeding a profile with no Preferences and no Local State writes sane defaults', () => {
+test('seeding a profile with no Preferences and no Local State writes sane defaults', { skip: NO_RSYNC }, () => {
   const source = path.join(temp, 'bare-chrome', 'Default');
   fs.mkdirSync(source, { recursive: true });
   const dir = path.join(temp, 'agents', 'bare');

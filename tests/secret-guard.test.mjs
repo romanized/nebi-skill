@@ -82,7 +82,7 @@ test('the hub loader keeps real values and skips words, URLs and vault notes', (
   for (const skipped of ['postgres', 'production', 'https://auth.example.invalid', 'kept in the Keychain', 'totp-in-keychain']) assert.ok(!values.includes(skipped), skipped);
 });
 
-test('the pre-commit hook is executable', () => {
+test('the pre-commit hook is executable', { skip: process.platform === 'win32' && 'Windows has no execute bit; git runs hooks through its own sh' }, () => {
   assert.ok(fs.statSync(path.join(hooks, 'pre-commit')).mode & 0o111, 'pre-commit hook must be executable');
 });
 
