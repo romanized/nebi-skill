@@ -66,7 +66,7 @@ That list is the default. You decide, and don't hesitate to go higher or lower w
 
 In an environment this table does not cover, use the roles with that harness's defaults.
 
-**Codex is parked** (no ChatGPT subscription since 2026-10-10). Work Claude-only: don't route work, sub-agents or reviews to Codex or GPT models, and skip Codex installs, Codex copies and parity checks until I say Codex is back. The `codex-browser` tool stays: it runs locally without a ChatGPT subscription.
+**Codex is parked** (no ChatGPT subscription since 2026-10-10). Work Claude-only: don't route work, sub-agents or reviews to Codex or GPT models, and skip Codex installs, Codex copies and parity checks until I say Codex is back. `codex-browser` is parked too: ChatGPT.app 26.1117 locked its runtime to OpenAI's own app. Browser work goes to the project's agent Chrome that the session-start line names.
 
 `nebi-scout` and `nebi-checker` are the native read-only scout and checker, and `nebi-builder` is the lean builder; pass the model binding when you dispatch them. Settings pin the default: a sub-agent or workflow agent dispatched without a model runs the default-builder binding (`CLAUDE_CODE_SUBAGENT_MODEL`), not the session's model, so a session on another model does not move a fleet with it. The scout's own default is `medium` and the checker's is `high`; an effort passed on the dispatch overrides either. Scout and checker skip CLAUDE.md (this file and the project's), so put anything they need from it in the brief.
 
@@ -149,6 +149,7 @@ I think out loud and hand you rough, off-the-cuff input. **I want you to sharpen
 - **Numeric goals (speed, size, cost):** get a repeatable number first and check it moves with what users actually feel. Then climb it, and lock each win with a check that fails if it regresses. Full method: the `nebi-hillclimb` skill.
 - **Visible changes:** show me before and after (screenshot or recording). Taste calls are mine: make your best call and let me overrule it.
 - **Commits say how they were verified:** a `Verified:` line naming the check and its result (`Verified: node scripts/verify.mjs, 168/168`), or `Verified: none` and why.
+- **CI confirms; it doesn't discover.** Actions minutes on my private repos are a monthly quota that agents have burned through. Run the repo's own checks locally before you push, open PRs as drafts, push once per finished step, and mark ready only when done. Before a burst of pushes, `node ~/.claude/nebi/actions-budget.mjs` shows what's left.
 - Stop after decisive evidence. Extra unrelated commands do not make the result more verified.
 
 Read the exit code and output before claiming success. Before proof, do not say "should," "probably," "seems to," "Perfect!," or "Done!". Claude's evidence ledger and Stop hook are a backstop, not a reason to run more checks.

@@ -1,6 +1,6 @@
 ---
 name: nebi-tools
-description: "Nebi's global toolbox: the tools, API keys and saved repos every project can use. Use when a task needs an outside data source or utility (scraping or crawling a site, social-media, trend or ad-library data, a site's private API, a browser for an agent to drive) or an API key, before writing a one-off script or asking where a key lives."
+description: "Nebi's global toolbox: the tools, API keys and saved repos every project can use. Use when a task needs an outside data source or utility (scraping or crawling a site, social-media, trend or ad-library data, a site's private API, a browser for an agent to drive, reverse engineering a game, app or binary to learn how it works) or an API key, before writing a one-off script. Also the secrets hub index: where the key, token, password, login or OAuth permission for any service or project lives and how to load it."
 ---
 
 # nebi-tools
@@ -11,8 +11,10 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 |---|---|
 | Scripts | `~/.claude/skills/nebi-tools/tools/<tool>/`. Master: nebi-skill `claude-home/skills/nebi-tools/`, a public repo, so no keys, account IDs or emails go in it. |
 | Python for the scripts | `~/.agents/nebi/venv/bin/python`. Build or refresh: `bash ~/.claude/skills/nebi-tools/setup.sh` |
+| Where any key, token, password or login lives (the hub index) | [references/secrets.md](references/secrets.md): every file in `~/.agents/nebi/secrets/` by name, the credentials kept elsewhere on purpose (live TikTok bridge tokens, Claude Code MCP OAuth), how to load and add one |
 | API keys | `~/.agents/nebi/secrets/tools.env` (mode 600). Railway: `railway.env` in the same folder, one workspace token per Railway workspace (its header says which workspace holds what and how to call it). The other files in that folder are per-shop credentials. |
 | Every tool and saved repo, installed or not | [references/catalog.md](references/catalog.md) |
+| Kits: a reviewed tool set for one kind of job (pick, install, ground rules) | **Kits** in the catalog, e.g. [references/reverse-engineering.md](references/reverse-engineering.md) |
 | Pins and update commands for third-party tools | `~/.claude/nebi/upstreams.json` |
 
 ## Pick the tool
@@ -26,30 +28,53 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 | Structured records across many pages | `firecrawl agent` or Tilion `collect_data` | reverse-api-engineer when it will be pulled again |
 | Paid semantic search or a company list from open criteria, on a budget | `exa/exa.py search` or `exa/exa.py agent` with `EXA_LEDGER` and `EXA_BUDGET_USD` set | the exa MCP for quick lookups (unmetered by the ledger) |
 | Call a site from code when it has no public API | `reverse-api-engineer` skill and CLI | |
+| Learn how a game, app or binary works (physics, formats, mod hooks, a rebuild spec) | [references/reverse-engineering.md](references/reverse-engineering.md): REA project-scoped plus the engine the target needs | `rea-games` for a behaviour rebuild |
 | Watch a page for changes | `firecrawl monitor` | |
 | Social posts and replies (X, Reddit, TikTok, Instagram and more) | `tikhub` skill | |
 | Search interest and trending searches | `google-trends/trends.py` | |
 | TikTok Creative Center trends | `tiktok-creative-center/trends.py` | the browser route in the catalog |
 | Competitor ads on Meta | `meta-ad-library/ads.py`; EU reach per ad: `~/.agents/nebi/venv/bin/meta-ads-collector` | |
 | Generated images, video or voice | nebi-maintenance capability routing (Higgsfield, ElevenLabs, fal) | |
+| Transcribe audio or video (calls, meetings, voice notes, footage) | `mistral/mistral.py transcribe <file> [--diarize]` | ElevenLabs connector `creative_transcribe_audio` |
+| OCR a scanned PDF or image to markdown | `mistral/mistral.py ocr <file\|url> [--pages 0-3]` | Claude reading the PDF itself when it has a text layer |
+| Embeddings, code fill-in-the-middle, cheap bulk text, a second model's opinion | `mistral/mistral.py embed\|fim\|chat` | `vibe -p` (Mistral's coding agent) for whole-repo work on the bigger Vibe allowance |
 
 ## Pick the browser
 
 | Need | Use |
 |---|---|
-| The user's logged-in Chrome | `codex-browser` skill; Claude in Chrome when the user wants to watch in its side panel |
+| The user's logged-in Chrome | The project's agent Chrome through the `chrome-devtools` MCP tools (the session-start Browser line names it); Claude in Chrome when the user wants to watch in its side panel |
 | A clean browser per agent, many at once (sub-agents, flows, tests) | `playwright-cli` skill with one `--session=<agent-or-task>` each, closed when done. `attach --extension=chrome --session=<name>` works inside the user's Chrome as its own tab group. |
 | Bot walls, CAPTCHAs, residential IPs, hosted parallel browsers | Tilion MCP: `create_browser_session`, then always `close_browser_session` |
 | Lighthouse, network, console | `chrome-devtools` MCP |
 
 ## Keys
 
-Scripts read their key from the environment first, then from `tools.env`. To hand a CLI the keys, load them in that command's own shell: `set -a; . ~/.agents/nebi/secrets/tools.env; set +a; <command>`. Never print a value, cat the file, or copy a key into a project file, commit or report. A new key goes in as `NAME=value`, and its name goes in the catalog.
+Scripts read their key from the environment first, then from `tools.env`. To hand a CLI the keys, load them in that command's own shell: `set -a; . ~/.agents/nebi/secrets/tools.env; set +a; <command>`. Never print a value, cat the file, or copy a key into a project file, commit or report. A new key goes in as `NAME=value`, and its name goes in the catalog. For any other key, token, login or permission, start at [references/secrets.md](references/secrets.md), which also covers adding a new credential file. nebi-skill is public and its pre-commit hook blocks a commit that contains a hub value; never put values, account IDs, client IDs or emails in this skill.
+
+## Logins
+
+`node ~/.claude/nebi/vault.mjs` holds site logins so an agent can sign in without waiting for Nebi. Passwords and TOTP secrets sit in the macOS login Keychain (service `nebi-vault`); the index at `~/.agents/nebi/secrets/vault.json` holds only domains, usernames and the 2FA type.
+
+| Job | Command |
+|---|---|
+| Which logins exist | `vault.mjs list [--project X]` |
+| Sign in on a page already open in the agent's Chrome | `vault.mjs fill <id\|domain> --submit`, then `fill-otp <id\|domain> --submit` for a TOTP step |
+| Current 2FA code | `vault.mjs totp <id\|domain>` |
+| Username, notes, 2FA type | `vault.mjs get <id\|domain>` |
+| Store a login (Nebi or an agent he hands one to) | `vault.mjs add <id> --domain d --username u [--totp]`; password on stdin |
+| Bulk import Chrome's password export | `vault.mjs import-chrome <file.csv> --delete` |
+
+- Prefer `fill`: it types the password into the page over CDP (port `NEBI_AGENT_CHROME_PORT`, default 9222), so it never lands in the transcript. `get --show-password` is the last resort.
+- A two-step login takes two `fill --submit` calls: the first fills the username and clicks next.
+- 2FA by email, SMS or app (see `twoFactor`) still needs Nebi or that inbox; say so instead of retrying.
+- Exit codes: 2 means no login or no matching open page, 3 means the Keychain failed.
 
 ## Add a tool or save a repo
 
 - **A script:** put it in the master under `tools/<name>/` (stdlib plus what `requirements.txt` pins, JSON to stdout, `--out <dir>` for raw data). Pin any new dependency in `requirements.txt`, deploy (`node deploy.mjs` in nebi-skill), re-run `setup.sh`, and smoke-test it from a folder outside nebi-skill.
 - **A third-party tool:** review and register it the nebi-maintenance way, then add its catalog row.
+- **A kit (several reviewed tools for one kind of job):** one reference file `references/<topic>.md` (when to reach for it, pick per target, install, ground rules, ranked table, evidence, as-of date), a row under **Kits** in the catalog, a route above, and each repo registered with its `use_when`.
 - **A repo worth remembering but not installing:** a row under **Saved** in the catalog, with when to reach for it and its install command. That row is how it gets used later without anyone naming it.
 
 ## Gotchas
@@ -60,3 +85,4 @@ Scripts read their key from the environment first, then from `tools.env`. To han
 - Meta: one pull at a time, with `--delay 2` or more. Six parallel pulls emptied every Meta route from this Mac for over 40 minutes (2026-11-18).
 - Scrapling stealth takes 60 to 90 seconds. Try plain first.
 - TikHub bills per call. Check `price` before a loop.
+- Mistral runs on the Education plan's monthly allowances, both reset on the 1st with pay-as-you-go off: about €12.75 of API credit (`mistral.py`, HTTP 402 once it is gone) and about €127.50 for Vibe and Studio (`vibe`). On a 402, tell Nebi rather than switching providers.

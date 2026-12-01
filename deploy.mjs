@@ -80,7 +80,8 @@ const COMMON_SKILLS = [
 ];
 
 // Claude-only skills: they drive Claude Code itself, or arrived while Codex is parked (tikhub).
-const CLAUDE_ONLY_SKILLS = ['nebi-mod-verify', 'codex-browser', 'tikhub', 'nebi-tools', 'nebi-blender'];
+// codex-browser is parked (ChatGPT.app 26.1117 locked its runtime): its master stays for a revival.
+const CLAUDE_ONLY_SKILLS = ['nebi-mod-verify', 'tikhub', 'nebi-tools', 'nebi-blender'];
 
 // Local run cruft inside a skill folder is never deploy input.
 const SKIPPED_ENTRIES = new Set(['__pycache__', '.DS_Store']);
@@ -118,10 +119,16 @@ const NON_SKILL_FILES = [
   'nebi/browser-open',
   // Denies pkill calls that would kill other sessions and Chrome (Claude Bash only).
   'hooks/kill-guard.mjs',
-  // Codex computer-use bridge for Claude (skills/codex-browser): any browser, any account.
+  // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
+  'nebi/agent-chrome.mjs',
+  'nebi/agent-browser-mcp.mjs',
+  'nebi/vault.mjs',
+  // Parked Codex computer-use bridge (skills/codex-browser), kept deployable for a revival.
   'nebi/codex-browser.mjs',
   // Live sessions on every Claude account, with their SendMessage address.
   'nebi/peers.mjs',
+  // GitHub Actions minutes used this month vs the quota (doctrine §6).
+  'nebi/actions-budget.mjs',
   // claude-accounts: every Claude account side by side, MCP drift repair (private registry in ~/.agents/nebi).
   'nebi/accounts.mjs',
   // Lists and tidies git worktrees under ~/Documents/GitHub (nebi-orchestration).

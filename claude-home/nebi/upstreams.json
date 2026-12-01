@@ -1258,8 +1258,8 @@
       "name": "vercel-labs/agent-browser",
       "repo": "vercel-labs/agent-browser",
       "kind": "reference",
-      "status": "declined",
-      "decision": "not adopted: a second browser controller next to Claude in Chrome, the Codex browser and bsk. Rechecked 2026-11-20 (browser scout: v0.43.0, 52.9k stars, per-session daemons, profile reuse): still not adopted; microsoft/playwright-cli fills the role."
+      "status": "saved",
+      "decision": "not adopted: a second browser controller next to Claude in Chrome, the Codex browser and bsk. Rechecked 2026-11-20 (browser scout: v0.43.0, 52.9k stars, per-session daemons, profile reuse): still not adopted; microsoft/playwright-cli fills the role. 2026-11-27 recheck (browser-stack scout, docs and releases read, nothing run): v0.45.0 (25 Nov) is now the strongest fit for the agent Chrome: `--cdp <port>` attaches to a running Chrome, and `--session <agent> --pin-tab` gives each agent its own tab with a `tab_locked` error naming the owner, which chrome-devtools-mcp lacks. Saved as the next controller upgrade, pending Nebi's go; risks: fast release pace, reconnect after a Chrome restart undocumented."
     },
     {
       "name": "cursor/plugins (cursor-team-kit)",
@@ -1290,7 +1290,8 @@
       "repo": "wshobson/agents",
       "kind": "reference",
       "pin": "4236bb91f8395b0435f1d8b8baf9e8e4c69a8620",
-      "decision": "reference only: source of parallel-dispatch and review patterns in nebi-orchestration"
+      "decision": "reference only: source of parallel-dispatch and review patterns in nebi-orchestration",
+      "notes": "2026-11-30 RE-kit review: its plugins/reverse-engineering (protocol-reverse-engineering, anti-reversing-techniques skills, MIT) is method text only; an optional extra next to REA, not a hub. Kit: nebi-tools references/reverse-engineering.md."
     },
     {
       "name": "aaron-he-zhu/aaron-marketing-skills",
@@ -1409,8 +1410,8 @@
       "repo": "ChromeDevTools/chrome-devtools-mcp",
       "kind": "reference",
       "status": "installed",
-      "pin": "chrome-devtools-mcp@1.13.0 (npm)",
-      "decision": "2026-10-10: user-scope MCP `npx -y chrome-devtools-mcp@1.10.1 --isolated --no-usage-statistics` for audits only: Lighthouse, performance traces with CrUX, network and console. --isolated runs its own temporary Chrome profile, so it never touches Nebi's profiles; logged-in work stays with codex-browser. Proven: Lighthouse on a live shop site in a fresh headless session. 2026-11-21 update sweep: re-registered as `npx -y chrome-devtools-mcp@1.13.0 --isolated --no-usage-statistics` (adds network mocks, logpoints and heap snapshot analysis); `claude-accounts diff` shows it identical on all four accounts.",
+      "pin": "chrome-devtools-mcp@1.14.0 (npm)",
+      "decision": "2026-10-10: user-scope MCP `npx -y chrome-devtools-mcp@1.10.1 --isolated --no-usage-statistics` for audits only: Lighthouse, performance traces with CrUX, network and console. --isolated runs its own temporary Chrome profile, so it never touches Nebi's profiles; logged-in work stays with codex-browser. Proven: Lighthouse on a live shop site in a fresh headless session. 2026-11-21 update sweep: re-registered as `npx -y chrome-devtools-mcp@1.13.0 --isolated --no-usage-statistics` (adds network mocks, logpoints and heap snapshot analysis); `claude-accounts diff` shows it identical on all four accounts. 2026-11-27: now the logged-in browser controller. Each account's user-scope `chrome-devtools` MCP runs `node ~/.claude/nebi/agent-browser-mcp.mjs`, which starts the project's agent Chrome (agent-chrome.mjs: launchd, localhost port, a copy of Nebi's profile with cookies synced from his running Chrome) and runs `npx -y chrome-devtools-mcp@1.14.0 --no-usage-statistics --browserUrl http://127.0.0.1:<port> --backgroundNewPages`. --isolated remains only on a machine without agent browsers. Reason: codex-browser died with ChatGPT.app 26.1117 and Claude in Chrome serves one Claude account.",
       "notes": "CrUX lookups send public page URLs to Google."
     },
     {
@@ -1603,7 +1604,8 @@
       "repo": "gamedev-skills/awesome-gamedev-agent-skills",
       "kind": "skills",
       "projects": [
-        "CS_Momentum_Web"
+        "CS_Momentum_Web",
+        "MeiMei-Roblox"
       ],
       "skills": [
         {
@@ -1638,13 +1640,58 @@
           "installed": [
             "~/.claude/skills/game-ui-ux"
           ]
+        },
+        {
+          "name": "ai-behavior-trees-utility-ai",
+          "path": "skills/disciplines/ai-behavior-trees-utility-ai",
+          "pin": "c6ca6c41c839b68319ffc08430b99ab768debc32",
+          "tree": "025b0d3cefefc9bb3f55324d92a53d45bb9bfd86",
+          "installed": [
+            "~/.claude/skills/ai-behavior-trees-utility-ai"
+          ]
+        },
+        {
+          "name": "game-ai",
+          "path": "skills/disciplines/game-ai",
+          "pin": "c6ca6c41c839b68319ffc08430b99ab768debc32",
+          "tree": "8f8e998fbe782e8623e0869f923b3b39fc2c4f10",
+          "installed": [
+            "~/.claude/skills/game-ai"
+          ]
+        },
+        {
+          "name": "input-systems",
+          "path": "skills/disciplines/input-systems",
+          "pin": "c6ca6c41c839b68319ffc08430b99ab768debc32",
+          "tree": "347b02dd1047ddd06ee9b53e0e4c690eba9d7f9d",
+          "installed": [
+            "~/.claude/skills/input-systems"
+          ]
+        },
+        {
+          "name": "fps-shooter",
+          "path": "skills/genres/fps-shooter",
+          "pin": "c6ca6c41c839b68319ffc08430b99ab768debc32",
+          "tree": "fd9df36eab9d4bc249effa032ad12621828a771c",
+          "installed": [
+            "~/.claude/skills/fps-shooter"
+          ]
+        },
+        {
+          "name": "tower-defense",
+          "path": "skills/genres/tower-defense",
+          "pin": "93d39af1870675611f2542b4aa417cd42b2314a0",
+          "tree": "f32c2b1749ceb565c435160767accd0e63a2239c",
+          "installed": [
+            "~/.claude/skills/tower-defense"
+          ]
         }
       ],
       "pin": "4cce500ce1a779b12fdd824be581c7d2ab4e7ba2",
-      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill create-game-assets game-feel shader-programming game-ui-ux -g -a claude-code -y",
-      "decision": "2026-11-05 find for the strafe.games overhaul (owner asked for game art, feel and shader best practice): global, pin 19d93f9. Only 3 of 78 skills, engine-neutral. create-game-assets ships local QA scripts (Pillow), no network. 2026-11-18: game-ui-ux added global at its own pin 1f95dde (the latest commit touching that folder), approved by the lead after a source review. Apache-2.0; SKILL.md plus one reference, markdown only, no scripts, hooks, allowed-tools or network calls of its own. Its verify step names Godot `--resolution WxH`/`xvfb-run` launches, run only if an agent follows them; the patterns are Godot and Unity, so on web games use the layout, focus, screen-stack, event-driven HUD and accessibility rules.",
-      "why": "Game art pipeline, juice and shader method. Beat cloudai-x/threejs-skills and pixijs/pixijs-skills for this job: the overhaul does not touch engine internals. game-ui-ux adds engine-neutral HUD and menu rules (safe areas, gamepad focus, screen stack, text size and contrast minimums).",
-      "localEdits": "game-ui-ux: added the upstream root LICENSE (Apache-2.0) byte for byte; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update."
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill create-game-assets game-feel shader-programming game-ui-ux ai-behavior-trees-utility-ai game-ai input-systems fps-shooter tower-defense -g -a claude-code -y",
+      "decision": "2026-11-05 find for the strafe.games overhaul (owner asked for game art, feel and shader best practice): global, pin 19d93f9. Only 3 of 78 skills, engine-neutral. create-game-assets ships local QA scripts (Pillow), no network. 2026-11-18: game-ui-ux added global at its own pin 1f95dde (the latest commit touching that folder), approved by the lead after a source review. Apache-2.0; SKILL.md plus one reference, markdown only, no scripts, hooks, allowed-tools or network calls of its own. Its verify step names Godot `--resolution WxH`/`xvfb-run` launches, run only if an agent follows them; the patterns are Godot and Unity, so on web games use the layout, focus, screen-stack, event-driven HUD and accessibility rules. 2026-11-28 (MeiMei-Roblox skill hunt, trooper AI, settings menu): added ai-behavior-trees-utility-ai, game-ai, input-systems and fps-shooter global at pin c6ca6c4 with npx skills@1.7.0, each read in full at that pin (SKILL.md and references, markdown only, no scripts, hooks or network calls); diff against the clone is identical. Code samples are C#/GDScript, the method (lifecycle contract, reactive guards, compensated utility scores, perception cadence, priority-truncated steering, rebind conflict checks, horizontal FOV and ADS sensitivity math) carries to Luau. Not taken: its roblox-ui, roblox-luau, roblox-networking and roblox-characters, whose names collide with el4cteo/roblox-skills, installed the same day. 2026-11-30: tower-defense added global at pin 93d39af (outbreak game run, find-skills hunt for defence/strategy design): SKILL.md, one reference and a stdlib-only wave-curve checker (argparse/json/math, no network).",
+      "why": "Game art pipeline, juice and shader method. Beat cloudai-x/threejs-skills and pixijs/pixijs-skills for this job: the overhaul does not touch engine internals. game-ui-ux adds engine-neutral HUD and menu rules (safe areas, gamepad focus, screen stack, text size and contrast minimums). For MeiMei: the BT/utility and game-ai pair give the trooper AI a lifecycle contract and perceive-decide-path-steer layering; input-systems and fps-shooter cover the settings menu (rebinds, sensitivity, FOV).",
+      "localEdits": "game-ui-ux: added the upstream root LICENSE (Apache-2.0) byte for byte; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update. ai-behavior-trees-utility-ai, game-ai, input-systems, fps-shooter: same root LICENSE copy, no SKILL.md change."
     },
     {
       "name": "majidmanzarpour/threejs-game-skills",
@@ -2649,7 +2696,8 @@
       "update": "DISABLE_TELEMETRY=1 npx skills@1.9.0 add kalil0321/reverse-api-engineer#<SHA> --skill reverse-api-engineer -g -a claude-code -y && uv tool install --reinstall 'reverse-api-engineer==<VERSION>'",
       "decision": "2026-11-20 owner named it: installed CLI 0.16.0 (uv tool, PyPI wheel, MIT, Python 3.14) and its skill, global. Default backend is the Claude Agent SDK, which runs the logged-in `claude` binary; no ANTHROPIC_API_KEY set. Dependency httpx2 checked: pydantic's httpx successor, explained in its CHANGELOG (#122).",
       "why": "Turns a site's private HTTP API into a typed client by watching a browser do the task; nothing else in the pack does this.",
-      "notes": "Captured traffic (cookies, tokens) goes to the model. Its agent runs without approval prompts. chrome-mcp mode drives the user's real Chrome: opt-in only; --headless for public data. Runs and config in ~/.reverse-api/. Anthropic's Agent SDK docs bar third-party products from offering claude.ai login; this is the owner's own local use, flagged to the owner 2026-11-20."
+      "notes": "Captured traffic (cookies, tokens) goes to the model. Its agent runs without approval prompts. chrome-mcp mode drives the user's real Chrome: opt-in only; --headless for public data. Runs and config in ~/.reverse-api/. Anthropic's Agent SDK docs bar third-party products from offering claude.ai login; this is the owner's own local use, flagged to the owner 2026-11-20. 2026-11-30 RE-kit review: keep, the website route of the kit. Kit: nebi-tools references/reverse-engineering.md.",
+      "use_when": "A site has no public API, or the public one lacks what the browser can do: a browser runs the task, rae reads the traffic and writes a typed client."
     },
     {
       "name": "microsoft/playwright-cli",
@@ -3630,6 +3678,376 @@
       "use_when": "Only if a job needs UPS's shipping, rating or tracking API from an agent and the repo has been active again since July 2025.",
       "decision": "2026-11-25 (UPS tracking-mail complaint, RapidSneakers and ReikoParis): DECLINED. UPS's own Python MCP server for its shipping API, MIT, 33 stars, last push 2025-07-29; listings call it early development. The job was the UPS Shopify app's notification settings, which a shipping-API MCP does not reach.",
       "notes": "Judged from the GitHub API (stars, pushed_at) and directory listings; its tool list was not read from the repo itself."
+    },
+    {
+      "kind": "reference",
+      "status": "saved",
+      "name": "openclaw/Peekaboo",
+      "repo": "openclaw/Peekaboo",
+      "decision": "2026-11-27 browser-stack scout (README and docs/MCP.md read, nothing run): v4.9.10 (21 Nov), MIT, macOS 15+. Best fit for desktop-app control: accessibility element ids from `see`, background-safe input that does not raise the app, menus, dialogs, clipboard; MCP via `npx -y @steipete/peekaboo mcp`. Saved pending Nebi's go: it needs Screen Recording, Accessibility and Event Synthesizing permissions for the launching process; one screen-capture lease across processes."
+    },
+    {
+      "kind": "reference",
+      "status": "saved",
+      "name": "trycua/cua (cua-driver)",
+      "repo": "trycua/cua",
+      "decision": "2026-11-27 browser-stack scout (libs/cua-driver README read, nothing run): cua-driver 0.63.3 (27 Nov, pre-release, MIT) drives native macOS apps without stealing focus, window tree plus screenshot, per-agent cursor badges; MCP `cua-driver mcp`. Saved as the desktop backup to Peekaboo; risks: curl|bash installer, near-daily releases, permissions belong to CuaDriver.app."
+    },
+    {
+      "name": "ForgeGUI (plugin)",
+      "repo": "elwinhe/forgegui-plugins",
+      "kind": "plugin",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "installed",
+      "pin": "292748bca127fecc6740efe13ac18827fa972a07",
+      "use_when": "Generating or reusing game art for Roblox through ForgeGUI (GUI art, icons, thumbnails, 3D drafts, tiled materials, audio) and placing it with the Studio MCP.",
+      "skills": [
+        {
+          "name": "mcp@forgegui",
+          "path": "plugins/forgegui-roblox-builder",
+          "installed": [
+            "~/.claude/plugins/cache/forgegui/mcp/1.9.7"
+          ]
+        }
+      ],
+      "update": "claude plugin marketplace remove forgegui && claude plugin marketplace add 'elwinhe/forgegui-plugins#<SHA>' && claude plugin update mcp@forgegui (read the diff from the pin first: hooks/, .mcp.json url, plugin.json userConfig, skill scripts)",
+      "decision": "2026-11-28 owner named it: installed Claude plugin (user scope) at v1.9.7, marketplace pinned to the commit. Vendor repo: default branch release/claude-mcp-v1, homepage forgegui.com, MCP url is the same Supabase project the forgegui.com frontend uses; forgegui.net is an unrelated lookalike. Reviewed marketplace.json, plugin.json, .mcp.json, hooks and skill scripts: MCP is HTTP to the ForgeGUI endpoint only, Bearer from a sensitive userConfig key; one Stop hook (bash, reads ./.forgegui-fidelity, exits 0 when absent, no network); no SessionStart hook, no permission grants. Skill scripts run only when the agent calls them: oc_upload.py uploads to Roblox Open Cloud (apis.roblox.com) with ROBLOX_API_KEY from the environment; reference_frames.py downloads a supplied video URL. No license file. Key not configured by the agent.",
+      "notes": "Skill default is uncapped paid generation: a project spend guard must override it. Free check needs only library:read (plus generation:read); generation:write spends credits. Keyless alternative: the Connect Claude connector on forgegui.com/forge-mcp. Always-on cost about 280 tokens."
+    },
+    {
+      "name": "TabooHarmony/roblox-brain",
+      "repo": "TabooHarmony/roblox-brain",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "saved",
+      "pin": "35a05037751dede3b6c50e59896255aa4dc88fc5",
+      "use_when": "Comparing Roblox platform skills (security, performance, networking, input) against el4cteo/roblox-skills; it is current to Server Authority, BindToSimulation and IntegrityService.",
+      "decision": "saved, not installed (2026-11-28 MeiMei skill hunt): MIT, 223 stars, pushed 2026-11-28, 34 markdown skills reviewed 2026-11-27 with source links; skill folders hold no scripts (repo-level scripts/ are maintenance validators, not installed). Read roblox-npc-ai, roblox-security (+415-line full.md). Current and concise, but its names (roblox-security, roblox-performance, roblox-npc-ai, roblox-networking, roblox-input) collide with el4cteo/roblox-skills, which another MeiMei session installed the same day; roblox-npc-ai is Humanoid/PathfindingService based, a poor fit for the pure-sim troopers. Pick one pack per name after comparing the two security and performance skills."
+    },
+    {
+      "name": "sentinelcore/roblox-skills",
+      "repo": "sentinelcore/roblox-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "declined",
+      "use_when": "None current.",
+      "decision": "declined (2026-11-28 MeiMei skill hunt): metadata only. 32 stars, no license, last push 2026-02-23; roblox-security 817 installs. Not read further."
+    },
+    {
+      "name": "JimLiu/baoyu-skills (baoyu-youtube-transcript)",
+      "repo": "JimLiu/baoyu-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "saved",
+      "pin": "bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c",
+      "use_when": "Pulling many YouTube transcripts as clean paragraphed markdown with chapters, when plain yt-dlp subtitles are too noisy.",
+      "decision": "saved, not installed (2026-11-28 MeiMei skill hunt): MIT, 27,976-star repo, 23.5K installs. Read SKILL.md and scripts: Bun TypeScript CLI calling YouTube InnerTube/timedtext and i.ytimg.com only, spawnSync falls back to yt-dlp. Not installed: bun is not on this Mac (npx -y bun would download it), and yt-dlp 2026.10.26 already lists and fetches subtitles for research."
+    },
+    {
+      "name": "omer-metin/skills-for-antigravity (game-ai-behavior-trees)",
+      "repo": "omer-metin/skills-for-antigravity",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "declined",
+      "use_when": "None current.",
+      "decision": "declined (2026-11-28 MeiMei skill hunt): metadata only, 79 and 137 installs; gamedev-skills ai-behavior-trees-utility-ai and game-ai cover the same ground with tested code. Not read."
+    },
+    {
+      "name": "openclaw/openclaw (video-frames)",
+      "repo": "openclaw/openclaw",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "declined",
+      "use_when": "None current.",
+      "decision": "declined (2026-11-28 MeiMei skill hunt): listing only (3.6K installs); a thin ffmpeg frame-grab wrapper, which ffmpeg-skill already covers. Not read."
+    },
+    {
+      "name": "lwmxiaobei/yt-dlp-skill",
+      "repo": "lwmxiaobei/yt-dlp-skill",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "declined",
+      "use_when": "None current.",
+      "decision": "declined (2026-11-28 MeiMei skill hunt): listing only (2.4K installs); yt-dlp is installed and its own --help is the better reference. Not read."
+    },
+    {
+      "name": "el4cteo/roblox-skills (plugin)",
+      "repo": "el4cteo/roblox-skills",
+      "kind": "plugin",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "pin": "551483fcdf17ce35ca7c2f0c1947e20f8429fdfc",
+      "status": "installed",
+      "skills": [
+        {
+          "name": "roblox-skills@roblox-skills",
+          "path": "plugin",
+          "installed": [
+            "~/.claude/plugins/cache/roblox-skills/roblox-skills/1.1.4"
+          ]
+        }
+      ],
+      "update": "claude plugin marketplace remove roblox-skills && claude plugin marketplace add 'https://github.com/el4cteo/roblox-skills.git#<SHA>' && claude plugin update roblox-skills@roblox-skills",
+      "use_when": "Writing or reviewing Roblox engine code (Luau, networking, security, physics, UI, data stores, Studio MCP): current APIs and deprecations.",
+      "decision": "2026-11-28 owner named it: installed plugin 1.1.4 (user scope, all accounts via shared plugins dir), marketplace pinned by git ref. MIT. Read: plugin.json and marketplace.json (skills only; no hooks, MCP, commands or permissions), 23 SKILL.md files and references. scripts/install.sh and setup-tools.sh are not used by the plugin route. Startup cost measured ~100 tokens (names only: the skill listing is already over budget, so descriptions do not show).",
+      "why": "23 code-correctness skills for Roblox engine APIs; complements our asset-pipeline roblox-* skills.",
+      "notes": "Overlaps: roblox-characters-animation vs roblox-animation (ours authors clips; theirs covers Animator/Humanoid API), roblox-audio vs roblox-sfx (ours sources assets; theirs the Audio API), roblox-world-building vs roblox-map (ours builds/proves map specs; theirs the Parts/Lighting/Terrain API), roblox-studio-mcp and roblox-testing vs the project's meimei-verify and Lune setup (project wins for runtime checks). MeiMei has no Humanoid at runtime, so Humanoid advice in roblox-characters-animation does not apply there."
+    },
+    {
+      "name": "erkamyaman/rea-games (plugin)",
+      "repo": "erkamyaman/rea-games",
+      "kind": "plugin",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "0131fac368173743ba28b4fd11b38c8f77103d92",
+      "status": "installed",
+      "skills": [
+        {
+          "name": "rea-games@rea-games",
+          "path": "plugin",
+          "installed": [
+            "~/.claude/plugins/cache/rea-games/rea-games/1.2.0"
+          ]
+        }
+      ],
+      "update": "claude plugin marketplace remove rea-games && claude plugin marketplace add 'https://github.com/erkamyaman/rea-games.git#<SHA>' && claude plugin update rea-games@rea-games",
+      "use_when": "Writing a behaviour spec (GAME.md: constants, step order, formulas, quirks) for a mechanic, and proving a rebuild matches recorded traces.",
+      "decision": "2026-11-28 owner named it: installed plugin 1.1.0 (user scope), marketplace pinned by git ref. MIT. Read: plugin.json, marketplace.json, the one SKILL.md, package.json (no dependencies, no install scripts; bin/rea-games.mjs is Node stdlib). No hooks or MCP. Startup cost: a single name in the listing (<20 tokens). 2026-11-30 updated to 1.2.0 (0131fac, Nebi yes): 37 commits of CLI error messages, a reference Unity port and the matching SKILL.md line; no new network or shell calls.",
+      "why": "Clean-room behaviour-spec method with trace verification.",
+      "notes": "Its record/verify loop needs a deterministic, scriptable original (browser games). For Deadlock it can only supply the GAME.md spec format from footage and public data; the frame-by-frame verify step cannot run against Deadlock itself. Our content stays original. 2026-11-30 RE-kit review: rea-games is at upstream HEAD 0131fac (1.2.0), checked 2026-11-30 18:00: GAME.md is now a fixed-heading spec (docs/game-md.md) every shipped game follows; SKILL.md only gains the reference Unity port line (games/2048/ports/unity, dotnet runner). Visible to every account through the shared plugins dir and settings.json. Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "morluto/rea (plugin)",
+      "repo": "morluto/rea",
+      "kind": "plugin",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "fc6867c5145d81031fe7637a56b75e4b720f20c9",
+      "status": "installed",
+      "skills": [
+        {
+          "name": "rea@rea",
+          "path": "plugin",
+          "installed": [
+            "~/.claude/plugins/cache/rea/rea/7.0.0"
+          ]
+        }
+      ],
+      "update": "claude plugin marketplace remove rea && claude plugin marketplace add 'https://github.com/morluto/rea.git#<SHA>' && claude plugin update rea@rea",
+      "use_when": "Analysing our own shipped builds or public data dumps (packages, bundles, binaries); enable the plugin for that session only.",
+      "decision": "2026-11-28 owner named it: installed plugin 6.10.1 (user scope) from its marketplace pinned by git ref; the plugin itself is the npm package rea-agents@6.10.1 (exact version, matches git tag rea-agents-6.10.1). MIT. Read: .claude-plugin plugin.json/marketplace.json, mcp.json, install.sh (in full; not used), scripts/plugin-mcp-launcher.mjs, package.json. No hooks or permission grants. Adds an stdio MCP server (263 tools) that starts in every session, plus skill reverse-engineer-anything. Measured with /context: +1.4k tokens per session (deferred tool names and server instructions; 130k of schemas stay deferred). Left DISABLED by default for that cost; enable per session. 2026-11-30 updated to rea-agents-7.0.0 (tag fc6867c, Nebi yes): plugin.json, marketplace.json and mcp.json only bump the version; launcher, install.sh and prepare.mjs unchanged; npm published by GitHub Actions with SLSA provenance, maintainer morluto, deps exact-pinned with npm-shrinkwrap; stays disabled.",
+      "why": "Agent CLI+MCP for reverse engineering shipped artifacts (native, managed, Electron/JS, packages) with evidence.",
+      "notes": "Install footprint 190 MB with 152 node_modules; native deps: @lydell/node-pty, @napi-rs/lzma, optional frida (its install script fetches a prebuilt from GitHub). Full use needs external tools set up by `rea setup` (Hopper, Ghidra, IDA, Cutter, jadx, lldb, mitmproxy, adb as relevant); none installed. Outbound hosts seen in source: github.com, registry.npmjs.org, pypi.org, nodejs.org, hopperapp.com, localhost. Its own DISCLAIMER bans anti-cheat circumvention and cheats; our use is our own builds and public Deadlock data only, never Valve binaries (Steam terms). Enable: `claude plugin enable rea@rea`; disable after. 2026-11-30 RE-kit review: 7.0.0 shipped 30 Nov (major: compact answers with paged evidence, lighter startup, Hex-Rays IDA MCP headless, Kuna for x86-64 PE, release diffing, more offline formats; HEAD 617374203af1). Correction 2026-11-30 (REA docs, installation.md \"Limit REA to one project\"): `npx rea-agents setup` for Claude Code registers at user scope and copies its skill to ~/.claude/skills, so never run it. Per project: `claude plugin enable rea@rea --scope local` in the project root plus env GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec, JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home and MCP_TIMEOUT=120000 in its .claude/settings.local.json (startup can exceed the 30 s default). Engines installed 2026-11-30: brew ghidra 12.2 + openjdk@25 25.0.5.1 (Ghidra 12.2 needs JDK 25+, not 21); smoke test on our own cc-built binary: `rea decompile` returned score() pseudocode, `rea doctor --provider ghidra` healthy; .NET and JS offline parsers worked on our own fixtures. ilspycmd 11.2.0.10050 (MIT, icsharpcode) is optional for C# bodies, needs the .NET 11 SDK in /usr/local/share/dotnet; not installed (partial store left to clean). Upstream main is past the tag (a8fa921, docs/tests); no newer release on npm. Ranked best hub across native, JS/Electron, .NET, Android and websites. Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "bethington/ghidra-mcp",
+      "repo": "bethington/ghidra-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "41fffd6ce3fefc5832975d012ec023afc135124c",
+      "use_when": "All RE work is native and in Ghidra only, and REA is not wanted: the strongest single-engine Ghidra MCP.",
+      "decision": "2026-11-30 RE-kit review (not installed): 219 tools with write access, P-code emulation and a debugger. Apache-2.0, 6.4k stars, pushed 2026-11-28.",
+      "notes": "Write access means it can rename and retype in the Ghidra project; run on a copy. Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "LaurieWired/GhidraMCP",
+      "repo": "LaurieWired/GhidraMCP",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "1e980252087b2479a21b9ca6d82d5829538651a7",
+      "use_when": "A small Ghidra plugin is enough: decompile, rename, list functions.",
+      "decision": "2026-11-30 RE-kit review (not installed): The original Ghidra MCP (Ghidra 12.1.4 plugin), smaller tool set than bethington/ghidra-mcp. Apache-2.0, 12.1k stars, pushed 2026-10-10.",
+      "notes": "Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "HexRaysSA/ida-mcp",
+      "repo": "HexRaysSA/ida-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "391c2f0606a773050fbafcd3ff62942688a0713b",
+      "use_when": "Only if an IDA 9.4+ license is owned: official Hex-Rays MCP through idalib, the agent writes IDAPython.",
+      "decision": "2026-11-30 RE-kit review (not installed): Paid IDA required. MIT, 1.7k stars, pushed 2026-10-28. REA 7.0.0 can drive it headless.",
+      "notes": "Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "mrexodia/ida-pro-mcp",
+      "repo": "mrexodia/ida-pro-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "13e480cb1198f923154b63669e8cb2faee5deaea",
+      "use_when": "IDA Pro 8.3+ owned and the official route does not fit; on IDA 9.4+ prefer HexRaysSA/ida-mcp, which its own README points to.",
+      "decision": "2026-11-30 RE-kit review (not installed): Paid IDA Pro required. MIT, 13.6k stars, pushed 2026-11-12.",
+      "notes": "Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "zinja-coder/jadx-ai-mcp",
+      "repo": "zinja-coder/jadx-ai-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "9f4fce6f49902e95c62479c02d985d1eb0b3cbe1",
+      "use_when": "Android-only work where REA is not wanted: JADX classes, manifest and references as MCP tools.",
+      "decision": "2026-11-30 RE-kit review (not installed): Apache-2.0, 3.0k stars, pushed 2026-10-19. REA already covers APKs through JADX.",
+      "notes": "Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "dnakov/frida-mcp",
+      "repo": "dnakov/frida-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "f8003c7de69ca8fc13a019f0c9b6abcc61b1717c",
+      "use_when": "Runtime work on a live process (hooks, tracing) that static analysis cannot answer.",
+      "decision": "2026-11-30 RE-kit review (not installed): MIT, 477 stars.",
+      "notes": "Last push 2025-05-12 (the review called it active; GitHub says 18 months quiet): check it still works with current Frida before relying on it. Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "trailofbits/skills-curated",
+      "repo": "trailofbits/skills-curated",
+      "kind": "reference",
+      "status": "saved",
+      "projects": [
+        "MeiMei-Roblox",
+        "personal-zombies-game"
+      ],
+      "pin": "6d05be4889017b06fb15069f371afd220daffb62",
+      "use_when": "Method text for headless Ghidra analysis (plugins/ghidra-headless) when an MCP server is not wanted.",
+      "decision": "2026-11-30 RE-kit review (not installed): Skill-only pack, no tools of its own. CC-BY-SA-4.0, pushed 2026-07-14.",
+      "notes": "Kit: nebi-tools references/reverse-engineering.md."
+    },
+    {
+      "name": "mistralai/mistral-vibe",
+      "repo": "mistralai/mistral-vibe",
+      "kind": "cli",
+      "status": "installed",
+      "pin": "3.1.5",
+      "update": "uv tool install --force --python 3.14 \"mistral-vibe==<VERSION>\"",
+      "decision": "2026-11-30: installed Vibe CLI 3.1.5 from PyPI with uv tool (released 2026-11-24, Apache-2.0). Mistral's own coding agent; signed in with the Mistral account it spends the Education plan's Vibe & Studio allowance (about EUR 127.50 a month), ten times the API allowance. Headless: vibe -p with --max-price, --max-turns, --time-limit. MCP client via [[mcp_servers]] in ~/.vibe/config.toml.",
+      "why": "The main way to use the Mistral plan's larger monthly allowance; a second model family for reviews.",
+      "notes": "~/.local/bin/vibe, vibe-acp, vibe-app-server; config ~/.vibe/config.toml"
+    },
+    {
+      "name": "Swih/mistral-mcp",
+      "repo": "Swih/mistral-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "pin": "1.0.0",
+      "decision": "2026-11-30: saved, not installed. The only MCP server found covering OCR, Voxtral, Codestral FIM and chat (npx mistral-mcp@1.0.0, MIT, single maintainer, 15 stars, last push 2026-09-29). nebi-tools mistral/mistral.py covers the same calls with no per-session tool load, so it was not needed.",
+      "use_when": "A client that can only call MCP tools (not a shell) needs Mistral OCR, transcription or FIM."
+    },
+    {
+      "name": "mistral-official-mcp",
+      "repo": "mistralai (hosted, https://api.mistral.ai/mcp)",
+      "kind": "mcp",
+      "status": "saved",
+      "decision": "2026-11-30: saved, not installed. Mistral's hosted MCP (streamable HTTP, Bearer key) exposes Studio admin and docs tools (docs search, billing, connectors, libraries, workflows), some of which write or delete; it has no model calls. Add per project, with write tools on manual approval.",
+      "use_when": "Building on Mistral's platform (agents, libraries, workflows) and current Mistral docs are needed in the session."
+    },
+    {
+      "name": "tristanmanchester/agent-skills#extracting-mistral-ocr",
+      "repo": "tristanmanchester/agent-skills",
+      "kind": "skills",
+      "status": "declined",
+      "decision": "2026-11-30: declined. A single-purpose Mistral OCR skill (98 installs, an unexplained Snyk warn); nebi-tools mistral.py ocr already does this without a third-party script."
+    },
+    {
+      "name": "pixijs/pixijs-skills",
+      "repo": "pixijs/pixijs-skills",
+      "kind": "skills",
+      "projects": [
+        "CS_Momentum_Web"
+      ],
+      "skills": [
+        {
+          "name": "pixijs",
+          "path": "skills/pixijs",
+          "tree": "9b65fc90fe08c8864ae80008b3c11cd7497cec3f",
+          "installed": [
+            "~/.claude/skills/pixijs"
+          ]
+        }
+      ],
+      "pin": "93784384269b1d8677fb2ae166c81d750cba4281",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add pixijs/pixijs-skills#<SHA> --skill pixijs -g -a claude-code -y",
+      "use_when": "Writing, fixing or porting any PixiJS v8 code (Inkfall, Deadlight 2D, the outbreak game).",
+      "decision": "2026-11-30 find-skills hunt for the outbreak game (PixiJS stack): official PixiJS skill, MIT, 393 stars, pushed 2026-11-12; markdown only (SKILL.md router plus references), no scripts or hooks. Installed global since two games here and future ones use PixiJS. pixijs-3d in the same repo not installed (we use Three.js for 3D)."
+    },
+    {
+      "name": "melodic-software/claude-code-plugins#songwriting",
+      "repo": "melodic-software/claude-code-plugins",
+      "kind": "plugin",
+      "status": "installed",
+      "projects": [
+        "music"
+      ],
+      "pin": "0e4421ca74e3cfb4e35ddb81d71e98a174ad5bd7",
+      "use_when": "Lyric craft by Pat Pattison methods (rhyme stability, object writing, metaphor, prosody, song form, draft diagnosis) when writing or revising song lyrics.",
+      "decision": "2026-11-30: installed project scope in music as a copy of plugins/songwriting at the pin, minus its Suno v5.5 sub-skill (skills/suno, evals/su-*, probes/suno.json), into .claude/skills/songwriting/ with our own root SKILL.md router (CLAUDE_PLUGIN_ROOT read as CLAUDE_SKILL_DIR; sub-skills are read, not registered). MIT; markdown plus small shell/awk helpers (datamuse.sh calls the public Datamuse API via curl), no hooks. Copy, not a plugin install, so the project needs no marketplace or settings change."
+    },
+    {
+      "name": "jtydhr88/lyric-writing-skills",
+      "repo": "jtydhr88/lyric-writing-skills",
+      "kind": "skills",
+      "status": "saved",
+      "projects": [
+        "music"
+      ],
+      "pin": "753ee94bdadcf6e0001b3f3262b7aca1cfc485fa",
+      "use_when": "Auditing lyrics for AI tells (abstract nouns, dead symmetry, no point of view or time, first-thought rhymes, static chorus) and the HOT SPOT rhyme-column test; also Chinese/Japanese/Korean/Cantonese lyric craft.",
+      "decision": "2026-11-30: not installed. MIT. Its lw-ai-tell-audit tells 1, 2, 4, 7, 8 and lw-rhyme section 1 HOT SPOT test re-implemented as deterministic checks in the music repo tools/lyric_lint.py (credited in its header); tells 3, 5, 6 left to lyric judges (5-6 are Mandarin tone checks). Skill text is mostly Chinese and CJK-focused, so a full install adds little for French/English lyrics."
+    },
+    {
+      "name": "bitwize-music-studio/claude-ai-music-skills",
+      "repo": "bitwize-music-studio/claude-ai-music-skills",
+      "kind": "skills",
+      "status": "saved",
+      "projects": [
+        "music"
+      ],
+      "pin": "8e0e19c0fe7072830ba2918e351102c3c0be9dc4",
+      "use_when": "Suno reference material (MCP API mapping, artist blocklist, structure/voice tags, sliders, error recovery, pronunciation), 380+ genre cards and a 14-point lyric review checklist.",
+      "decision": "2026-11-30: not installed (running its MCP server and skills is a token-heavy detour). CC0. Files vendored into the music repo config/suno, config/genres (Afro, hip-hop, coupe-decale, francophone-adjacent cards), config/lyrics/checklist.md and the take-check helpers in tools/score.py; rows in config/VENDORED.md. Note: genre cards name real artists as reference tracks and its pronunciation guide puts respellings in the lyrics box, both of which the music pipeline forbids in prompts and display lyrics."
     }
   ],
   "docs": [
