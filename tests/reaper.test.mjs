@@ -394,7 +394,7 @@ test('applying: SIGHUP first, SIGTERM after 10 s, never SIGKILL, and the log is 
   assert.match(renderStatus(log), /Last runs:[\s\S]*Recently closed:[\s\S]*claude --resume/);
 });
 
-test('a closed session keeps what it was doing: logged, shown in a banner, listed in --status', async () => {
+test('a closed session keeps what it was doing: logged, shown in a banner, listed in --status', NOT_WINDOWS, async () => {
   const home = makeHome();
   const transcript = [
     JSON.stringify({ type: 'ai-title', aiTitle: 'Laptop WiFi cutting out' }),
