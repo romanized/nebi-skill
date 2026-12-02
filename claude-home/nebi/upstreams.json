@@ -1880,6 +1880,26 @@
       "notes": "Constraint the engine imposes: every cycled word needs the same letter count (MeiMei 6, ToleTole 8). The card is React; the MeiMei site uses custom-element islands, so only the card wrapper gets ported. It loops for ever, which needs a pause control under WCAG 2.2.2."
     },
     {
+      "name": "design.how vault: stack-type",
+      "repo": "https://design.how/vault/stack-type/.well-known/agent-skills/index.json",
+      "kind": "skills",
+      "projects": [
+        "Paarline"
+      ],
+      "skills": [
+        {
+          "name": "stack-type",
+          "digest": "sha256:4b23b8c904f29daa7035a98c9d7d52fa5717a9f6da5172c965dbc23036dc8945",
+          "installed": [
+            "~/Documents/GitHub/Paarline/.claude/skills/stack-type"
+          ]
+        }
+      ],
+      "pin": "archive digest 2026-12-02 (well-known index under the vault page, no git SHA)",
+      "update": "cd ~/Documents/GitHub/Paarline && npx skills add https://design.how/vault/stack-type -a claude-code --copy -y (compare the digest in the index first; the CLI rewrites skills-lock.json to v2 and blanks other skills' hashes, so restore it and keep only this entry)",
+      "decision": "2026-12-02 Nebi named it for the one-page paarline.com. Project scope. Digest verified and every file read: Canvas 2D engine, React card, usePause helper, fonts.css, check.mjs (local reads only); no network."
+    },
+    {
       "name": "design.how vault: roll-type",
       "repo": "https://design.how/vault/roll-type/.well-known/agent-skills/index.json",
       "kind": "skills",
