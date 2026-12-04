@@ -64,6 +64,7 @@ Scripts read their key from the environment first, then from `tools.env`. To han
 | Which logins exist | `vault.mjs list [--project X]` |
 | Sign in on a page already open in the agent's Chrome | `vault.mjs fill <id\|domain> --tab <your tab> --submit`, then `fill-otp <id\|domain> --tab <your tab> --submit` for a TOTP step |
 | Type a code sent by email | `vault.mjs fill-code <id\|domain> <code> --tab <your tab> --submit` |
+| Sign in with a passkey (prototype) | Run `vault.mjs passkey <id\|domain> --tab <your tab>` in the background, then click the site's passkey button. The first time, add `--register` and run it on the site's add-a-passkey page. The passkey lasts only while the command runs, and any DevTools session that leaves that tab switches it off: run it again then. |
 | Allow a sign-in page on another domain (accounts.google.com, accounts.shopify.com) | Re-run `add` with `--sso <host>` (password on stdin again); the host must match exactly |
 | Current 2FA code | `vault.mjs totp <id\|domain>` |
 | Username, notes, 2FA type | `vault.mjs get <id\|domain>` |

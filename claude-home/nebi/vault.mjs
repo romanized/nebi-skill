@@ -26,7 +26,10 @@ const USAGE = `usage: node vault.mjs <command>
   fill <id|domain> [--port <n>] [--tab <id|url>] [--submit]
   fill-otp <id|domain> [--port <n>] [--tab <id|url>] [--submit]
   fill-code <id|domain> <code> [--port <n>] [--tab <id|url>] [--submit]
-      --tab: the session's own tab (DevTools target id or its URL); required when several tabs match`;
+      --tab: the session's own tab (DevTools target id or its URL); required when several tabs match
+  passkey <id|domain> [--register] [--wait <s>] [--port <n>] [--tab <id|url>]   (prototype)
+      holds the login's passkey in a virtual authenticator until the page uses it; run it in the
+      background, then click the site's passkey button. --register keeps the one the page creates.`;
 
 class VaultError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -267,6 +270,7 @@ function remove(id) {
   const store = secrets();
   store.delete(`${id}:password`);
   store.delete(`${id}:totp`);
+  store.delete(`${id}:passkey`);
   delete index.logins[id];
   saveIndex(index);
   console.log(`removed ${id}`);
@@ -275,7 +279,7 @@ function remove(id) {
 function get(query, values) {
   const [id, login] = resolve(loadIndex(), query);
   const store = secrets();
-  const result = { id, domains: login.domains, sso: login.sso ?? [], username: login.username, twoFactor: login.twoFactor, notes: login.notes };
+  const result = { id, domains: login.domains, sso: login.sso ?? [], username: login.username, twoFactor: login.twoFactor, passkey: Boolean(login.passkey), notes: login.notes };
   const totpSecret = store.get(`${id}:totp`);
   if (totpSecret) result.totp = totpNow(totpSecret);
   if (values['show-password']) result.password = store.get(`${id}:password`);
@@ -423,32 +427,49 @@ async function findPage(port, login, id, values, command) {
   return page.webSocketDebuggerUrl;
 }
 
-// One DevTools session on a page; the whole exchange has 10 s.
-async function withPage(wsUrl, work) {
+// One DevTools session on a page; the whole exchange has 10 s unless the caller waits longer.
+// work(send, nextEvent): nextEvent(method) resolves with the first such event, buffered.
+async function withPage(wsUrl, work, { ms = 10_000, late = () => backendError('Chrome did not answer within 10 s') } = {}) {
   const socket = new WebSocket(wsUrl);
   const pending = new Map();
+  const events = [], listeners = [];
   let next = 0, timer;
-  const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(backendError('Chrome did not answer within 10 s')), 10_000); });
+  const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(late()), ms); });
   const opened = new Promise((resolveOpen, reject) => {
     socket.onopen = resolveOpen;
     socket.onerror = () => reject(backendError('cannot connect to the Chrome page'));
   });
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
+    if (message.method && message.id === undefined) {
+      const listener = listeners.findIndex((l) => l.method === message.method);
+      if (listener >= 0) listeners.splice(listener, 1)[0].resolve(message.params);
+      else events.push(message);
+      return;
+    }
     const waiter = pending.get(message.id);
     if (!waiter) return;
     pending.delete(message.id);
     if (message.error) waiter.reject(message.error);
     else waiter.resolve(message.result);
   };
-  socket.onclose = () => { for (const waiter of pending.values()) waiter.reject({ message: 'Chrome closed the connection' }); pending.clear(); };
+  socket.onclose = () => {
+    for (const waiter of [...pending.values(), ...listeners]) waiter.reject({ message: 'Chrome closed the connection' });
+    pending.clear();
+    listeners.length = 0;
+  };
   const send = (method, params = {}) => new Promise((resolveSend, reject) => {
     const id = ++next;
     pending.set(id, { resolve: resolveSend, reject });
     socket.send(JSON.stringify({ id, method, params }));
   });
+  const nextEvent = (method) => {
+    const buffered = events.findIndex((e) => e.method === method);
+    if (buffered >= 0) return Promise.resolve(events.splice(buffered, 1)[0].params);
+    return new Promise((resolveEvent, reject) => listeners.push({ method, resolve: resolveEvent, reject }));
+  };
   try {
-    return await Promise.race([opened.then(() => work(send)), deadline]);
+    return await Promise.race([opened.then(() => work(send, nextEvent)), deadline]);
   } finally {
     clearTimeout(timer);
     socket.close();
@@ -595,6 +616,57 @@ const fillOtp = (query, values) => fillPage('fill-otp', query, values, currentTo
 const fillCode = (query, code, values) => fillPage('fill-code', query, values, () => checkedCode(code),
   (login, clean, submit) => call(fillOtpInPage, clean, submit), 'no one-time-code field found');
 
+// ---------- passkeys (prototype) ----------
+
+// Chrome's virtual authenticator over CDP WebAuthn. It exists only while this command
+// stays connected (and while no other DevTools session on the tab detaches), so the
+// command waits for the page to use it. The browser binds a
+// passkey to its rpId; on top of that the guard checks the tab and every rpId.
+const AUTHENTICATOR = { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true };
+
+async function passkey(query, values) {
+  const [id, login] = resolve(loadIndex(), query);
+  const sso = login.sso ?? [];
+  const register = Boolean(values.register);
+  const seconds = Number(values.wait ?? 60);
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600) throw usage('--wait takes whole seconds from 1 to 600');
+  const store = secrets();
+  let credential = null;
+  if (!register) {
+    const stored = store.get(`${id}:passkey`);
+    if (!stored) throw notFound(`no passkey stored for ${id}; create one with: passkey ${id} --register`);
+    try { credential = JSON.parse(stored); } catch { throw backendError(`the stored passkey for ${id} is unreadable`); }
+    const reason = refusalReason(`https://${credential.rpId}/`, login.domains, sso);
+    if (reason) throw refuse('passkey', id, `https://${credential.rpId}/`, reason);
+  }
+  const ws = await findPage(await pagePort(values), login, id, values, 'passkey');
+  const action = register ? 'register' : 'sign in';
+  return withPage(ws, async (send, nextEvent) => {
+    const { frameTree } = await send('Page.getFrameTree').catch(cdpError('Chrome refused Page.getFrameTree'));
+    const reason = refusalReason(frameTree.frame.url, login.domains, sso);
+    if (reason) throw refuse('passkey', id, frameTree.frame.url, reason);
+    await send('WebAuthn.enable', { enableUI: false }).catch(cdpError('Chrome refused WebAuthn.enable'));
+    const { authenticatorId } = await send('WebAuthn.addVirtualAuthenticator', { options: AUTHENTICATOR }).catch(cdpError('Chrome refused a virtual authenticator'));
+    if (credential) await send('WebAuthn.addCredential', { authenticatorId, credential }).catch(cdpError('Chrome refused the stored passkey'));
+    const used = nextEvent(register ? 'WebAuthn.credentialAdded' : 'WebAuthn.credentialAsserted');
+    console.log(JSON.stringify({ id, page: placeOf(frameTree.frame.url), waiting: action, seconds }));
+    // The event carries the whole credential: the new private key, or the raised signature
+    // counter. Read it from there, because closing any other DevTools session on this tab
+    // switches the virtual authenticator off for this one too.
+    const { credential: current } = await used.catch(cdpError('no passkey'));
+    const rpReason = refusalReason(`https://${current.rpId}/`, login.domains, sso);
+    if (rpReason) throw refuse('passkey', id, `https://${current.rpId}/`, rpReason);
+    store.set(`${id}:passkey`, JSON.stringify(current));
+    if (register) {
+      const index = loadIndex();
+      index.logins[id] = { ...index.logins[id], passkey: true, updatedAt: new Date().toISOString() };
+      saveIndex(index);
+    }
+    await send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
+    console.log(JSON.stringify({ id, passkey: register ? 'registered' : 'used', rpId: current.rpId }));
+  }, { ms: seconds * 1000, late: () => notFound(`no passkey request from the page within ${seconds} s`) });
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -608,6 +680,7 @@ async function main() {
         twofactor: { type: 'string' }, notes: { type: 'string' }, totp: { type: 'boolean' },
         'show-password': { type: 'boolean' }, delete: { type: 'boolean' },
         port: { type: 'string' }, tab: { type: 'string' }, submit: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+        register: { type: 'boolean' }, wait: { type: 'string' },
       },
     });
   } catch (error) {
@@ -631,6 +704,7 @@ async function main() {
       needTarget();
       if (code === undefined) throw usage('fill-code needs <id|domain> <code>');
       return fillCode(target, code, values);
+    case 'passkey': return passkey(needTarget(), values);
     default: throw usage(`unknown command ${command}\n${USAGE}`);
   }
 }

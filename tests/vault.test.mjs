@@ -369,6 +369,51 @@ test('fill and fill-otp drive a real headless Chrome', { skip: !chromeDrivesPage
   assert.equal(result.status, 2);
   assert.equal(result.stderr, `vault: refusing to fill ${otherSite} for local: not 127.0.0.1\n`);
   assert.equal(submissions.filter((s) => s.form === 'single').length, 1, 'the refused form was never submitted');
+
+  // Passkeys (prototype) on the localhost tab (WebAuthn takes no IP address as rpId). The
+  // vault holds a virtual authenticator while it waits; a second DevTools session plays
+  // the agent's click, as the chrome-devtools MCP would.
+  ok(dir, ['add', 'pk', '--domain', 'localhost', '--username', 'agent@example.com'], { input: 'pw\n' });
+  const pageEval = (expression) => new Promise((resolveEval, reject) => {
+    const socket = new WebSocket(other.webSocketDebuggerUrl);
+    socket.onerror = () => reject(new Error('cannot reach the tab'));
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, userGesture: true, awaitPromise: true, returnByValue: true } }));
+    socket.onmessage = (event) => { const m = JSON.parse(event.data); if (m.id === 1) { socket.close(); resolveEval(m.result?.result?.value); } };
+  });
+  const waiting = (args) => {
+    const child = spawn(process.execPath, [vault, ...args, '--port', port, '--tab', other.id, '--wait', '20'], { cwd: temp, env: envFor(dir) });
+    let stdout = '', stderr = '';
+    child.stderr.on('data', (d) => { stderr += d; });
+    const ready = new Promise((resolveReady) => child.stdout.on('data', (d) => { stdout += d; if (stdout.includes('\n')) resolveReady(JSON.parse(stdout.split('\n')[0])); }));
+    const done = new Promise((resolveDone) => child.on('close', (status) => resolveDone({ status, stdout, stderr })));
+    return { ready, done };
+  };
+  const create = `navigator.credentials.create({ publicKey: { challenge: new Uint8Array(16), rp: { id: 'localhost', name: 'Test' }, user: { id: new Uint8Array([7]), name: 'agent', displayName: 'Agent' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, timeout: 5000 } }).then(() => 'created', (e) => e.name)`;
+  const signIn = `navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'localhost', userVerification: 'required', timeout: 3000 } }).then(() => 'signed in', (e) => e.name)`;
+  const secretsFile = path.join(dir, 'vault-secrets.test.json');
+  const storedPasskey = () => JSON.parse(JSON.parse(fs.readFileSync(secretsFile, 'utf8'))['pk:passkey']);
+
+  let held = waiting(['passkey', 'pk', '--register']);
+  assert.deepEqual(await held.ready, { id: 'pk', page: `${otherSite}/single`, waiting: 'register', seconds: 20 });
+  assert.equal(await pageEval(create), 'created');
+  result = await held.done;
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim().split('\n').at(-1)), { id: 'pk', passkey: 'registered', rpId: 'localhost' });
+  const registered = storedPasskey();
+  assert.equal(registered.rpId, 'localhost');
+  assert.ok(registered.privateKey && !result.stdout.includes(registered.privateKey), 'the private key is stored, never printed');
+  assert.equal(JSON.parse(ok(dir, ['get', 'pk'])).passkey, true);
+
+  // Once the command has gone, the page has no passkey to use.
+  assert.equal(await pageEval(signIn), 'NotAllowedError');
+
+  held = waiting(['passkey', 'pk']);
+  assert.equal((await held.ready).waiting, 'sign in');
+  assert.equal(await pageEval(signIn), 'signed in');
+  result = await held.done;
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim().split('\n').at(-1)), { id: 'pk', passkey: 'used', rpId: 'localhost' });
+  assert.ok(storedPasskey().signCount > registered.signCount, 'the raised signature counter is kept');
   await close(other);
 
   // The port also comes from NEBI_AGENT_CHROME_PORT; a dead port is a clean "not found".
@@ -890,4 +935,63 @@ test('the guard: fills go only into the login\'s own site or an exact SSO host, 
   assert.deepEqual(JSON.parse(ok(dir, ['get', 'web'])).sso, ['accounts.idp.test']);
   ok(dir, ['add', 'web', '--domain', 'example.com', '--sso', 'WWW.Login.IDP.test', '--username', 'agent@example.com'], { input: 'hunter3\n' });
   assert.deepEqual(JSON.parse(ok(dir, ['list', '--json']))[0].sso, ['login.idp.test']);
+});
+
+test('passkey (prototype): the guard refuses an off-site tab or rpId before Chrome is touched; misses and bad input are plain lines', async (t) => {
+  const dir = home();
+  ok(dir, ['add', 'web', '--domain', 'example.com', '--sso', 'accounts.idp.test', '--username', 'u'], { input: 'pw\n' });
+  const stub = await devtoolsStub(t);
+  const port = String(stub.port);
+  const page = (id, url) => ({ id, type: 'page', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${id}` });
+  stub.state.targets = [page('EVIL', 'https://evil.test/'), page('GOOD', 'https://example.com/')];
+  const run = (args) => runAsync(dir, [...args, '--port', port]);
+  const allowed = 'not example.com, accounts.idp.test';
+
+  let r = await run(['passkey', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'vault: no passkey stored for web; create one with: passkey web --register\n');
+
+  // Registering on an off-site tab is refused before Chrome is contacted.
+  r = await run(['passkey', 'web', '--register', '--tab', 'EVIL']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
+  assert.deepEqual(stub.state.calls, []);
+
+  // A stored passkey for another rpId is never handed to Chrome, even on the right tab.
+  const secretsFile = path.join(dir, 'vault-secrets.test.json');
+  const saved = JSON.parse(fs.readFileSync(secretsFile, 'utf8'));
+  saved['web:passkey'] = JSON.stringify({ credentialId: 'AA', rpId: 'evil.test', privateKey: 'PRIVATE-KEY-BYTES', signCount: 1, isResidentCredential: true });
+  fs.writeFileSync(secretsFile, JSON.stringify(saved));
+  r = await run(['passkey', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
+  assert.deepEqual(stub.state.calls, []);
+  const log = fs.readFileSync(path.join(dir, 'vault-guard.log'), 'utf8');
+  assert.equal(log.trim().split('\n').filter((line) => JSON.parse(line).command === 'passkey').length, 2);
+  assert.ok(!log.includes('PRIVATE-KEY-BYTES'));
+
+  // A page that never asks for the passkey: a plain miss once --wait runs out.
+  saved['web:passkey'] = JSON.stringify({ credentialId: 'AA', rpId: 'example.com', privateKey: 'PRIVATE-KEY-BYTES', signCount: 1, isResidentCredential: true });
+  fs.writeFileSync(secretsFile, JSON.stringify(saved));
+  stub.state.reply = {};
+  r = await run(['passkey', 'web', '--tab', 'GOOD', '--wait', '2']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'vault: no passkey request from the page within 2 s\n');
+  assert.deepEqual(stub.state.calls.map((call) => call.method), ['Page.getFrameTree', 'WebAuthn.enable', 'WebAuthn.addVirtualAuthenticator', 'WebAuthn.addCredential']);
+  assert.ok(!r.stdout.includes('PRIVATE-KEY-BYTES'));
+
+  for (const wait of ['0', '601', '1.5', 'soon']) {
+    r = await run(['passkey', 'web', '--tab', 'GOOD', '--wait', wait]);
+    assert.equal(r.status, 1);
+    assert.equal(r.stderr, 'vault: --wait takes whole seconds from 1 to 600\n');
+  }
+  saved['web:passkey'] = '{not json';
+  fs.writeFileSync(secretsFile, JSON.stringify(saved));
+  r = await run(['passkey', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 3);
+  assert.equal(r.stderr, 'vault: the stored passkey for web is unreadable\n');
+
+  // remove deletes the passkey with the password.
+  ok(dir, ['remove', 'web']);
+  assert.equal(JSON.parse(fs.readFileSync(secretsFile, 'utf8'))['web:passkey'], undefined);
 });
