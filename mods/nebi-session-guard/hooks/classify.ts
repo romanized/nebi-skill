@@ -2,10 +2,18 @@
 // interactive Claude session, and which prompts ask for one. Pure functions,
 // no `$`: the tests table them. The shell reading follows nebi-red-button's.
 
-// The launchers in ~/.local/bin (claude-nebi, claude-omer, claude-a, claude-b
-// are claude-profile under another name) and the CLI itself.
-const LAUNCHERS = new Set(['claude-profile', 'claude-nebi', 'claude-omer', 'claude-a', 'claude-b'])
-const ACCOUNTS = new Set(['nebi', 'omer', 'a', 'b'])
+import { accountWords, BUILTIN_ACCOUNTS } from './accounts'
+
+// The launchers in ~/.local/bin (claude-nebi, claude-team2, the claude-a and
+// claude-b aliases, one per account in ~/.agents/nebi/accounts.json) are
+// claude-profile under another name. Any claude-* command counts as one, so a
+// launcher added after the registry was read is still caught; these tools are
+// the known exceptions and never open a session.
+const NOT_LAUNCHERS = new Set(['claude-accounts'])
+// The account words claude-profile itself has built in (nebi, omer, team, team2,
+// a, b, c, d). Any other first word, a registry id included, reaches claude as a
+// prompt and opens a session, so only these are skipped before the admin check.
+const PROFILE_WORDS = accountWords(BUILTIN_ACCOUNTS)
 // claude-profile's administrative list: these never open a session.
 const ADMIN = new Set([
   'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'logs', 'mcp', 'plugin', 'plugins',
@@ -30,7 +38,7 @@ const MAX_DEPTH = 4
 
 // A prompt asks for one when an opening word comes at most three words before a terminal word.
 const ASK =
-  /\b(?:open|start|launch|spawn|spin\s+up|fire\s+up|new|another|create|split)(?:\s+[\w'-]+){0,3}?\s+(?:terminals?|tabs?|windows?|splits?|panes?|sessions?|ghostty|claude(?:-(?:nebi|omer|profile|a|b))?)\b/i
+  /\b(?:open|start|launch|spawn|spin\s+up|fire\s+up|new|another|create|split)(?:\s+[\w'-]+){0,3}?\s+(?:terminals?|tabs?|windows?|splits?|panes?|sessions?|ghostty|claude(?:-[a-z0-9-]+)?)\b/i
 
 /** True when Nebi's own prompt asks for a terminal, tab, window, split or session. */
 export function asksForSession(text: string): boolean {
@@ -85,8 +93,8 @@ function wordsOpen(words: readonly string[], depth: number): string | null {
     return action === undefined || action === '+new-window' ? 'a Ghostty window' : null
   }
   if (cmd === 'claude') return claudeOpens(args) ? 'an interactive claude' : null
-  if (LAUNCHERS.has(cmd)) {
-    const rest = cmd === 'claude-profile' && ACCOUNTS.has(args[0] ?? '') ? args.slice(1) : args
+  if (cmd.startsWith('claude-') && !NOT_LAUNCHERS.has(cmd)) {
+    const rest = cmd === 'claude-profile' && PROFILE_WORDS.has(args[0] ?? '') ? args.slice(1) : args
 
     return claudeOpens(rest) ? `an interactive ${cmd}` : null
   }
@@ -254,6 +262,8 @@ function commandWords(segment: string): string[] {
   for (;;) {
     const word = words[0]
     if (word === undefined) return words
+    // `command -v claude-team` only looks the name up; plain `command` runs it.
+    if (word === 'command' && /^-p?[vV]/.test(words[1] ?? '')) return []
     if (ASSIGNMENT.test(word) || PREFIXES.has(word)) {
       words.shift()
     } else if (word === 'sudo') {

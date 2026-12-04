@@ -5,10 +5,29 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import {
+const root = fileURLToPath(new URL('../', import.meta.url));
+const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-reaper-')));
+test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+
+// reaper.mjs reads ~/.agents/nebi/accounts.json when it loads. Load it with an empty home, so it
+// runs on the built-in accounts whatever registry the machine running the tests has.
+async function importWithHome(home, specifier) {
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  try {
+    return await import(specifier);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+fs.mkdirSync(path.join(temp, 'empty-home'));
+const {
   applyPlan, buildPlan, hasPendingLoop, installAgent, parseArgs, parseEtime, parseProcessList, readLog, renderPlan,
   renderPlist, renderStatus, resumeCommand, stableNode, templatePath, uninstallAgent,
-} from '../claude-home/nebi/reaper.mjs';
+} = await importWithHome(path.join(temp, 'empty-home'), '../claude-home/nebi/reaper.mjs');
 
 test('the LaunchAgent runs node through Homebrew\'s opt link, so an upgrade plus cleanup cannot strand it', () => {
   const yes = () => true;
@@ -17,10 +36,6 @@ test('the LaunchAgent runs node through Homebrew\'s opt link, so an upgrade plus
   assert.equal(stableNode('/opt/homebrew/Cellar/node/26.13.1_2/bin/node', () => false), '/opt/homebrew/Cellar/node/26.13.1_2/bin/node');
   assert.equal(stableNode('/Users/x/.nvm/versions/node/v26.1.0/bin/node', yes), '/Users/x/.nvm/versions/node/v26.1.0/bin/node');
 });
-
-const root = fileURLToPath(new URL('../', import.meta.url));
-const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-reaper-')));
-test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 // The reaper targets macOS (launchd, ps, POSIX project paths): its path-shaped tests skip on Windows.
 const NOT_WINDOWS = { skip: process.platform === 'win32' && 'the reaper is macOS-only: POSIX paths, launchd and ps' };

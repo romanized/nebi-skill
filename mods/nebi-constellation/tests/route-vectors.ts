@@ -10,8 +10,8 @@ export type VectorRoute = {
   deviceId: string | null
   // Present only when the file names one.
   codexBrowserId?: string
-  claudeAccount: 'a' | 'b' | null
-  account: 'a' | 'b' | null
+  claudeAccount: string | null
+  account: string | null
   source: 'project' | 'account'
   mismatch: boolean
 }
@@ -40,9 +40,17 @@ const SHIPPED = JSON.stringify({ version: 1, accounts: { a: MAIN, b: RAPID } })
 const PROJECT_B = JSON.stringify({ version: 1, ...RAPID, claudeAccount: 'b' })
 const SHOP = '/w/repos/cnlsneakers'
 const CODEX_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+// ~/.agents/nebi/accounts.json: without it, the built-in a, b, c and d stand in.
+const REGISTRY = `${HOME}/.agents/nebi/accounts.json`
+const WORK_REGISTRY = JSON.stringify({ accounts: { a: { launcher: 'claude-nebi', configDir: null }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } } })
+// The default account written as its folder rather than null, listed after another account.
+const MAIN_DIR_REGISTRY = (configDir: string) =>
+  JSON.stringify({ accounts: { e: { launcher: 'claude-work', configDir: '~/.claude-work' }, main: { launcher: 'claude-main', configDir } } })
+const MAIN_DEFAULTS = JSON.stringify({ version: 1, accounts: { main: MAIN, e: RAPID } })
+const onMain: VectorRoute = { ...MAIN, claudeAccount: 'main', account: 'main', source: 'account', mismatch: false }
 
 const onDefault = (account: 'a' | 'b'): VectorRoute => ({ ...(account === 'a' ? MAIN : RAPID), claudeAccount: account, account, source: 'account', mismatch: false })
-const fromShop = (account: 'a' | 'b' | null): VectorRoute => ({ ...RAPID, claudeAccount: 'b', account, source: 'project', mismatch: account !== 'b' })
+const fromShop = (account: string | null): VectorRoute => ({ ...RAPID, claudeAccount: 'b', account, source: 'project', mismatch: account !== 'b' })
 const shop = (name: string, cwd: string, configDir: string | undefined, expected: VectorRoute | null): RouteVector => ({
   name,
   home: HOME,
@@ -72,7 +80,7 @@ const brokenProject = (bad: string, i: number): RouteVector => ({
 
 /** currentAccount: [CLAUDE_CONFIG_DIR or undefined for unset, the account], HOME /Users/someone. */
 export const ACCOUNT_HOME = '/Users/someone'
-export const ACCOUNT_VECTORS: readonly [string | undefined, 'a' | 'b' | null][] = [
+export const ACCOUNT_VECTORS: readonly [string | undefined, string | null][] = [
   [undefined, 'a'],
   ['', 'a'],
   ['/Users/someone/.claude', 'a'],
@@ -81,6 +89,11 @@ export const ACCOUNT_VECTORS: readonly [string | undefined, 'a' | 'b' | null][] 
   ['/Users/someone/.claude-max2', 'b'],
   ['~/.claude-max2', 'b'],
   ['/Volumes/x/.claude-max2/', 'b'],
+  ['/Users/someone/.claude-team', 'c'],
+  ['~/.claude-team', 'c'],
+  ['/Users/someone/.claude-team2', 'd'],
+  ['/Volumes/x/.claude-team2/', 'd'],
+  ['/Users/someone/.claude-team3', null],
   ['/Users/someone/.claude-work', null],
   ['/Users/other/.claude', null],
   ['/Users/someone/x/../.claude', 'a'],
@@ -94,6 +107,29 @@ export const ROUTE_VECTORS: readonly RouteVector[] = [
   plain('an unknown config dir with no project file has no route', '/tmp/some-other-claude', { [DEFAULTS]: SHIPPED }, null),
   shop('a project file naming the other account is a mismatch, and its browser still wins', SHOP, undefined, fromShop('a')),
   shop('an unknown account is not account b', SHOP, '/tmp/some-other-claude', fromShop(null)),
+  shop('a project file naming b mismatches on the team account c', SHOP, `${HOME}/.claude-team`, fromShop('c')),
+  plain('the team account c has no browser default, so no route', `${HOME}/.claude-team`, { [DEFAULTS]: SHIPPED }, null),
+  plain('a registry account runs from its own folder and gets its browser default', `${HOME}/.claude-work`,
+    { [REGISTRY]: WORK_REGISTRY, [DEFAULTS]: JSON.stringify({ version: 1, accounts: { a: MAIN, e: RAPID } }) },
+    { ...RAPID, claudeAccount: 'e', account: 'e', source: 'account', mismatch: false }),
+  {
+    name: 'an account the registry leaves out is unknown, in the session and in the project file',
+    home: HOME,
+    configDir: `${HOME}/.claude-max2`,
+    cwd: SHOP,
+    gitDirs: [SHOP],
+    files: { [`${SHOP}/.claude/browser.json`]: PROJECT_B, [DEFAULTS]: SHIPPED, [REGISTRY]: WORK_REGISTRY },
+    expected: { ...RAPID, claudeAccount: null, account: null, source: 'project', mismatch: false },
+  },
+  ...['~', '~/', '~/.claude', '~/.claude/'].flatMap(folder => [
+    plain(`a registry account with configDir ${folder} is the default account`, undefined, { [REGISTRY]: MAIN_DIR_REGISTRY(folder), [DEFAULTS]: MAIN_DEFAULTS }, onMain),
+    plain(`a registry account with configDir ${folder} is the default account for ~/.claude/`, '~/.claude/', { [REGISTRY]: MAIN_DIR_REGISTRY(folder), [DEFAULTS]: MAIN_DEFAULTS }, onMain),
+  ]),
+  plain('the other account beside a default written as a folder', `${HOME}/.claude-work`, { [REGISTRY]: MAIN_DIR_REGISTRY('~/.claude'), [DEFAULTS]: MAIN_DEFAULTS },
+    { ...RAPID, claudeAccount: 'e', account: 'e', source: 'account', mismatch: false }),
+  plain('a broken registry falls back to the built-in accounts', `${HOME}/.claude-max2`, { [REGISTRY]: '{ "accounts": ', [DEFAULTS]: SHIPPED }, onDefault('b')),
+  plain('a registry with no valid account falls back to the built-in accounts', `${HOME}/.claude-max2`,
+    { [REGISTRY]: JSON.stringify({ accounts: { B: { launcher: 'claude-omer' }, e: { launcher: 'work' } } }), [DEFAULTS]: SHIPPED }, onDefault('b')),
   {
     name: 'a project file without claudeAccount never mismatches',
     home: HOME,
@@ -147,7 +183,7 @@ export const ROUTE_VECTORS: readonly RouteVector[] = [
     home: HOME,
     cwd: '/w/repos/label-only',
     gitDirs: ['/w/repos/label-only'],
-    files: { '/w/repos/label-only/.claude/browser.json': JSON.stringify({ label: 'Work Chrome', deviceId: '', claudeAccount: 'c' }), [DEFAULTS]: SHIPPED },
+    files: { '/w/repos/label-only/.claude/browser.json': JSON.stringify({ label: 'Work Chrome', deviceId: '', claudeAccount: 'z' }), [DEFAULTS]: SHIPPED },
     expected: { label: 'Work Chrome', chromeProfile: null, deviceId: null, claudeAccount: null, account: 'a', source: 'project', mismatch: false },
   },
   {

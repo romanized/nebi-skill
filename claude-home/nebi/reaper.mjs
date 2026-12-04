@@ -22,9 +22,14 @@ import {
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { accountsByFolder, launchersById, readAccounts } from './account-registry.mjs'
 
-export const ACCOUNTS = { '.claude': 'a', '.claude-max2': 'b', '.claude-team': 'c', '.claude-team2': 'd' }
-export const LAUNCHERS = { a: 'claude-nebi', b: 'claude-omer', c: 'claude-team', d: 'claude-team2' }
+// Config folder to account and account to launcher, from ~/.agents/nebi/accounts.json (account-registry.mjs).
+const REGISTRY = readAccounts(homedir())
+export const ACCOUNTS = accountsByFolder(REGISTRY)
+export const LAUNCHERS = launchersById(REGISTRY)
+// The default account, which runs from ~/.claude without CLAUDE_CONFIG_DIR.
+const MAIN_ACCOUNT = ACCOUNTS['.claude']
 export const LABEL = 'com.nebi.reaper'
 // 12 h, not 3: Nebi found 3 h closed sessions he still meant to come back to (2026-12-01).
 export const DEFAULTS = { idleHours: 12, fleetIdleHours: 24, studioIdleMin: 30 }
@@ -219,7 +224,7 @@ export function resumeCommand(session, { launcherExists }) {
   const cwd = /^[\w@%+=:,./-]+$/.test(session.cwd) ? session.cwd : `'${session.cwd.replace(/'/g, `'\\''`)}'`
   const launcher = LAUNCHERS[session.account]
   if (launcher && launcherExists(launcher)) return `cd ${cwd} && ${launcher} --resume ${session.sessionId}`
-  if (session.account === 'a') return `cd ${cwd} && claude --resume ${session.sessionId}`
+  if (session.account === MAIN_ACCOUNT) return `cd ${cwd} && claude --resume ${session.sessionId}`
   return `cd ${cwd} && CLAUDE_CONFIG_DIR=${session.configDir} claude --resume ${session.sessionId}`
 }
 

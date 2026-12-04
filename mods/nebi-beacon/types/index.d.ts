@@ -30,7 +30,8 @@ export type PendingQuestion = { what: string; askedAt: number }
 
 // Which Chrome and which Claude account a project uses (CONTRACT, Route), as
 // claude-home/nebi/route.mjs resolves it; hooks/route.ts follows it step for step.
-export type ClaudeAccount = 'a' | 'b'
+// An account id from ~/.agents/nebi/accounts.json ("a", "b", "c", …; hooks/accounts.ts).
+export type ClaudeAccount = string
 
 export type BrowserRoute = {
   // Each browser field is the file's non-empty string, else null (route.mjs);

@@ -267,7 +267,7 @@ test('unknown commands and bad mcp verbs die with usage, exit 2', () => {
   mainConfig(dir, cfgOk());
   const unknown = run(dir, ['frobnicate']);
   assert.equal(unknown.status, 2);
-  assert.match(unknown.stderr, /^claude-accounts: usage: claude-accounts \[status\|diff\|sync \[--dry-run\]\|probe\|mcp add\|add-json\|remove \.\.\.\]\n$/);
+  assert.match(unknown.stderr, /^claude-accounts: usage: claude-accounts \[status\|diff\|sync \[--dry-run\]\|probe\|mcp add\|add-json\|remove \.\.\.\|add <id> \.\.\.\]\n$/);
   for (const args of [['mcp'], ['mcp', 'list'], ['mcp', 'get', 'x']]) {
     const r = run(dir, args);
     assert.equal(r.status, 2, args.join(' '));
@@ -400,4 +400,113 @@ test('probe runs each launcher, parses the /context report, and records failures
   assert.deepEqual(probes.main.byServer, { alpha: 2, claude_ai_Slack: 1 });
   assert.equal(probes.b, undefined, 'a failed probe records nothing');
   assert.ok(fs.existsSync(path.join(dir, '.agents', 'nebi', 'probe')), 'the probe cwd was created');
+});
+
+// ---- add -------------------------------------------------------------------------
+
+// A home with main and b set up and in sync, plus ~/.local/bin/claude-profile; `profile` is its text.
+function addFixture(profile = '#!/usr/bin/env python3\nLAUNCHER = {"main": "claude-main"}\n') {
+  const dir = home();
+  registry(dir, { main: MAIN_ENTRY, b: B_ENTRY });
+  mainConfig(dir, { ...oauth('nebi@example.com', 'Nebi Org', 'org-nebi'), mcpServers: { alpha: { url: 'https://alpha.example/mcp' } } });
+  cfgIn(dir, '.claude-b', { ...oauth('omer@example.com', 'Omer Org', 'org-omer'), mcpServers: { alpha: { url: 'https://alpha.example/mcp' } } });
+  linkAll(dir, '.claude-b');
+  write(path.join(dir, '.local', 'bin', 'claude-profile'), profile);
+  return dir;
+}
+const ADD = ['add', 'work', '--launcher', 'claude-work', '--config-dir', '~/.claude-work', '--label', 'Work'];
+const regOf = (dir) => path.join(dir, '.agents', 'nebi', 'accounts.json');
+
+test('add --dry-run prints every step and writes nothing', SYMLINKS, () => {
+  const dir = addFixture();
+  const before = fs.readFileSync(regOf(dir), 'utf8');
+  const stub = stubBin('adddry');
+  const r = run(dir, [...ADD, '--dry-run'], { bin: stub.bin, env: { NEBI_STUB_LOG: stub.log } });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.split('\n');
+  assert.equal(lines[0], `work: registry entry {"launcher":"claude-work","label":"Work","configDir":"~/.claude-work","mcpSkip":[]} in ${regOf(dir)} (dry run)`);
+  assert.equal(lines[1], `work: config folder ${path.join(dir, '.claude-work')} (dry run)`);
+  assert.equal(lines[2], `work: launcher ${path.join(dir, '.local/bin/claude-work')} -> ${path.join(dir, '.local/bin/claude-profile')} (dry run)`);
+  for (const name of SHARED) assert.ok(lines.includes(`work: link ${path.join(dir, '.claude-work', name)} -> ${path.join(dir, '.claude', name)} (dry run)`), name);
+  assert.match(r.stdout, /^work: add user MCP alpha \(from main\) \(dry run\)$/m);
+  assert.ok(!/^(main|b):/m.test(r.stdout), 'sync touches only the new account');
+  assert.match(r.stdout, /^WARNING: .*claude-profile keeps its own account table and does not know claude-work/m);
+  assert.match(r.stdout, /^Left for you: log in\. Run claude-work auth login /m);
+  assert.equal(fs.readFileSync(regOf(dir), 'utf8'), before, 'registry unchanged');
+  assert.ok(!fs.existsSync(path.join(dir, '.claude-work')), 'no config folder');
+  assert.ok(!fs.existsSync(path.join(dir, '.local', 'bin', 'claude-work')), 'no launcher');
+  assert.ok(!fs.existsSync(stub.log), 'claude never ran');
+});
+
+test('add writes the entry, makes the folder and launcher, and syncs only the new account', SYMLINKS, () => {
+  // A claude-profile that reads launchers from the registry: no warning.
+  const dir = addFixture('#!/usr/bin/env python3\nlauncher = entry.get("launcher")\n');
+  const stub = stubBin('add');
+  const r = run(dir, ADD, { bin: stub.bin, env: { NEBI_STUB_LOG: stub.log } });
+  assert.equal(r.status, 0, r.stderr);
+  const saved = JSON.parse(fs.readFileSync(regOf(dir), 'utf8'));
+  assert.deepEqual(Object.keys(saved.accounts), ['main', 'b', 'work']);
+  assert.deepEqual(saved.accounts.main, MAIN_ENTRY, 'other entries kept as they were');
+  assert.deepEqual(saved.accounts.work, { launcher: 'claude-work', label: 'Work', configDir: '~/.claude-work', mcpSkip: [] });
+  assert.ok(fs.statSync(path.join(dir, '.claude-work')).isDirectory());
+  assert.equal(fs.readlinkSync(path.join(dir, '.local', 'bin', 'claude-work')), path.join(dir, '.local', 'bin', 'claude-profile'));
+  for (const name of SHARED) assert.equal(fs.readlinkSync(path.join(dir, '.claude-work', name)), path.join(dir, '.claude', name), name);
+  const log = fs.readFileSync(stub.log, 'utf8');
+  assert.equal((log.match(/^call: /gm) ?? []).length, 1, 'one MCP server copied');
+  assert.match(log, /^call: mcp add-json -s user alpha /m);
+  assert.ok(log.includes(`config: ${path.join(dir, '.claude-work')}`), 'into the new account');
+  assert.ok(!r.stdout.includes('WARNING'), r.stdout);
+  assert.match(r.stdout, /^in sync$/m);
+
+  // Run again: the account is there now.
+  const again = run(dir, ADD, { bin: stub.bin });
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /account work is already in the registry/);
+});
+
+test('add without a registry starts one from the built-in accounts', SYMLINKS, () => {
+  const dir = home();
+  mainConfig(dir, cfgOk());
+  write(path.join(dir, '.local', 'bin', 'claude-profile'), 'launcher = entry.get("launcher")\n');
+  const r = run(dir, ['add', 'e', '--launcher', 'claude-work', '--config-dir', `${dir}/.claude-work`]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\(new file, with the built-in accounts\)/);
+  const saved = JSON.parse(fs.readFileSync(regOf(dir), 'utf8'));
+  assert.deepEqual(Object.keys(saved.accounts), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(saved.accounts.e, { launcher: 'claude-work', label: 'e', configDir: '~/.claude-work', mcpSkip: [] });
+  assert.equal(saved.accounts.d.launcher, 'claude-team2');
+  assert.equal(fs.statSync(regOf(dir)).mode & 0o077, 0, 'a new registry is private');
+});
+
+test('add refuses what would clash, before it writes anything', SYMLINKS, () => {
+  const dir = addFixture();
+  const before = fs.readFileSync(regOf(dir), 'utf8');
+  fs.writeFileSync(path.join(dir, '.local', 'bin', 'claude-taken'), '#!/bin/sh\n');
+  // An alias claude-profile maps to its own account by name, and a dangling link.
+  fs.symlinkSync(path.join(dir, '.local', 'bin', 'claude-profile'), path.join(dir, '.local', 'bin', 'claude-a'));
+  fs.symlinkSync(path.join(dir, 'gone'), path.join(dir, '.local', 'bin', 'claude-gone'));
+  const cases = [
+    [['add'], /usage: claude-accounts add <id>/],
+    [['add', 'work', '--launcher', 'claude-work'], /usage: claude-accounts add <id>/],
+    [['add', 'Work', '--launcher', 'claude-work', '--config-dir', '~/.claude-work'], /account id "Work" must be/],
+    [['add', 'work', '--launcher', 'work', '--config-dir', '~/.claude-work'], /launcher "work" must look like claude-<name>/],
+    [['add', 'work', '--launcher', 'claude-work', '--config-dir', '~/.claude'], /is the default account's folder/],
+    [['add', 'work', '--launcher', 'claude-work', '--config-dir', '~/.claude/'], /is the default account's folder/],
+    [['add', 'work', '--launcher', 'claude-work', '--config-dir', '~'], /is the default account's folder/],
+    [['add', 'b', '--launcher', 'claude-work', '--config-dir', '~/.claude-work'], /account b is already in the registry/],
+    [['add', 'work', '--launcher', 'claude-b', '--config-dir', '~/.claude-work'], /claude-b already starts account b/],
+    [['add', 'work', '--launcher', 'claude-work', '--config-dir', '/Volumes/x/.claude-b'], /account b already runs from a folder named \.claude-b/],
+    [['add', 'work', '--launcher', 'claude-taken', '--config-dir', '~/.claude-work'], /claude-taken already exists; pick a launcher name/],
+    [['add', 'work', '--launcher', 'claude-a', '--config-dir', '~/.claude-work'], /claude-a already exists; pick a launcher name/],
+    [['add', 'work', '--launcher', 'claude-gone', '--config-dir', '~/.claude-work'], /claude-gone already exists; pick a launcher name/],
+  ];
+  for (const [args, message] of cases) {
+    const r = run(dir, args);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.match(r.stderr, message, args.join(' '));
+  }
+  fs.rmSync(path.join(dir, '.local', 'bin', 'claude-profile'));
+  assert.match(run(dir, ADD).stderr, /claude-profile is missing/);
+  assert.equal(fs.readFileSync(regOf(dir), 'utf8'), before);
+  assert.ok(!fs.existsSync(path.join(dir, '.claude-work')));
 });

@@ -4,12 +4,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 
 import { currentAccount, resolveRoute } from '../claude-home/nebi/route.mjs';
+import { BUILTIN_ACCOUNTS } from '../claude-home/nebi/account-registry.mjs';
 // Node strips the types when it imports a .ts file, so the mod's vectors load as plain data.
 import { ACCOUNT_HOME, ACCOUNT_VECTORS, ROUTE_VECTORS } from '../mods/nebi-browser/tests/route-vectors.ts';
-import * as modRoute from '../mods/nebi-browser/hooks/route.ts';
+
+// A mod imports its own files without the extension, as the plugin engine resolves them; Node needs the .ts.
+registerHooks({
+  resolve: (specifier, context, nextResolve) => nextResolve(
+    specifier.startsWith('.') && !path.extname(specifier) && context.parentURL?.endsWith('.ts') ? `${specifier}.ts` : specifier, context),
+});
+const modRoute = await import('../mods/nebi-browser/hooks/route.ts');
+const modAccounts = await import('../mods/nebi-browser/hooks/accounts.ts');
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const MODS = ['nebi-browser', 'nebi-beacon', 'nebi-constellation'];
@@ -17,9 +26,9 @@ const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-route-p
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 // Each mod carries its own copy of a shared file; group the copies by their bytes and name the first line that differs.
-function assertOneVersion(rel) {
+function assertOneVersion(rel, mods = MODS) {
   const versions = new Map();
-  for (const mod of MODS) {
+  for (const mod of mods) {
     const bytes = fs.readFileSync(path.join(root, 'mods', mod, rel));
     const hash = crypto.createHash('sha256').update(bytes).digest('hex');
     if (!versions.has(hash)) versions.set(hash, { text: bytes.toString('utf8'), mods: [] });
@@ -39,6 +48,14 @@ function assertOneVersion(rel) {
 test('the three mods carry one route.ts', () => assertOneVersion('hooks/route.ts'));
 
 test('the three mods carry one route-vectors.ts', () => assertOneVersion('tests/route-vectors.ts'));
+
+test('the five mods that know accounts carry one accounts.ts', () =>
+  assertOneVersion('hooks/accounts.ts', [...MODS, 'nebi-red-button', 'nebi-session-guard']));
+
+test("the mod's built-in accounts match account-registry.mjs", () => {
+  const publicFields = Object.fromEntries(Object.entries(BUILTIN_ACCOUNTS).map(([id, { launcher, configDir }]) => [id, { launcher, configDir }]));
+  assert.deepEqual(modAccounts.BUILTIN_ACCOUNTS, publicFields);
+});
 
 test('route.mjs agrees with every account vector', () => {
   assert.ok(ACCOUNT_VECTORS.length > 0, 'no account vectors loaded');
@@ -75,10 +92,11 @@ for (const v of ROUTE_VECTORS) {
 function modResolve(v) {
   const has = (p) => v.gitDirs.includes(p) || (v.gitFiles ?? []).includes(p);
   const read = (p) => modRoute.parseObject(v.files[p] ?? null);
-  const account = modRoute.currentAccount(v.configDir, v.home, v.cwd || '/');
+  const accounts = modAccounts.accountsFrom(read(modRoute.joinPath(v.home, modAccounts.REGISTRY)), v.home);
+  const account = modRoute.currentAccount(v.configDir, v.home, v.cwd || '/', accounts);
   const root = v.cwd ? modRoute.gitRootCandidates(v.cwd).find(has) ?? null : null;
   const project = root === null ? null : read(modRoute.joinPath(root, '.claude/browser.json'));
-  const fromProject = modRoute.projectRoute(project, account);
+  const fromProject = modRoute.projectRoute(project, account, accounts);
   if (fromProject !== null) return fromProject;
   if (account === null) return null;
   return modRoute.accountRoute(read(modRoute.joinPath(v.home, '.claude/nebi/browsers.json')), account);

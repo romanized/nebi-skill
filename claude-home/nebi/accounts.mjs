@@ -8,6 +8,8 @@
 //   claude-accounts probe         measure startup context per account (local /context, no model call)
 //   claude-accounts mcp add|add-json|remove ...
 //                                 run one `claude mcp` command on every account
+//   claude-accounts add <id> --launcher claude-<name> --config-dir <dir> [--label <text>] [--dry-run]
+//                                 one more account: registry entry, config folder, launcher, sync
 //
 // The account list lives in ~/.agents/nebi/accounts.json (private: emails and org ids stay out of
 // this public repo); ~/.local/bin/claude-profile reads the same file for its wrong-account guard.
@@ -20,11 +22,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { ACCOUNT_ID, BUILTIN_ACCOUNTS, LAUNCHER_NAME, folderOf, namesDefault } from './account-registry.mjs'
 
 const HOME = os.homedir()
 const REGISTRY = path.join(HOME, '.agents/nebi/accounts.json')
 const PROBES = path.join(HOME, '.agents/nebi/accounts-probe.json')
 const PROBE_CWD = path.join(HOME, '.agents/nebi/probe')
+const BIN = path.join(HOME, '.local/bin')
+// Every launcher is a link to this script under another name.
+const PROFILE = path.join(BIN, 'claude-profile')
 const MAIN = path.join(HOME, '.claude')
 // What every extra profile links to ~/.claude, so one install reaches every account.
 const SHARED = ['CLAUDE.md', 'agents', 'commands', 'file-history', 'handoffs', 'history.jsonl',
@@ -39,18 +45,23 @@ const sorted = (_, value) => (value && typeof value === 'object' && !Array.isArr
 const same = (x, y) => JSON.stringify(x, sorted) === JSON.stringify(y, sorted)
 const die = (message) => { console.error(`claude-accounts: ${message}`); process.exit(2) }
 
+const expandHome = (dir) => dir.replace(/^~(?=\/|$)/, HOME)
+
+function toAccount (id, entry) {
+  // A configDir naming ~/.claude is the default account's: no CLAUDE_CONFIG_DIR, no shared links.
+  const dir = entry.configDir && !namesDefault(entry.configDir, HOME) ? path.resolve(expandHome(entry.configDir)) : null
+  const env = { ...process.env }
+  delete env.CLAUDE_CONFIG_DIR
+  delete env.CLAUDE_CODE_PROJECT_DIR_NAME
+  if (dir) env.CLAUDE_CONFIG_DIR = dir
+  const configFile = dir ? path.join(dir, '.claude.json') : path.join(HOME, '.claude.json')
+  return { id, ...entry, dir: dir ?? MAIN, configFile, env, skip: new Set(entry.mcpSkip ?? []) }
+}
+
 function loadAccounts () {
   const registry = readJson(REGISTRY)
   if (!registry?.accounts) die(`cannot read ${REGISTRY}`)
-  return Object.entries(registry.accounts).map(([id, entry]) => {
-    const dir = entry.configDir ? entry.configDir.replace(/^~(?=\/|$)/, HOME) : null
-    const env = { ...process.env }
-    delete env.CLAUDE_CONFIG_DIR
-    delete env.CLAUDE_CODE_PROJECT_DIR_NAME
-    if (dir) env.CLAUDE_CONFIG_DIR = dir
-    const configFile = dir ? path.join(dir, '.claude.json') : path.join(HOME, '.claude.json')
-    return { id, ...entry, dir: dir ?? MAIN, configFile, env, skip: new Set(entry.mcpSkip ?? []) }
-  })
+  return Object.entries(registry.accounts).map(([id, entry]) => toAccount(id, entry))
 }
 
 const config = (account) => readJson(account.configFile) ?? {}
@@ -179,11 +190,12 @@ function diff () {
   return issues
 }
 
-function sync (dryRun) {
-  const accounts = loadAccounts()
+// `only` limits the repairs to one account (add); the server union still spans all of them.
+function sync (dryRun, { accounts = loadAccounts(), only } = {}) {
   const plan = serverPlan(accounts)
   let failures = 0
   for (const account of accounts) {
+    if (only && account.id !== only) continue
     for (const link of linkDrift(account)) {
       if (!link.fixable) {
         console.log(`${account.id}: WARNING ${link.at} is ${link.problem}; deploy only writes ~/.claude, so this account keeps its own copy — merge or copy it by hand`)
@@ -261,13 +273,83 @@ function mcpEverywhere (args) {
   return failures
 }
 
+// One more account: its registry entry (no login data), config folder and launcher, then sync
+// for that folder alone. Checks everything before it writes anything.
+function add (args) {
+  const dryRun = args.includes('--dry-run')
+  const valued = ['--launcher', '--config-dir', '--label']
+  const option = (name) => { const at = args.indexOf(name); return at === -1 ? undefined : args[at + 1] }
+  const [id, ...extra] = args.filter((arg, index) => !arg.startsWith('--') && !valued.includes(args[index - 1]))
+  const launcher = option('--launcher')
+  const configDir = option('--config-dir')
+  const usage = 'usage: claude-accounts add <id> --launcher claude-<name> --config-dir <dir> [--label <text>] [--dry-run]'
+  if (!id || extra.length || !launcher || !configDir) die(usage)
+  if (!ACCOUNT_ID.test(id)) die(`account id "${id}" must be lowercase letters, digits or dashes, starting with a letter`)
+  if (!LAUNCHER_NAME.test(launcher)) die(`launcher "${launcher}" must look like claude-<name> (lowercase letters, digits, dashes)`)
+
+  const dir = path.resolve(expandHome(configDir))
+  if (namesDefault(dir, HOME)) die(`${configDir} is the default account's folder; give the new account its own, such as ~/.claude-${id}`)
+  // Accounts are told apart by folder name (route.mjs, peers.mjs), so it must be new as well.
+  const entry = { launcher, label: option('--label') || id, configDir: dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir)}` : dir, mcpSkip: [] }
+
+  const existing = fs.existsSync(REGISTRY) ? readJson(REGISTRY) : null
+  if (fs.existsSync(REGISTRY) && !existing?.accounts) die(`cannot read ${REGISTRY}; fix it by hand first`)
+  // Without a registry every reader uses the built-in accounts, so a new file starts from them.
+  const registry = existing ?? {
+    about: 'Claude Code accounts on this Mac, read by claude-profile, claude-accounts and the nebi scripts. Private: emails and org ids stay out of the public nebi-skill repo. configDir null = the default ~/.claude.',
+    accounts: Object.fromEntries(Object.entries(BUILTIN_ACCOUNTS).map(([key, value]) => [key, { ...value, mcpSkip: [] }]))
+  }
+  for (const [key, other] of Object.entries(registry.accounts)) {
+    if (key === id) die(`account ${id} is already in the registry`)
+    if (other.launcher === launcher) die(`${launcher} already starts account ${key}`)
+    if (folderOf(other, HOME) === folderOf(entry, HOME)) die(`account ${key} already runs from a folder named ${folderOf(entry)}`)
+  }
+  if (!fs.existsSync(PROFILE)) die(`${PROFILE} is missing; every launcher is a link to it`)
+  // Any launcher already in ~/.local/bin is taken: an alias such as claude-a is a link to
+  // claude-profile too, but claude-profile maps it to its own account by name.
+  const link = path.join(BIN, launcher)
+  let isTaken = true
+  try {
+    fs.lstatSync(link)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    isTaken = false
+  }
+  if (isTaken) die(`${link} already exists; pick a launcher name that is not in ${BIN}`)
+  if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) die(`${dir} exists and is not a folder`)
+
+  const note = dryRun ? ' (dry run)' : ''
+  const next = { ...registry, accounts: { ...registry.accounts, [id]: entry } }
+  console.log(`${id}: registry entry ${JSON.stringify(entry)} in ${REGISTRY}${existing ? '' : ' (new file, with the built-in accounts)'}${note}`)
+  if (!dryRun) {
+    const temporary = `${REGISTRY}.${process.pid}.tmp`
+    fs.mkdirSync(path.dirname(REGISTRY), { recursive: true })
+    fs.writeFileSync(temporary, JSON.stringify(next, null, 2) + '\n', { mode: existing ? fs.statSync(REGISTRY).mode & 0o777 : 0o600 })
+    fs.renameSync(temporary, REGISTRY)
+  }
+  console.log(`${id}: config folder ${dir}${fs.existsSync(dir) ? ' (already there)' : note}`)
+  if (!dryRun) fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  console.log(`${id}: launcher ${link} -> ${PROFILE}${note}`)
+  if (!dryRun) fs.symlinkSync(PROFILE, link)
+
+  const failures = sync(dryRun, { accounts: Object.entries(next.accounts).map(([key, value]) => toAccount(key, value)), only: id })
+  // claude-profile picks the account from the name it was started as; an older copy has its own fixed table.
+  const profile = fs.readFileSync(PROFILE, 'utf8')
+  if (!profile.includes(`"${launcher}"`) && !profile.includes('"launcher"')) {
+    console.log(`WARNING: ${PROFILE} keeps its own account table and does not know ${launcher}; it prints its usage until it reads launchers from the registry.`)
+  }
+  console.log(`Left for you: log in. Run ${launcher} auth login with the browser signed into that account, then add its email, orgId and org to the ${id} entry so claude-profile and claude-accounts status can confirm the login.`)
+  return failures
+}
+
 const [command = 'status', ...rest] = process.argv.slice(2)
 const commands = {
   status: () => { status(); return 0 },
   diff: () => (diff() ? 1 : 0),
   sync: () => (sync(rest.includes('--dry-run')) ? 1 : 0),
   probe: () => { probe(); return 0 },
-  mcp: () => (mcpEverywhere(rest) ? 1 : 0)
+  mcp: () => (mcpEverywhere(rest) ? 1 : 0),
+  add: () => (add(rest) ? 1 : 0)
 }
-if (!commands[command]) die('usage: claude-accounts [status|diff|sync [--dry-run]|probe|mcp add|add-json|remove ...]')
+if (!commands[command]) die('usage: claude-accounts [status|diff|sync [--dry-run]|probe|mcp add|add-json|remove ...|add <id> ...]')
 process.exit(commands[command]())
