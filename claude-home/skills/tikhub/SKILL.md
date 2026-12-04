@@ -21,7 +21,7 @@ python3 -I $T post <endpoint> --param k=v [--out <dir>]
 
 | Need | Endpoint | Params |
 |---|---|---|
-| X search | `GET /api/v1/twitter/web/fetch_search_timeline` | `keyword`, `search_type` (`Top` or `Latest`), `cursor` for the next page |
+| X search | `GET /api/v1/twitter/web/fetch_search_timeline` | `keyword`, `search_type` (`Top` or `Latest`), `cursor` for the next page. On 2026-12-04 it returned 400 for every keyword (TikHub side, not charged): then try `/api/v1/twitter/web_v2/fetch_search_timeline` (same params; the key got its `twitter/web_v2` scope that day, unproven so far). A 429 "upstream busy" is free: wait the seconds it names, retry at most twice, then search x.com through Exa or Parallel. |
 | X replies to a post | `GET /api/v1/twitter/web/fetch_post_comments` | `tweet_id`, `cursor` |
 | Reddit search | `GET /api/v1/reddit/app/fetch_dynamic_search` | `query`, `search_type=post`, `language=en-US`, `sort=TOP`, `time_range` (`month`, `year`), `need_format=true` |
 | TikTok video search (hooks) | `GET /api/v1/tiktok/app/v3/fetch_video_search_result` | `keyword`; read `desc` and `statistics` |

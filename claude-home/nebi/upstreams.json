@@ -1171,7 +1171,7 @@
       ],
       "pin": "773fb2c7bbf16781670a3520affc4abd0c6151ae",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add vercel-labs/skills#<SHA> --skill find-skills -g -a claude-code codex -y",
-      "decision": "installed, global (skills CLI helper)"
+      "decision": "installed, global (skills CLI helper) 2026-12-04: skills CLI 1.10.1 has `skills use <repo#SHA> --skill X`, which prints a SKILL.md without installing (tested, nothing written): a way to use a saved register entry for one task with no listing cost (SKILL.md only, no references or scripts)."
     },
     {
       "name": "railwayapp/railway-skills",
@@ -1411,7 +1411,7 @@
       "kind": "reference",
       "status": "installed",
       "pin": "chrome-devtools-mcp@1.14.0 (npm)",
-      "decision": "2026-10-10: user-scope MCP `npx -y chrome-devtools-mcp@1.10.1 --isolated --no-usage-statistics` for audits only: Lighthouse, performance traces with CrUX, network and console. --isolated runs its own temporary Chrome profile, so it never touches Nebi's profiles; logged-in work stays with codex-browser. Proven: Lighthouse on a live shop site in a fresh headless session. 2026-11-21 update sweep: re-registered as `npx -y chrome-devtools-mcp@1.13.0 --isolated --no-usage-statistics` (adds network mocks, logpoints and heap snapshot analysis); `claude-accounts diff` shows it identical on all four accounts. 2026-11-27: now the logged-in browser controller. Each account's user-scope `chrome-devtools` MCP runs `node ~/.claude/nebi/agent-browser-mcp.mjs`, which starts the project's agent Chrome (agent-chrome.mjs: launchd, localhost port, a copy of Nebi's profile with cookies synced from his running Chrome) and runs `npx -y chrome-devtools-mcp@1.14.0 --no-usage-statistics --browserUrl http://127.0.0.1:<port> --backgroundNewPages`. --isolated remains only on a machine without agent browsers. Reason: codex-browser died with ChatGPT.app 26.1117 and Claude in Chrome serves one Claude account.",
+      "decision": "2026-10-10: user-scope MCP `npx -y chrome-devtools-mcp@1.10.1 --isolated --no-usage-statistics` for audits only: Lighthouse, performance traces with CrUX, network and console. --isolated runs its own temporary Chrome profile, so it never touches Nebi's profiles; logged-in work stays with codex-browser. Proven: Lighthouse on a live shop site in a fresh headless session. 2026-11-21 update sweep: re-registered as `npx -y chrome-devtools-mcp@1.13.0 --isolated --no-usage-statistics` (adds network mocks, logpoints and heap snapshot analysis); `claude-accounts diff` shows it identical on all four accounts. 2026-11-27: now the logged-in browser controller. Each account's user-scope `chrome-devtools` MCP runs `node ~/.claude/nebi/agent-browser-mcp.mjs`, which starts the project's agent Chrome (agent-chrome.mjs: launchd, localhost port, a copy of Nebi's profile with cookies synced from his running Chrome) and runs `npx -y chrome-devtools-mcp@1.14.0 --no-usage-statistics --browserUrl http://127.0.0.1:<port> --backgroundNewPages`. --isolated remains only on a machine without agent browsers. Reason: codex-browser died with ChatGPT.app 26.1117 and Claude in Chrome serves one Claude account. 2026-12-04: 1.15.0 out (2026-12-02); its --autoConnect drives Nebi's real Chrome with his own logins and passkeys (Allow click per connection, default profile only, issues #825 #694). Candidate second entry chrome-live for attended work.",
       "notes": "CrUX lookups send public page URLs to Google."
     },
     {
@@ -2686,7 +2686,7 @@
       "kind": "reference",
       "status": "installed",
       "pin": "484be117975ac7b8be085c25f1fbd54d005f17ff",
-      "decision": "2026-11-20 owner named it. The server repo (AGPL-3.0). Used three ways: the cloud CLI and skills (firecrawl/cli entry); Firecrawl Local, the official single-binary local engine from this repo (apps/firecrawl-local), crate firecrawl-local 0.1.1 built with `nice -n 19 cargo install firecrawl-local --version 0.1.1 --locked` to ~/.cargo/bin/firecrawl-local after Nebi expected Firecrawl to be local and free (build.rs reviewed: only picks where shared code compiles from); its `init` (edits every AI tool's config) was not run and no MCP was registered. FIRECRAWL_CLOUD=off in settings env keeps it fully local; the cloud CLI does not read that variable. Self-hosting with Docker stays saved, not installed.",
+      "decision": "2026-11-20 owner named it. The server repo (AGPL-3.0). Used three ways: the cloud CLI and skills (firecrawl/cli entry); Firecrawl Local, the official single-binary local engine from this repo (apps/firecrawl-local), crate firecrawl-local 0.1.1 built with `nice -n 19 cargo install firecrawl-local --version 0.1.1 --locked` to ~/.cargo/bin/firecrawl-local after Nebi expected Firecrawl to be local and free (build.rs reviewed: only picks where shared code compiles from); its `init` (edits every AI tool's config) was not run and no MCP was registered. FIRECRAWL_CLOUD=off in settings env keeps it fully local; the cloud CLI does not read that variable. Self-hosting with Docker stays saved, not installed. 2026-12-04: the 2 Dec \"crawl in Firecrawl Local\" is the crawl in 0.1.1, still the newest crate. Benchmarked: karpet24 62 real pages/8.2 s/44 MB vs Scrapling 100/31.9 s/104 MB; cleanest markdown; JS pages render. Made the first route for crawls and one-page markdown in nebi-tools. crawl --out saves bot-check pages and reports 0 errors.",
       "update": "nice -n 19 cargo install firecrawl-local --version <VERSION> --locked"
     },
     {
@@ -4067,6 +4067,230 @@
       "pin": "8e0e19c0fe7072830ba2918e351102c3c0be9dc4",
       "use_when": "Suno reference material (MCP API mapping, artist blocklist, structure/voice tags, sliders, error recovery, pronunciation), 380+ genre cards and a 14-point lyric review checklist.",
       "decision": "2026-11-30: not installed (running its MCP server and skills is a token-heavy detour). CC0. Files vendored into the music repo config/suno, config/genres (Afro, hip-hop, coupe-decale, francophone-adjacent cards), config/lyrics/checklist.md and the take-check helpers in tools/score.py; rows in config/VENDORED.md. Note: genre cards name real artists as reference tracks and its pronunciation guide puts respellings in the lyrics box, both of which the music pipeline forbids in prompts and display lyrics."
+    },
+    {
+      "name": "openaeo (plugin)",
+      "repo": "wespreadjam/openaeo",
+      "kind": "plugin",
+      "status": "installed",
+      "pin": "c2ceed6613c58da37aea4b5e1e4df97f8fb3d659",
+      "skills": [
+        {
+          "name": "openaeo:openaeo",
+          "path": "skills/openaeo",
+          "installed": [
+            "~/.claude/plugins/cache/jam/openaeo/1.2.1"
+          ]
+        }
+      ],
+      "decision": "2026-12-04 Nebi named it: v1.2.1, MIT, scripts read in full (stdlib only, GET-only); installed user scope from the jam marketplace; tested on karpet24.nl (8 NL prompts, Claude: named 0/8). nebi-ai-visibility routes first audits here.",
+      "notes": "Gaps: site_check crawls with no pause (Shopify 429s, use --crawl 0), https-only; scorer misses brands written as link text like [bol.com](...).",
+      "update": "claude plugin marketplace update jam && claude plugin update openaeo@jam"
+    },
+    {
+      "name": "mblode/agent-skills (agent-ready-site)",
+      "repo": "mblode/agent-skills",
+      "kind": "skills",
+      "status": "installed",
+      "pin": "5baae5b03687d64174fee6506d392726a5a6d8f4",
+      "skills": [
+        {
+          "name": "agent-ready-site",
+          "path": "skills/agent-ready-site",
+          "installed": [
+            "~/.claude/skills/agent-ready-site"
+          ]
+        }
+      ],
+      "decision": "2026-12-04 read SKILL.md, references and check-surfaces.sh (curl only); MIT; ran against the Paarline build; installed global (every future site) for making sites readable by agents: llms.txt, markdown twins, real 404s, verify script.",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add mblode/agent-skills#<SHA> --skill agent-ready-site -g -a claude-code -y"
+    },
+    {
+      "name": "GoogleChromeLabs/webmcp-tools",
+      "repo": "GoogleChromeLabs/webmcp-tools",
+      "kind": "skills",
+      "status": "saved",
+      "pin": "8d62ef174bda09dad99f818cb8a3dca3f7e0217c",
+      "skills": [
+        {
+          "name": "build-webmcp-tools",
+          "path": "webmcp-skills/skills/build-webmcp-tools",
+          "installed": []
+        }
+      ],
+      "decision": "2026-12-04 official Chrome Labs, Apache-2.0. Install when a site adds WebMCP tools (document.modelContext, origin trial); until then modern-web-guidance covers it."
+    },
+    {
+      "name": "fabricioctelles/skills (agent-ready-cloudflare)",
+      "repo": "fabricioctelles/skills",
+      "kind": "skills",
+      "status": "declined",
+      "pin": "de8a12dcdd657e2c36eeea2c090c03d101055acb",
+      "decision": "2026-12-04 skimmed: overlaps agent-ready-site and build-webmcp-tools."
+    },
+    {
+      "name": "Z1xus/commit-roulette",
+      "repo": "Z1xus/commit-roulette",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 Nebi asked: vanity commit-hash miner (Zig, GPL-3.0, 27 stars). Harmless (varies a hidden header, files/dates unchanged) but purely cosmetic, and its global post-commit hook would rewrite every agent commit across sessions and worktrees."
+    },
+    {
+      "name": "session-report (plugin)",
+      "repo": "anthropics/claude-plugins-official",
+      "kind": "reference",
+      "status": "saved",
+      "decision": "2026-12-04 read SKILL.md and analyze-sessions.mjs at cb421c8 (2026-11-06), Apache-2.0, no network calls. HTML report of tokens, cache breaks, sub-agent types and costliest prompts; one run covers all accounts via the shared projects link.",
+      "notes": "Install: claude plugin install session-report@claude-plugins-official"
+    },
+    {
+      "name": "CDP WebAuthn agent passkeys",
+      "repo": "ChromeDevTools/devtools-protocol",
+      "kind": "reference",
+      "status": "saved",
+      "decision": "2026-12-04 read the WebAuthn domain (experimental): getCredentials exports a PKCS#8 private key, addCredential imports it. Candidate vault.mjs path: one agent passkey per site in Keychain, so passkey sites need no password or 2FA. Not built."
+    },
+    {
+      "name": "1Password for Claude",
+      "repo": "1Password (product)",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 needs a subscription, the desktop app and Claude in Chrome (one account), and Touch ID on every sign-in; vault.mjs + Keychain already covers it."
+    },
+    {
+      "name": "browser-use/browser-harness",
+      "repo": "browser-use/browser-harness",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 ties chrome-devtools-mcp on its own benchmark, same approve-in-Chrome path, adds a Python daemon with telemetry on."
+    },
+    {
+      "name": "bitwarden/agent-access",
+      "repo": "bitwarden/agent-access",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 every credential needs Nebi's approval, which defeats an unattended vault."
+    },
+    {
+      "name": "clauth",
+      "repo": "clauth",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 v0.18.2 swaps credentials in one config dir, which clashes with parallel config dirs per account."
+    },
+    {
+      "name": "abhaymettu/hookc",
+      "repo": "abhaymettu/hookc",
+      "kind": "tool",
+      "status": "installed",
+      "pin": "07c7fc3f5470f5fb64ce4912ba4d57f8f92da812",
+      "decision": "2026-12-04 Nebi named it (post: 36 ms -> 2.9 ms per Bash call). C source read (exec path, stdin replay, config parse; any doubt runs the real hook); its suite 3454/3454; gated steer-channel, kill-guard and actions-guard via deploy.mjs + claude-home/hookc.toml: PreToolUse cost per tool call ~78 ms -> ~15 ms on 90,325 real calls, 792/792 byte-identical pairs, 0 superset misses. Native per-hook `if` declined (misses /bin/rm and bash -c forms kill-guard exists for); hookc compact declined (0% reduction on node --test and git output, collapses identical lines).",
+      "notes": "Build per Mac: make at the pin, copy hookc to ~/.claude/nebi/bin/hookc (shared by every account via the nebi symlink). A missing binary runs hooks directly. tests/hookc-config.test.mjs forbids tools = [].",
+      "update": "git -C <clone> checkout <SHA> && make && install -m 755 hookc ~/.claude/nebi/bin/hookc"
+    },
+    {
+      "name": "dotnet/skills",
+      "repo": "dotnet/skills",
+      "kind": "plugin",
+      "status": "saved",
+      "pin": "1f140e794226",
+      "projects": [
+        "HotelRotterdam",
+        "Ziekenhuis-Casus-Project-B"
+      ],
+      "decision": "2026-12-04 lane-hunt2: official Microsoft, MIT; read README, writing-mstest-tests, csharp-expert, setup-local-sdk. Install plugins dotnet + dotnet-test (marketplace dotnet-agent-skills) at project scope when the school repos are active. HotelRotterdam targets net10.0; this Mac has only SDK 9.0.124."
+    },
+    {
+      "name": "csharp-lsp (plugin)",
+      "repo": "anthropics/claude-plugins-official",
+      "kind": "plugin",
+      "status": "saved",
+      "pin": "5f07a0a7df16",
+      "projects": [
+        "HotelRotterdam",
+        "Ziekenhuis-Casus-Project-B"
+      ],
+      "decision": "2026-12-04 lane-hunt2: C# code intelligence; needs csharp-ls (0.29.0), not installed."
+    },
+    {
+      "name": "@amazon-sp-api-release/sp-api-dev-mcp",
+      "repo": "npm:@amazon-sp-api-release/sp-api-dev-mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "pin": "1.0.5",
+      "projects": [
+        "cnlsneakers"
+      ],
+      "decision": "2026-12-04 lane-hunt2: npm README read; Amazon example code, not supported; last release 2026-08-18. For migrating growth/sales-watch and scan scripts off Orders v0, which Amazon removes 27 Mar 2027."
+    },
+    {
+      "name": "amzn/selling-partner-agentic-toolkit",
+      "repo": "amzn/selling-partner-agentic-toolkit",
+      "kind": "plugin",
+      "status": "saved",
+      "pin": "4563bfcb17ff",
+      "projects": [
+        "cnlsneakers"
+      ],
+      "decision": "2026-12-04 lane-hunt2: README, .mcp.json, listing-issues read; hosted connector reportedly US-only beta (third-party guides). Revisit when it opens to EU sellers."
+    },
+    {
+      "name": "Google Merchant API MCP",
+      "repo": "https://merchantapi.googleapis.com/mcp",
+      "kind": "mcp",
+      "status": "saved",
+      "projects": [
+        "cnlsneakers",
+        "Karpet24"
+      ],
+      "decision": "2026-12-04 lane-hunt2: guide read; devdocs endpoint answered 200 with no auth; Merchant Data server is alpha (reads account issues and disapprovals). Test account first."
+    },
+    {
+      "name": "aaron-he-zhu/aaron-marketing-skills (product-feed-optimizer)",
+      "repo": "aaron-he-zhu/aaron-marketing-skills",
+      "kind": "skills",
+      "status": "saved",
+      "pin": "492dc40605c9",
+      "projects": [
+        "cnlsneakers",
+        "Karpet24"
+      ],
+      "decision": "2026-12-04 lane-hunt2: SKILL.md read; Merchant Center disapprovals and GTIN/price/availability checks; fits the beslist feed. Repo already installed for other skills."
+    },
+    {
+      "name": "BartWaardenburg/bol-mcp",
+      "repo": "BartWaardenburg/bol-mcp",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 lane-hunt2: 5 stars; the bol bridges in withdrawal-desk already implement the Retailer API."
+    },
+    {
+      "name": "mohitmishra786 wasm-emscripten skill",
+      "repo": "mohitmishra786 wasm-emscripten skill",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 lane-hunt2: generic, last touched 2026-03-04, old pthreads flag; shallower than personal-zombies-game's own setup."
+    },
+    {
+      "name": "lboshuizen/dutch-style-guide + doordarius dutch-copy",
+      "repo": "lboshuizen/dutch-style-guide + doordarius dutch-copy",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 lane-hunt2: stale (2025-10-22) or 0 stars."
+    },
+    {
+      "name": "pg-boss skills (toddlevy, sncollective)",
+      "repo": "pg-boss skills (toddlevy, sncollective)",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 lane-hunt2: 0-1 stars."
+    },
+    {
+      "name": "Luau LSP plugins (realcatfries, dig1t)",
+      "repo": "Luau LSP plugins (realcatfries, dig1t)",
+      "kind": "reference",
+      "status": "declined",
+      "decision": "2026-12-04 lane-hunt2: 0 stars, last July."
     }
   ],
   "docs": [

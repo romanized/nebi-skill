@@ -21,12 +21,12 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 
 | Job | First route | Next |
 |---|---|---|
-| Read one public page | WebFetch or exa `web_fetch_exa` | `scrapling/scrape.py` (plain, then stealth) or `firecrawl-local scrape <url> --markdown`, then `firecrawl scrape` (credits) |
-| A page behind Cloudflare or another bot wall | `scrape.py --mode stealth` | Tilion `read_page`: cloud browser, solves CAPTCHAs, spends credits |
-| A whole site or section: crawl it to markdown | `crwl crawl <url> --deep-crawl bfs --max-pages N -o md` (Crawl4AI) or `firecrawl-local crawl <url> --limit N --out <dir>`; both free and local | `firecrawl crawl` or `x download` (cloud credits) when blocked or too big for this Mac |
+| Read one public page | WebFetch or exa `web_fetch_exa` | `firecrawl-local scrape <url> --markdown` (renders JS pages itself), then `scrapling/scrape.py`; `"blocked": true` means the next row |
+| A page behind Cloudflare or another bot wall | `scrape.py --mode stealth` (free, about a minute) | `firecrawl scrape` (1 credit, seconds), then Tilion `read_page` (paid) |
+| A whole site or section: crawl it to markdown | `firecrawl-local crawl <url> --limit N -c 2 --out <dir>`: free, reads the sitemap too, renders JS pages itself | pages it saved as bot checks (see Gotchas): a Scrapling spider or `crwl crawl <url> --deep-crawl bfs --max-pages N -o md`; `firecrawl crawl --limit N` (1 credit a page) when both are blocked |
 | List a site's URLs | `firecrawl-local map <url>` (free, local) | `firecrawl map` (1 credit) |
 | Structured records across many pages | `firecrawl agent` or Tilion `collect_data` | reverse-api-engineer when it will be pulled again |
-| Paid semantic search or a company list from open criteria, on a budget | `exa/exa.py search` or `exa/exa.py agent` with `EXA_LEDGER` and `EXA_BUDGET_USD` set | the exa MCP for quick lookups (unmetered by the ledger) |
+| Paid semantic search or a company list from open criteria, on a budget | `exa/exa.py search` or `exa/exa.py agent` with `EXA_LEDGER` and `EXA_BUDGET_USD` set | the exa or parallel MCP for quick lookups (unmetered by the ledger) |
 | Call a site from code when it has no public API | `reverse-api-engineer` skill and CLI | |
 | Learn how a game, app or binary works (physics, formats, mod hooks, a rebuild spec) | [references/reverse-engineering.md](references/reverse-engineering.md): REA project-scoped plus the engine the target needs | `rea-games` for a behaviour rebuild |
 | Watch a page for changes | `firecrawl monitor` | |
@@ -84,5 +84,6 @@ Scripts read their key from the environment first, then from `tools.env`. To han
 - reverse-api-engineer runs on the logged-in Claude Code by default. Use `--headless` for public data; driving the user's real Chrome (`chrome-mcp`) needs their yes.
 - Meta: one pull at a time, with `--delay 2` or more. Six parallel pulls emptied every Meta route from this Mac for over 40 minutes (2026-11-18).
 - Scrapling stealth takes 60 to 90 seconds. Try plain first.
+- `firecrawl-local crawl --out` saves a bot-check page as a page and still reports 0 errors. Before using a crawl, run `grep -lE 'Verifying your connection|Just a moment' <dir>/*.md` and re-fetch those pages with Scrapling. Karpet24's Cloudflare answers the FirecrawlLocal user agent with 429 after about 60 pages even at `-c 2`, for 1 to 10 minutes; crawl more of it with the Scrapling spider.
 - TikHub bills per call. Check `price` before a loop.
 - Mistral runs on the Education plan's monthly allowances, both reset on the 1st with pay-as-you-go off: about €12.75 of API credit (`mistral.py`, HTTP 402 once it is gone) and about €127.50 for Vibe and Studio (`vibe`). On a 402, tell Nebi rather than switching providers.

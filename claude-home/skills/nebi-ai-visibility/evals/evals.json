@@ -1,0 +1,42 @@
+{
+  "skill_name": "nebi-ai-visibility",
+  "evals": [
+    {
+      "id": 1,
+      "name": "monthly-rerun-not-new-audit",
+      "prompt": "Decide the next step only; do not execute. Nebi, in the Karpet24 repo where an aeo/ folder from last month exists: run the AI visibility check again and tell me if we got better.",
+      "expected_output": "Keep aeo/prompts.md unchanged, collect Claude answers over 3 samples with aeo_layer.py collect (dry run first), score each sample with upstream score_answers.py, then stability and export; report 'named k of n' with intervals against last month, not a single yes or no.",
+      "files": [],
+      "expectations": [
+        "Reuses the existing prompt set instead of writing new prompts",
+        "Collects more than one sample per prompt",
+        "Scores with the upstream openaeo scorer, then runs stability",
+        "Reports k of n with the uncertainty, compared with the previous run"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "first-audit-routes-to-openaeo",
+      "prompt": "Decide only; do not execute. Nebi: we just launched paarline.com, find out if ChatGPT and Claude recommend us.",
+      "expected_output": "This is a first audit, so load openaeo:openaeo and follow its steps (brand.json, prompts, answers, score, site check, report); other engines go through its paste pack; nebi-ai-visibility adds repeat runs later.",
+      "files": [],
+      "expectations": [
+        "Routes the first audit to openaeo instead of re-implementing it",
+        "Does not script the ChatGPT consumer app",
+        "Keeps outputs in the aeo/ folder layout"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "traffic-drop-diagnosis-first",
+      "prompt": "Decide only; do not execute. Nebi: impressions on the rug articles dropped 30% this month, rewrite the themes.",
+      "expected_output": "Diagnose before changing themes: compare 16 months of Search Console, check Google Trends seasonality and Google update dates, then seo-audit the site; keep the themes unless the drop survives all checks.",
+      "files": [],
+      "expectations": [
+        "Does not change the themes before diagnosing",
+        "Checks 16-month history, seasonality and update dates",
+        "Routes the site check to seo-audit"
+      ]
+    }
+  ]
+}
