@@ -617,3 +617,18 @@ test('every relative import of a deployed script is deployed too', () => {
   }
   assert.deepEqual(missing, []);
 });
+
+// Per-model windows (written by /autocompact or the "auto" offer) beat the top-level key,
+// so deploy must rewrite them too or the doctrine window never applies.
+test('deploy rewrites per-model autoCompactWindow overrides to the doctrine window', () => {
+  const home = tempDir();
+  const settingsPath = path.join(home, '.claude', 'settings.json');
+  writeJson(settingsPath, { autoCompactWindow: 550000, modelSettings: { 'claude-opus-5-5': { autoCompactWindow: 550000, other: 1 }, sonnet: { effort: 'high' } } });
+  const result = run(home);
+  assert.equal(result.status, 0, result.stderr);
+  const settings = readJson(settingsPath);
+  assert.equal(settings.autoCompactWindow, 400000);
+  assert.deepEqual(settings.modelSettings['claude-opus-5-5'], { autoCompactWindow: 400000, other: 1 });
+  assert.deepEqual(settings.modelSettings.sonnet, { effort: 'high' });
+  assert.equal(run(home, ['--verify']).status, 0);
+});

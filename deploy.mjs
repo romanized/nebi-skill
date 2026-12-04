@@ -783,7 +783,7 @@ const DOCTRINE_SETTINGS = {
   promptSuggestionEnabled: false,  // ghost text proposing what to type
   terminalProgressBarEnabled: false,  // OSC 9;4 progress bar in the Ghostty tab
   preferredNotifChannel: 'terminal_bell',  // Ghostty marks the waiting tab (bell-features) instead of a banner
-  autoCompactWindow: 600000,       // net above the 50–60% handoff habit; 1M models default to ~967K
+  autoCompactWindow: 400000,       // Anthropic's tuned "auto" for 1M models (fires ~367K); also written per model below
 };
 const DOCTRINE_ENV = {
   CLAUDE_CODE_IDLE_THRESHOLD_MINUTES: '100000000',   // "new task? /clear to save …"
@@ -809,6 +809,14 @@ const DOCTRINE_PLUGINS = {
 /** Set the doctrine's keys; every other key in settings, env and enabledPlugins stays. */
 function applyDoctrineSettings(settings) {
   Object.assign(settings, DOCTRINE_SETTINGS);
+  // /autocompact and the "auto" offer save a window per model, which beats the top-level key.
+  if (isPlainObject(settings.modelSettings)) {
+    for (const model of Object.values(settings.modelSettings)) {
+      if (isPlainObject(model) && 'autoCompactWindow' in model) {
+        model.autoCompactWindow = DOCTRINE_SETTINGS.autoCompactWindow;
+      }
+    }
+  }
   settings.env = { ...(isPlainObject(settings.env) ? settings.env : {}), ...DOCTRINE_ENV };
   settings.enabledPlugins = {
     ...(isPlainObject(settings.enabledPlugins) ? settings.enabledPlugins : {}),
@@ -820,7 +828,10 @@ function applyDoctrineSettings(settings) {
 function hasDoctrineSettings(settings) {
   const holds = (object, expected) =>
     isPlainObject(object) && Object.entries(expected).every(([key, value]) => object[key] === value);
-  return holds(settings, DOCTRINE_SETTINGS) && holds(settings.env, DOCTRINE_ENV) &&
+  const perModelWindows = Object.values(isPlainObject(settings.modelSettings) ? settings.modelSettings : {})
+    .every((model) => !isPlainObject(model) || !('autoCompactWindow' in model) ||
+      model.autoCompactWindow === DOCTRINE_SETTINGS.autoCompactWindow);
+  return holds(settings, DOCTRINE_SETTINGS) && perModelWindows && holds(settings.env, DOCTRINE_ENV) &&
     holds(settings.enabledPlugins, DOCTRINE_PLUGINS);
 }
 
