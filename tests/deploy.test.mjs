@@ -642,3 +642,17 @@ test('deploy rewrites per-model autoCompactWindow overrides to the doctrine wind
   assert.deepEqual(settings.modelSettings.sonnet, { effort: 'high' });
   assert.equal(run(home, ['--verify']).status, 0);
 });
+
+// A version bump in mods/ is not live until `claude plugin update`: --verify must say so.
+test('deploy --verify fails when an installed nebi mod lags its repo version', () => {
+  const home = tempDir();
+  assert.equal(run(home).status, 0);
+  const repoVersion = readJson(path.join(REPO_ROOT, 'mods', 'nebi-red-button', '.claude-plugin', 'plugin.json')).version;
+  const installed = path.join(home, '.claude', 'plugins', 'installed_plugins.json');
+  writeJson(installed, { version: 2, plugins: { 'nebi-red-button@nebi-mods': [{ scope: 'project', projectPath: '/Users/x', version: '0.0.1' }], 'other@elsewhere': [{ scope: 'user', version: '9' }] } });
+  const stale = run(home, ['--verify']);
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stderr + stale.stdout, /Mod behind the repo: nebi-red-button 0\.0\.1 installed \(project\), repo [\d.]+: claude plugin update nebi-red-button@nebi-mods --scope project \(run in \/Users\/x\)/);
+  writeJson(installed, { version: 2, plugins: { 'nebi-red-button@nebi-mods': [{ scope: 'user', version: repoVersion }] } });
+  assert.equal(run(home, ['--verify']).status, 0);
+});

@@ -1243,6 +1243,32 @@ function mergeCodexHooks() {
 
 /** Source-to-installed verification. Read-only; runtime intent is never compared
  * to a seed, and hook trust is checked separately through Codex's native loader. */
+/**
+ * Installed nebi mods whose version lags the repo. Claude Code runs a mod from its plugin cache,
+ * so a version bump in mods/ is not live until `claude plugin update`; nothing else catches that
+ * (on 2026-12-04 six mods ran old cached copies while the paint check passed). Each entry names
+ * the command that fixes it. No installed_plugins.json (a staging home) means nothing to compare.
+ */
+function staleMods() {
+  let installed;
+  try { installed = JSON.parse(fs.readFileSync(path.join(TARGET_DIR, 'plugins', 'installed_plugins.json'), 'utf8')).plugins ?? {}; }
+  catch { return []; }
+  const stale = [];
+  for (const [key, entries] of Object.entries(installed)) {
+    const [name, marketplace] = key.split('@');
+    if (marketplace !== 'nebi-mods' || !Array.isArray(entries)) continue;
+    let repo;
+    try { repo = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'mods', name, '.claude-plugin', 'plugin.json'), 'utf8')).version; }
+    catch { continue; }
+    for (const entry of entries) {
+      if (!entry || entry.version === repo) continue;
+      const scope = entry.scope === 'project' ? ` --scope project (run in ${entry.projectPath})` : '';
+      stale.push(`${name} ${entry.version} installed (${entry.scope ?? 'user'}), repo ${repo}: claude plugin update ${key}${scope}`);
+    }
+  }
+  return stale;
+}
+
 function verifyInstalled() {
   const pairs = [
     ...FILES.map(rel => [path.join(SOURCE_DIR, native(rel)), path.join(TARGET_DIR, native(rel))]),
@@ -1279,6 +1305,7 @@ function verifyInstalled() {
     const value = JSON.parse(fs.readFileSync(path.join(CODEX_TARGET_DIR, 'hooks.json'), 'utf8'));
     return same(value.hooks, expectedCodexHooks(value.hooks));
   });
+  errors.push(...staleMods().map(line => `Mod behind the repo: ${line}`));
   if (errors.length) throw new Error(`Installed verification failed:\n${errors.map(e => `  ${e}`).join('\n')}`);
   console.log(`Installed verification passed: ${pairs.length} source files and both Nebi hook configurations match.`);
   console.log('Read-only check. Codex hook trust and client loading require native verification; this is not a runtime execution claim.');
@@ -1419,6 +1446,8 @@ function main() {
 
   // --- 2d. Post-write verification (SOURCES.md deploy contract) ------------
   verifyDeployedCopies();
+  const behind = staleMods();
+  if (behind.length) console.log(`\nMods behind the repo, not live until updated:\n${behind.map(line => `  ${line}`).join('\n')}`);
 
   // --- 3. find-skills check (informational only, never auto-run) -----------
   const findSkillsDir = path.join(TARGET_DIR, 'skills', 'find-skills');

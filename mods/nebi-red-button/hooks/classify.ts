@@ -782,6 +782,10 @@ export function classifyMcp(tool: string, input: Readonly<Record<string, unknown
     return risk ? { ...risk, short: `${server} ${risk.short}`, tool, what: clean(sql) } : null
   }
 
+  // An artifact starts private to Nebi: publishing one changes what others see only when
+  // the call says it is already shared (`shared_live` users, org or public).
+  if (server === 'claude-artifacts' && name.startsWith('publish_') && !['users', 'org', 'public'].includes(String(input.shared_live ?? ''))) return null
+
   const words = name.split('_')
   const phrase = HOLD_PHRASES.find(p => name.includes(p))
   const isReadOnly = READ_VERBS.has(words[0] ?? '') || words[words.length - 1] === 'status'

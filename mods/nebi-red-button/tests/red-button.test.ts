@@ -164,6 +164,13 @@ const TABLE: readonly [string, Record<string, unknown>, string | null][] = [
   ['mcp__claude_ai_Supabase__merge_branch', { branch_id: 'b1' }, 'mcp:Supabase:merge'],
   ['mcp__claude_ai_Supabase__reset_branch', { branch_id: 'b1' }, 'mcp:Supabase:reset'],
   ['mcp__claude_ai_Supabase__list_tables', {}, null],
+  // A private artifact publishes freely; a shared one holds
+  ['mcp__claude-artifacts__publish_files', { title: 'Report', files: '[]' }, null],
+  ['mcp__claude-artifacts__publish_version', { slug: 's1', base_version: 'v1' }, null],
+  ['mcp__claude-artifacts__publish_version', { slug: 's1', base_version: 'v1', shared_live: 'owner' }, null],
+  ['mcp__claude-artifacts__publish_files', { slug: 's1', shared_live: 'org' }, 'mcp:claude-artifacts:publish'],
+  ['mcp__claude-artifacts__publish_version', { slug: 's1', shared_live: 'public' }, 'mcp:claude-artifacts:publish'],
+  ['mcp__claude-artifacts__delete_artifact', { slug: 's1' }, 'mcp:claude-artifacts:delete'],
   // camelCase names read as their snake_case form (F12)
   ['mcp__gmail__sendEmail', { to: 'a@b.c' }, 'mcp:gmail:send'],
   ['mcp__github__deleteRepo', { repo: 'x' }, 'mcp:github:delete'],
