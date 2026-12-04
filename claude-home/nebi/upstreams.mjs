@@ -3,6 +3,8 @@
 // Usage: node upstreams.mjs [--register <file>] [--offline] [--json] [--all]
 //        node upstreams.mjs --docs [--mark-reviewed <id|all>] [--register <file>]
 //        node upstreams.mjs --library [--project <name> | --here] [--json] [--register <file>]
+//        node upstreams.mjs --find <words...> [--all] [--json] [--register <file>]
+//        node upstreams.mjs --park-candidates [--days 60] [--json] [--register <file>]
 // For every registered source it answers: is it installed where the register
 // says, does the installed folder still match the pinned upstream (local edits),
 // and has upstream changed since the pin (behind)? Skills in the listed global
@@ -41,6 +43,21 @@
 // when an installed path sits outside the lockRoots. --project matches a basename
 // case-insensitively; --here takes it from the cwd's git common dir (context.mjs
 // identify), so a worktree maps to its main repo.
+//
+// --find <words> searches the library for something to load now: installed, parked (moved out of
+// ~/.claude/skills into ~/.agents/skills-project-packs, so it is off the skill listing) and saved
+// entries, matched on name, why, use_when and decision. Each hit prints how to load it: the Skill
+// name, the parked SKILL.md to Read, or a pinned `npx skills use` that prints a saved skill without
+// installing it. Offline and read-only. Restore a parked skill to the listing with
+// `mv ~/.agents/skills-project-packs/<name> ~/.claude/skills/<name>` and drop its `parked` field.
+//
+// --park-candidates lists skills on the Claude listing (~/.claude/skills) that could be parked, for a
+// monthly diet. Eligible means all of: zero loads in the window (skill-usage.mjs: logged loads plus
+// Read loads scanned from transcripts; default 60 days); not a nebi-* skill; not named as a route in
+// CLAUDE.md, rules/ or any other installed skill's text; not a handoff target of a skill used in the
+// window; and no register date (any YYYY-MM-DD in its entry) in the last 30 days, or, when the register
+// has no date for it, a folder older than 30 days. Each candidate prints why, and the exact commands
+// to park it. It never moves anything itself. The scan reads every transcript touched in the window.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -380,6 +397,226 @@ async function libraryMain() {
   }
 }
 
+// The skills CLI version whose `use` prints a skill without installing it (reviewed, pinned).
+const SKILLS_CLI = 'skills@1.10.1';
+const listedInClaude = (p) => /^~\/\.claude\//.test(p) || expand(p).startsWith(path.join(os.homedir(), '.claude', path.sep));
+
+/** How an agent loads one library item now: by name, by reading its parked SKILL.md, or by printing it from its pin. */
+function loadHint(source, item, status) {
+  if (status === 'parked') return `Read ${path.join(expand(item.parked), 'SKILL.md')}`;
+  if (status === 'installed') return item === source ? `already installed (${source.kind ?? 'source'} from ${source.repo}); the register entry says where` : `Skill ${item.name}`;
+  const pin = item.pin ?? source.pin;
+  if (item !== source && isRemote(source.repo) && pin && SAFE_REF.test(pin)) {
+    return `DISABLE_TELEMETRY=1 npx ${SKILLS_CLI} use ${source.repo}#${pin} --skill ${item.name}`;
+  }
+  return source.update ? `install: ${source.update}` : `see ${source.repo}${pin ? ` @ ${pin.slice(0, 12)}` : ''}`;
+}
+
+/** The `description:` of the first SKILL.md found at a parked or installed path, or ''. Offline. */
+function skillDescription(item) {
+  for (const place of [item.parked, ...(item.installed ?? [])].filter(Boolean)) {
+    let head;
+    try { head = fs.readFileSync(path.join(expand(place), 'SKILL.md'), 'utf8').slice(0, 6000).split(/\r?\n/); } catch { continue; }
+    const at = head.findIndex((line) => /^description:/.test(line));
+    if (at < 0) continue;
+    const value = head[at].slice('description:'.length).trim();
+    // A YAML block scalar (| or >) continues on the indented lines below.
+    const text = /^[|>][+-]?$/.test(value)
+      ? head.slice(at + 1).filter((line, i, all) => all.slice(0, i + 1).every((l) => /^\s+\S|^\s*$/.test(l))).join(' ')
+      : value.replace(/^(["'])([\s\S]*)\1$/, '$2');
+    if (text.trim()) return text.replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
+/** A whole-word matcher for a word and its plain inflections (scrape finds scraping, scraper, scrapes; feed not feedback). */
+const wordMatcher = (word) => {
+  const lower = word.toLowerCase();
+  const base = lower.replace(/(?:ing|ers?|ed|es|e|s)$/, '');
+  const root = base.length >= 3 ? base : lower;
+  return new RegExp(`(?<![a-z0-9])${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e|es|s|ing|ed|er|ers)?(?![a-z0-9])`);
+};
+
+/**
+ * Library items for some words, matched case-insensitively on name, why, use_when, decision and the
+ * skill's own SKILL.md description: installed, parked and saved; declined only when parked. One row
+ * per skill, or per source without skills. Items matching every word come first; when none does,
+ * the items matching the most words are returned with `partial: true`. A skill is parked when it has
+ * a `parked` path and no installed path Claude Code lists (~/.claude/...).
+ */
+export function findRows(register, words) {
+  const terms = words.filter(Boolean).map(wordMatcher);
+  if (!terms.length) throw new Error('--find needs at least one word');
+  const rows = [];
+  for (const source of register.sources) {
+    const sourceStatus = entryStatus(source);
+    for (const item of source.skills?.length ? source.skills : [source]) {
+      const installed = item.installed ?? [];
+      // A listed skill of an installed source with no path was reviewed and left out: saved.
+      let status = installed.length ? 'installed' : item !== source && sourceStatus === 'installed' ? 'saved' : sourceStatus;
+      if (item.parked && !installed.some(listedInClaude)) status = 'parked';
+      if (status === 'declined') continue;
+      const own = item === source ? '' : skillDescription(item);
+      const text = [item.name, source.name, source.repo, own, source.why, item.use_when, source.use_when, source.decision].filter(Boolean).join(' ').toLowerCase();
+      const hits = terms.filter((term) => term.test(text)).length;
+      if (!hits) continue;
+      const inName = terms.filter((term) => term.test(`${item.name} ${source.name}`.toLowerCase())).length;
+      const useWhen = item.use_when ?? (own ? firstSentence(own) : source.use_when ?? firstSentence(source.why ?? source.decision));
+      rows.push({ name: item.name, source: source.name, status, use_when: useWhen, load: loadHint(source, item, status), hits, inName });
+    }
+  }
+  const best = Math.max(0, ...rows.map((row) => row.hits));
+  const partial = best < terms.length;
+  const order = ['installed', 'parked', 'saved'];
+  return rows.filter((row) => row.hits === best)
+    .sort((a, b) => b.inName - a.inName || order.indexOf(a.status) - order.indexOf(b.status) || a.name.localeCompare(b.name))
+    .map(({ hits, inName, ...row }) => (partial ? { ...row, partial } : row));
+}
+
+const FIND_SHOWN = 12;
+
+function findMain() {
+  const register = JSON.parse(fs.readFileSync(registerPath, 'utf8'));
+  const start = args.indexOf('--find') + 1;
+  const words = [];
+  for (let i = start; i < args.length && !args[i].startsWith('--'); i++) words.push(...args[i].split(/\s+/));
+  const rows = findRows(register, words);
+  if (flag('--json')) {
+    process.stdout.write(`${JSON.stringify({ register: registerPath, words, entries: rows }, null, 2)}\n`);
+    return;
+  }
+  const partial = rows.some((row) => row.partial) ? ' (none matches every word; these match the most)' : '';
+  console.log(`Library matches for "${words.join(' ')}": ${rows.length}${partial}. A parked or saved skill goes into the project (.claude/skills) when the build needs it, not global.`);
+  const shown = flag('--all') ? rows : rows.slice(0, FIND_SHOWN);
+  for (const row of shown) {
+    console.log(`  ${row.status.padEnd(9)} ${row.name}${row.name === row.source ? '' : ` (${row.source})`}: ${row.use_when}`);
+    console.log(`            load: ${row.load}`);
+  }
+  if (shown.length < rows.length) console.log(`  … ${rows.length - shown.length} more: add a word to narrow it, or --all`);
+}
+
+const PARK_RECENT_DAYS = 30;
+const DATE = /\b(20\d\d-\d\d-\d\d)\b/g;
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Is `name` routed to in `text`? Hyphenated names by whole token; one-word names only in a route form (`name`, /name, see name, name skill). */
+export function routeMention(name, text) {
+  const n = escapeRe(name);
+  if (name.includes('-')) return new RegExp(`(?<![\\w-])${n}(?![\\w-])`, 'i').test(text);
+  return new RegExp(`\`/?${n}\`|(?<![\\w/-])/${n}(?![\\w-])|\\b(?:see|use|load|loads|try)\\s+(?:the\\s+)?${n}(?![\\w-])|(?<![\\w-])${n}\\s+skill\\b`, 'i').test(text);
+}
+
+/** Newest register date for a skill: any YYYY-MM-DD in the entries (source or skill item) that name it. */
+export function registerDate(register, name) {
+  const texts = [];
+  for (const source of register.sources ?? []) {
+    const item = (source.skills ?? []).find((skill) => skill.name === name);
+    if (item) texts.push(JSON.stringify(item), source.decision, source.why, source.notes, source.use_when);
+    else if (source.name === name) texts.push(JSON.stringify(source));
+  }
+  const dates = texts.filter((t) => typeof t === 'string').flatMap((t) => [...t.matchAll(DATE)].map((m) => m[1])).sort();
+  return dates.at(-1) ?? null;
+}
+
+/** Shell-quote a path for a printed command, keeping a leading ~/ expandable. */
+const shellPath = (p) => (/^[\w~./-]+$/.test(p) ? p : `'${p.replaceAll("'", "'\\''")}'`);
+
+/**
+ * Park candidates among `installed` (Map name -> { dir, text, linkTarget, born }) given `usage`
+ * (Map name -> { logged, read } loads in the window) and `routes` ([{ label, text }]: CLAUDE.md, rules).
+ * Pure, for tests: main gathers the inputs. Returns { candidates, skipped } where skipped counts each reason.
+ */
+export function parkCandidates({ register, installed, usage, routes, days, now = Date.now(), home = '~' }) {
+  const used = new Set([...usage].filter(([, u]) => u.logged + u.read > 0).map(([name]) => name));
+  const skipped = { used: 0, nebi: 0, routed: 0, handoff: 0, recent: 0 };
+  const candidates = [];
+  const recentCut = now - PARK_RECENT_DAYS * 86400000;
+  for (const [name, skill] of [...installed].sort(([a], [b]) => a.localeCompare(b))) {
+    if (used.has(name)) { skipped.used++; continue; }
+    if (name.startsWith('nebi-')) { skipped.nebi++; continue; }
+    const others = [...routes, ...[...installed].filter(([other]) => other !== name).map(([other, s]) => ({ label: other, text: s.text }))];
+    if (others.some((route) => routeMention(name, route.text))) { skipped.routed++; continue; }
+    const token = new RegExp(`(?<![\\w-])${escapeRe(name)}(?![\\w-])`, 'i');
+    if ([...used].some((other) => other !== name && installed.has(other) && token.test(installed.get(other).text))) { skipped.handoff++; continue; }
+    const dated = registerDate(register, name);
+    const when = dated ? Date.parse(`${dated}T00:00:00Z`) : skill.born;
+    if (when >= recentCut) { skipped.recent++; continue; }
+    const age = Math.floor((now - when) / 86400000);
+    const u = usage.get(name) ?? { logged: 0, read: 0 };
+    const from = `${home}/.claude/skills/${name}`;
+    const to = `${home}/.agents/skills-project-packs/${name}`;
+    const commands = skill.linkTarget
+      ? [`cp -R ${shellPath(skill.linkTarget)} ${shellPath(to)} && rm ${shellPath(from)}`]
+      : [`mv ${shellPath(from)} ${shellPath(to)}`];
+    candidates.push({
+      name,
+      reasons: [
+        `0 loads in ${days} days (logged ${u.logged}, scanned Read ${u.read})`,
+        'not routed from CLAUDE.md, rules or another installed skill; not a handoff target of a used skill',
+        dated ? `register last dated ${dated} (${age} days ago)` : `not dated in the register; folder ${age} days old`,
+      ],
+      commands: [...commands, `then in claude-home/nebi/upstreams.json give ${name} "parked": "~/.agents/skills-project-packs/${name}" and a one-line "use_when"`],
+      symlink: Boolean(skill.linkTarget),
+    });
+  }
+  return { candidates, skipped };
+}
+
+/** Every .md under a skill folder, joined (SKILL.md first). */
+function skillText(dir) {
+  const parts = [];
+  const walk = (d) => {
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory() && !SKIP_DIRS.has(entry.name) && entry.name !== 'node_modules') walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.md')) { try { parts.push(fs.readFileSync(full, 'utf8')); } catch {} }
+    }
+  };
+  walk(dir);
+  return parts.join('\n');
+}
+
+async function parkMain() {
+  const started = performance.now();
+  const register = JSON.parse(fs.readFileSync(registerPath, 'utf8'));
+  const days = Number(option('--days')) || 60;
+  const home = os.homedir();
+  const root = path.join(home, '.claude', 'skills');
+  const installed = new Map();
+  for (const entry of fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }) : []) {
+    const dir = path.join(root, entry.name);
+    if (entry.name.startsWith('.') || !fs.existsSync(path.join(dir, 'SKILL.md'))) continue;
+    const linkTarget = entry.isSymbolicLink() ? tilde(fs.realpathSync(dir)) : null;
+    installed.set(entry.name, { dir, text: skillText(dir), linkTarget, born: fs.statSync(dir).birthtimeMs || fs.statSync(dir).mtimeMs });
+  }
+  const routes = [];
+  const claudeHome = path.dirname(here);
+  for (const file of [path.join(claudeHome, 'CLAUDE.md'), ...(() => {
+    const rules = path.join(claudeHome, 'rules');
+    try { return fs.readdirSync(rules).filter((f) => f.endsWith('.md')).map((f) => path.join(rules, f)); } catch { return []; }
+  })()]) {
+    try { routes.push({ label: tilde(file), text: fs.readFileSync(file, 'utf8') }); } catch {}
+  }
+  const { report } = await import('./skill-usage.mjs');
+  const { used, scanned } = report(days);
+  const usage = new Map(used.map(([name, r]) => [name, { logged: r.claude + r.codex, read: r.read }]));
+  const { candidates, skipped } = parkCandidates({ register, installed, usage, routes, days });
+  if (flag('--json')) {
+    process.stdout.write(`${JSON.stringify({ days, installed: installed.size, skipped, candidates }, null, 2)}\n`);
+    return;
+  }
+  console.log(`Park candidates: ${candidates.length} of ${installed.size} skills in ~/.claude/skills, last ${days} days. Nothing is moved; run the commands to park.`);
+  console.log(`  kept: ${skipped.used} used, ${skipped.nebi} nebi-*, ${skipped.routed} routed, ${skipped.handoff} handoff targets, ${skipped.recent} installed or named in the last ${PARK_RECENT_DAYS} days`);
+  for (const row of candidates) {
+    console.log(`\n  ${row.name}${row.symlink ? ' (symlink: removes only the link; the copy it points to stays)' : ''}`);
+    for (const reason of row.reasons) console.log(`    - ${reason}`);
+    for (const command of row.commands) console.log(`    $ ${command}`);
+  }
+  console.log(`\nScan: ${scanned.files} transcripts in ${(scanned.ms / 1000).toFixed(1)} s; total ${((performance.now() - started) / 1000).toFixed(1)} s`);
+}
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decodeEntities = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name) => {
   if (name[0] !== '#') return ENTITIES[name] ?? match;
@@ -498,5 +735,7 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileUR
   if (flag('--mark-reviewed') && !flag('--docs')) fail(new Error('--mark-reviewed only works with --docs'));
   else if (flag('--docs')) docsMain().catch(fail);
   else if (flag('--library')) libraryMain().catch(fail);
+  else if (flag('--find')) { try { findMain(); } catch (err) { fail(err); } }
+  else if (flag('--park-candidates')) parkMain().catch(fail);
   else { try { main(); } catch (err) { fail(err); } }
 }

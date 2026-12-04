@@ -100,9 +100,16 @@ test('the steer-channel gate runs on every skill load and browser call the hook 
     { tool_name: 'Bash', tool_input: { command: 'cat ~/.claude/skills/tikhub/SKILL.md' } },
     { tool_name: 'Bash', tool_input: { command: 'sed -n 1,40p /Users/x/.claude/skills/a/SKILL.md' } },
     { tool_name: 'Read', tool_input: { file_path: '/Users/x/.claude/skills/a/SKILL.md' } },
+    { tool_name: 'Read', tool_input: { file_path: '/Users/x/.agents/skills-project-packs/eval-hooks/SKILL.md' } },
+    { tool_name: 'Read', tool_input: { file_path: '~/.claude/plugins/cache/m/p/1.0.0/skills/b/SKILL.md' } },
+    { tool_name: 'Read', tool_input: { file_path: 'C:\\Users\\x\\.claude\\skills\\c\\SKILL.md' } },
+    { tool_name: 'Bash', tool_input: { command: 'cat ~/.agents/skills-project-packs/eval-hooks/SKILL.md' } },
     { tool_name: 'mcp__claude-in-chrome__select_browser', tool_input: { deviceId: 'x' } },
     { tool_name: 'mcp__claude-in-chrome__switch_browser', tool_input: {} },
   ];
+  // Read loads are counted offline from transcripts (skill-usage.mjs scanReads), so the live path ignores them.
+  assert.deepEqual(payloads.filter((payload) => payload.tool_name === 'Read' && skillFrom(payload)), [], 'the hook must not act on Read');
+  assert.ok(!GATES['steer-channel'].tools.includes('Read'), 'Read must not reach steer-channel: it would start Node on every Read');
   for (const payload of payloads) {
     const browser = /^mcp__claude-in-chrome__(select|switch)_browser$/.test(payload.tool_name);
     if (skillFrom(payload) || browser) assert.ok(gateRuns('steer-channel', payload), `steer-channel skipped: ${JSON.stringify(payload)}`);
