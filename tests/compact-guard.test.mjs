@@ -62,7 +62,7 @@ test('PreCompact asks the summary to keep the facts read from the transcript', (
   const out = runGuard({ hook_event_name: 'PreCompact', trigger: 'auto', transcript_path: transcript('pre'), cwd: dir, session_id: 's1' });
   assert.match(out, /^Compaction guard: /);
   assert.match(out, /Carry-over facts/);
-  assert.match(out, /bexp123: bash scripts\/export\.sh \| \/tmp\/tasks\/bexp123\.output \| completed/);
+  assert.match(out, /Finished \(id status: what\):\n- bexp123 completed: bash scripts\/export\.sh/);
   assert.match(out, /825c0ad Use TLS port 8443 \(branch master\)/);
   assert.match(out, /- 9f1e2d3 Add rota\n/, 'a quiet commit is read from the log line after it');
   assert.doesNotMatch(out, /abcdef1/, 'a log without a commit is not a commit made');
@@ -104,4 +104,24 @@ test('a long session is cut to the output cap, keeping the newest requests', () 
   assert.ok(out.length < 10000, `got ${out.length} characters`);
   assert.match(out, /request number 399/);
   assert.doesNotMatch(out, /request number 100 /);
+});
+
+test('a sub-agent and a background job finishing mid-turn (queued attachment row) are tracked', () => {
+  const rows = [
+    user('Run the lanes.'),
+    assistant([{ type: 'tool_use', id: 'a1', name: 'Agent', input: { description: 'Browser logins lane', prompt: 'long brief' } }]),
+    user([{ type: 'tool_result', tool_use_id: 'a1', content: [{ type: 'text', text: 'Async agent launched successfully.\nagentId: a00c40affc5fb1315 (internal ID)\noutput_file: /tmp/tasks/a00c40affc5fb1315.output' }] }]),
+    assistant([{ type: 'tool_use', id: 'a2', name: 'Agent', input: { description: 'Compaction lane', prompt: 'brief' } }]),
+    user([{ type: 'tool_result', tool_use_id: 'a2', content: 'Async agent launched successfully.\nagentId: ad026f9f10f885382 (internal ID)' }]),
+    assistant([{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: 'node capture.mjs', run_in_background: true } }]),
+    user([{ type: 'tool_result', tool_use_id: 'b1', content: 'Command running in background with ID: b68pml14p. Output is being written to: /tmp/tasks/b68pml14p.output' }]),
+    { type: 'attachment', attachment: { type: 'queued_command', prompt: '<task-notification>\n<task-id>b68pml14p</task-id>\n<status>completed</status>\n</task-notification>' } },
+    { type: 'queue-operation', operation: 'enqueue', content: '<task-notification>\n<task-id>a00c40affc5fb1315</task-id>\n<status>completed</status>\n</task-notification>' },
+  ];
+  const file = path.join(dir, 'agents.jsonl');
+  writeFileSync(file, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`);
+  const out = runGuard({ hook_event_name: 'PreCompact', trigger: 'auto', transcript_path: file, cwd: dir, session_id: 's9' });
+  assert.match(out, /not seen finishing[^\n]*\n- ad026f9f10f885382: sub-agent: Compaction lane \| its report arrives as a task notification\n/);
+  assert.match(out, /- (?=[^\n]*b68pml14p completed: node capture\.mjs)(?=[^\n]*a00c40affc5fb1315 completed: sub-agent: Browser logins lane)/);
+  assert.doesNotMatch(out, /not seen finishing[^\n]*\n(- [^\n]*\n)*- (b68pml14p|a00c40affc5fb1315):/);
 });

@@ -34,11 +34,15 @@ function lastUnique(items, max) {
   return out;
 }
 
-/** Read the user, assistant and boundary rows of a transcript; other row types are skipped unparsed. */
+/**
+ * Read the user and assistant rows of a transcript, plus any row carrying a task notification:
+ * one that arrives mid-turn is stored as a queued `attachment` or `queue-operation` row, not a
+ * user row. Other row types are skipped unparsed.
+ */
 function readTranscript(file) {
   const rows = [];
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes('<task-notification>')) continue;
     try { rows.push(JSON.parse(line)); } catch { /* a partly written last line */ }
   }
   return rows;
@@ -54,7 +58,15 @@ function collect(rows) {
   const promises = [];
   const decisions = [];
   for (const row of rows) {
-    if (row.isSidechain || row.isCompactSummary || row.isMeta) continue;
+    if (row.isSidechain || row.isCompactSummary) continue;
+    // A finished background command or sub-agent reports through a task notification.
+    const raw = JSON.stringify(row);
+    if (raw.includes('<task-notification>')) {
+      for (const [, id, status] of raw.matchAll(/<task-id>([^<]+)<\/task-id>[\s\S]*?<status>(\w+)<\/status>/g)) {
+        if (jobs.has(id)) jobs.get(id).status = status;
+      }
+    }
+    if (row.isMeta || (row.type !== 'user' && row.type !== 'assistant')) continue;
     const content = row.message?.content;
     if (row.type === 'assistant') {
       for (const block of blocks(content)) {
@@ -70,8 +82,6 @@ function collect(rows) {
     }
     if (row.type !== 'user') continue;
     const text = textOf(content);
-    const finished = text.match(/<task-id>([^<]+)<\/task-id>[\s\S]*?<status>(\w+)<\/status>/);
-    if (finished && jobs.has(finished[1])) jobs.get(finished[1]).status = finished[2];
     if (text.trim() && !text.trimStart().startsWith('<')) asks.push(one(text, 400));
     for (const block of blocks(content)) {
       if (block.type !== 'tool_result') continue;
@@ -80,6 +90,12 @@ function collect(rows) {
       const result = typeof block.content === 'string' ? block.content : textOf(block.content);
       const input = use.input ?? {};
       if (input.file_path && ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(use.name)) files.push(input.file_path);
+      const agentId = ['Agent', 'Task'].includes(use.name) && result.match(/\bagentId: ([A-Za-z0-9_-]{6,})/)?.[1];
+      if (agentId) {
+        const output = result.match(/\boutput_file: (\S+)/)?.[1] ?? 'its report arrives as a task notification';
+        jobs.set(agentId, { id: agentId, what: `sub-agent: ${one(input.description ?? input.prompt ?? 'agent', 160)}`, output, status: 'started' });
+        continue;
+      }
       if (use.name !== 'Bash' && !input.run_in_background) continue;
       if (/\bgit\b[^\n|;&]*\bcommit\b/.test(input.command ?? '')) {
         // `git commit` prints "[branch hash] subject"; with -q, a following `git log --oneline` names it instead.
@@ -95,7 +111,7 @@ function collect(rows) {
   }
   return {
     asks: lastUnique(asks, 12),
-    jobs: [...jobs.values()].slice(-10),
+    jobs: [...jobs.values()],
     commits: lastUnique(commits, 10),
     files: lastUnique(files, 15),
     promises: lastUnique(promises, 8),
@@ -117,9 +133,12 @@ async function checkpointLine(cwd, session) {
 
 /** The facts as plain lines. Over the cap, the oldest item of the longest section goes first. */
 function render(facts, extra = []) {
+  const open = facts.jobs.filter((job) => job.status === 'started' || job.status === 'running');
+  const closed = facts.jobs.filter((job) => !open.includes(job));
   const sections = [
-    ['Background jobs started (id: command | output | last status seen):',
-      facts.jobs.map((job) => `${job.id}: ${job.what} | ${job.output} | ${job.status}`)],
+    ['Background jobs and sub-agents not seen finishing (id: what | output):',
+      open.slice(-10).map((job) => `${job.id}: ${job.what} | ${job.output}`)],
+    ['Finished (id status: what):', closed.length ? [closed.slice(-15).map((job) => `${job.id} ${job.status}: ${one(job.what, 60)}`).join('; ')] : []],
     ['Commits made:', facts.commits],
     ['Files written or edited:', facts.files],
     ['Your promises and next steps (your own words):', facts.promises],
