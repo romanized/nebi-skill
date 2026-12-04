@@ -475,7 +475,17 @@ test('legacy bash and PowerShell sweep hooks are removed, unrelated ones stay', 
   assert.deepEqual(hooks.map((hook) => hook.command), [
     ...unrelated.map((hook) => hook.command),
     nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'session-start.mjs')),
+    nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'compact-guard.mjs')),
   ]);
+  const settings = readJson(settingsPath);
+  const guard = settings.hooks.SessionStart.find((group) => group.matcher === 'compact');
+  assert.equal(guard.hooks[0].command, nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'compact-guard.mjs')));
+  assert.deepEqual(settings.hooks.PreCompact.flatMap((group) => group.hooks).map((hook) => hook.command),
+    [nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'compact-guard.mjs'))]);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'hooks', 'compact-guard.mjs')), true);
+  assert.equal(run(home).status, 0, 'a second deploy replaces the guard entries instead of adding more');
+  assert.equal(readJson(settingsPath).hooks.PreCompact.length, 1);
+  assert.equal(readJson(settingsPath).hooks.SessionStart.filter((group) => group.matcher === 'compact').length, 1);
 });
 
 test('a non-object env or enabledPlugins fails preflight', () => {
