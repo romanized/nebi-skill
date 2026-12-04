@@ -97,7 +97,7 @@ const SHARED_HOOK_FILES = [
   'hooks/feedback-capture.mjs',
 ];
 // The upstream register and its read-only status checker ship to both clients.
-const SHARED_RUNTIME_FILES = [...SHARED_HOOK_FILES, 'nebi/context.mjs', 'nebi/upstreams.mjs', 'nebi/upstreams.json', 'nebi/skill-usage.mjs', 'nebi/term.mjs'];
+const SHARED_RUNTIME_FILES = [...SHARED_HOOK_FILES, 'nebi/account-registry.mjs', 'nebi/context.mjs', 'nebi/upstreams.mjs', 'nebi/upstreams.json', 'nebi/skill-usage.mjs', 'nebi/term.mjs'];
 
 // Non-skill masters are deliberately explicit: a runtime log, local scratch
 // file, or .DS_Store added below claude-home/ must never become deploy input.

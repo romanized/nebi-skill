@@ -588,3 +588,32 @@ exit 0
   const log = fs.readFileSync(calls, 'utf8');
   assert.equal((log.match(/^bootstrap$/gm) ?? []).length, 2, 'the previous agent is bootstrapped again');
 });
+
+// A deployed script whose relative import was not deployed crashes on first use
+// (2026-12-04: account-registry.mjs was imported by six scripts but not shipped).
+test('every relative import of a deployed script is deployed too', () => {
+  const home = tempDir();
+  const result = run(home);
+  assert.equal(result.status, 0, result.stderr);
+  const root = path.join(home, '.claude');
+  const scripts = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(mjs|js)$/.test(entry.name)) scripts.push(full);
+    }
+  };
+  walk(root);
+  assert.ok(scripts.length > 10, `only ${scripts.length} scripts deployed`);
+  const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+  const missing = [];
+  for (const file of scripts) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const [, spec] of text.matchAll(IMPORT)) {
+      if (!fs.existsSync(path.resolve(path.dirname(file), spec))) missing.push(`${path.relative(root, file)} -> ${spec}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
