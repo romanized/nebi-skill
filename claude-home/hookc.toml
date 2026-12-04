@@ -16,12 +16,12 @@ field = "command"
 regex = ["(^|[^A-Za-z0-9_])(git|gh)([^A-Za-z0-9_]|$)"]
 
 # steer-channel.mjs stdin triggers (deploy.mjs runs the hook first when nebi/AGENT_STOP or nebi/STEER.md exists):
-# Skill tool, a Bash or Read load of an installed or parked SKILL.md, the two Claude in Chrome browser tools.
-# Tools without a command field (Skill, Read, chrome) always run the hook: a missing field is "unsure".
-# hookc checks one field per entry, so Read cannot be narrowed to file_path containing SKILL.md here;
-# that needs a second gated entry (its own name and field = "file_path") wired in deploy.mjs.
+# Skill tool, a Bash load of an installed or parked SKILL.md, the two Claude in Chrome browser tools.
+# Tools without a command field (Skill, chrome) always run the hook: a missing field is "unsure".
+# Read stays out on purpose: gating it would start Node on about a fifth of all tool calls.
+# skill-usage.mjs counts Read loads of a SKILL.md offline, from the transcripts.
 [steer-channel]
 event = "PreToolUse"
-tools = ["Skill", "Bash", "Read", "mcp__claude-in-chrome__switch_browser", "mcp__claude-in-chrome__select_browser"]
+tools = ["Skill", "Bash", "mcp__claude-in-chrome__switch_browser", "mcp__claude-in-chrome__select_browser"]
 field = "command"
 contains = ["SKILL.md"]

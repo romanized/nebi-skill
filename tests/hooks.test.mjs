@@ -483,7 +483,7 @@ test('documented PostToolUse success and PostToolUseFailure payloads drive ledge
   const entries = readFileSync(ledgerPath(home, session_id), 'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(entries.map(e => e.ok), [true, true, false]);
 });
-test('skill loads are logged from Skill calls and reads of installed or parked SKILL.md files only', () => {
+test('skill loads are logged from Skill calls and shell reads of installed or parked SKILL.md files only; Read is left to the scan', () => {
   const home = path.join(fixtureRoot, 'skill-usage');
   const log = path.join(home, '.agents', 'nebi', 'skill-usage.jsonl');
   const steer = (input, env) => runHook('claude-home/hooks/steer-channel.mjs', home, { cwd: '/repo', ...input }, env);
@@ -501,7 +501,7 @@ test('skill loads are logged from Skill calls and reads of installed or parked S
   steer({ tool_name: 'Bash', tool_input: { command: 'cat ~/.agents/skills-project-packs/canva-edit-design/SKILL.md' } });
   steer({ tool_name: 'Skill', tool_input: { skill: 'nebi-prompting' } }, { NEBI_SKILL_USAGE: 'off' });
   const entries = readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
-  assert.deepEqual(entries.map((e) => e.skill), ['nebi-hillclimb', 'nebi-hillclimb', 'nebi-debugging', 'nebi-sessions', 'imagegen', 'nebi-sessions', 'eval-hooks', 'canva-edit-design']);
+  assert.deepEqual(entries.map((e) => e.skill), ['nebi-hillclimb', 'nebi-hillclimb', 'nebi-debugging', 'nebi-sessions', 'imagegen', 'canva-edit-design']);
   assert.equal(entries[0].session, 's1');
   assert.equal(entries[0].cwd, '/repo');
   mkdirSync(path.join(home, '.claude', 'skills', 'nebi-hillclimb'), { recursive: true });
