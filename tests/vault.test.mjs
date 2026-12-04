@@ -995,3 +995,17 @@ test('passkey (prototype): the guard refuses an off-site tab or rpId before Chro
   ok(dir, ['remove', 'web']);
   assert.equal(JSON.parse(fs.readFileSync(secretsFile, 'utf8'))['web:passkey'], undefined);
 });
+
+test('the guard: a google.com login never fills a user-published Google page (sites.google.com)', async (t) => {
+  const dir = home();
+  ok(dir, ['add', 'gmail', '--domain', 'google.com', '--username', 'agent@example.com'], { input: 'hunter2\n' });
+  const stub = await devtoolsStub(t);
+  const port = String(stub.port);
+  const page = (id, url) => ({ id, type: 'page', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${id}` });
+  Object.assign(stub.state, { calls: [], expressions: [], frameUrl: null, reply: { filled: ['username', 'password'], submitted: false } });
+  stub.state.targets = [page('SITES', 'https://sites.google.com/view/fake-login')];
+  const r = await runAsync(dir, ['fill', 'gmail', '--tab', 'SITES', '--port', port]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /refusing to fill https:\/\/sites\.google\.com for gmail: user-published pages \(sites\.google\.com\)/);
+  assert.deepEqual(stub.state.calls, []);
+});

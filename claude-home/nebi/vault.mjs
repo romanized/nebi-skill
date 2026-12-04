@@ -371,6 +371,10 @@ function refusalReason(href, domains, sso) {
   let url;
   try { url = new URL(href); } catch { return 'not a web page'; }
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  // Hosts under a login's domain where anyone can publish a page with a form: a google.com
+  // login must not fill there. Listed here, not in a constant, because this source is inlined.
+  const userContent = ['sites.google.com', 'docs.google.com', 'script.google.com', 'drive.google.com', 'groups.google.com'];
+  if (userContent.includes(host) && !sso.includes(host)) return `user-published pages (${host})`;
   const onSite = domains.some((d) => host === d || host.endsWith(`.${d}`)) || sso.includes(host);
   if (!onSite) return `not ${[...domains, ...sso].join(', ')}`;
   // Never type a secret into a page that would send it in clear text.
