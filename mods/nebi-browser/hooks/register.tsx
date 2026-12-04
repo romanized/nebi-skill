@@ -12,6 +12,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { BrowserRoute } from '../types'
+import { accountsFrom, REGISTRY } from './accounts'
 import { accountRoute, clean, currentAccount, gitRootCandidates, joinPath, parseObject, projectRoute } from './route'
 
 const route = atom({ plugin: 'nebi-browser', key: 'route' } as const, null)
@@ -69,10 +70,11 @@ async function readObject($: EngineInterface, path: string): Promise<Record<stri
 /** route.mjs resolveRoute, step for step: the project file at the git root wins; else the account default; else none. */
 async function resolveRoute($: EngineInterface, cwd: string, home: string | undefined): Promise<BrowserRoute | null> {
   try {
-    const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR'), home, cwd || '/')
+    const accounts = accountsFrom(home ? await readObject($, joinPath(home, REGISTRY)) : null)
+    const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR'), home, cwd || '/', accounts)
     const root = cwd ? await gitRootOf($, cwd) : null
     const project = root === null ? null : await readObject($, joinPath(root, '.claude/browser.json'))
-    const fromProject = projectRoute(project, account)
+    const fromProject = projectRoute(project, account, accounts)
     if (fromProject !== null) return fromProject
     if (account === null || !home) return null
 
@@ -129,13 +131,13 @@ function wrongAccount(r: BrowserRoute): string {
   const right = r.claudeAccount ?? 'a'
   const now = r.account === null ? 'an unknown account' : `account ${r.account}`
 
-  return `This project's Chrome is paired with Claude account ${right}, but this session is on ${now}, so Claude in Chrome cannot act here. Use the codex-browser skill instead: it drives the same Chrome from any account.`
+  return `This project's Chrome is paired with Claude account ${right}, but this session is on ${now}, so Claude in Chrome cannot act here. Use the project's agent Chrome instead: the chrome-devtools MCP tools drive it, logged in, from any Claude account (the session-start Browser line names it).`
 }
 
 /**
  * One footer label off the terminal (its status line names the account and Chrome):
  * the account and browser. None on a mismatch: that only stops Claude in Chrome,
- * the guard above already tells the model, and codex-browser drives the same Chrome.
+ * the guard above already tells the model, and the agent Chrome works from any account.
  */
 function modeLabel(r: BrowserRoute | null, surface: string): string | null {
   if (r === null || r.mismatch || surface === 'terminal') return null

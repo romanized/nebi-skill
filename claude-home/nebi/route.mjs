@@ -8,16 +8,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { accountForConfigDir, readAccounts } from './account-registry.mjs';
 
-const ACCOUNTS = ['a', 'b'];
-
-/** "a" for the default ~/.claude, "b" for ~/.claude-max2, null for any other config dir. */
-export function currentAccount(env = process.env, home = os.homedir()) {
-  const dir = env?.CLAUDE_CONFIG_DIR;
-  if (!dir) return 'a';
-  if (dir.includes('.claude-max2')) return 'b';
-  const expanded = dir === '~' || dir.startsWith('~/') ? path.join(home, dir.slice(1)) : dir;
-  return path.resolve(expanded) === path.resolve(home, '.claude') ? 'a' : null;
+/** The account CLAUDE_CONFIG_DIR runs on (account-registry.mjs): "a" for the default ~/.claude, "b" for ~/.claude-max2, null for a folder no account uses. */
+export function currentAccount(env = process.env, home = os.homedir(), accounts = readAccounts(home)) {
+  return accountForConfigDir(env?.CLAUDE_CONFIG_DIR, { home, accounts });
 }
 
 function readJson(file) {
@@ -58,12 +53,14 @@ function browserOf(entry) {
  */
 export function resolveRoute({ cwd, env = process.env, home = os.homedir() } = {}) {
   try {
-    const account = currentAccount(env, home);
+    const accounts = readAccounts(home);
+    const account = currentAccount(env, home, accounts);
     const root = typeof cwd === 'string' && cwd ? gitRoot(cwd) : null;
     const project = root ? readJson(path.join(root, '.claude', 'browser.json')) : null;
     const fromProject = browserOf(project);
     if (fromProject) {
-      const claudeAccount = ACCOUNTS.includes(project.claudeAccount) ? project.claudeAccount : null;
+      const named = project.claudeAccount;
+      const claudeAccount = typeof named === 'string' && Object.hasOwn(accounts, named) ? named : null;
       return { ...fromProject, claudeAccount, account, source: 'project', mismatch: claudeAccount !== null && claudeAccount !== account };
     }
     if (!account) return null;

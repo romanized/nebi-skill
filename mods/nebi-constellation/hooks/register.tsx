@@ -20,6 +20,7 @@ import type { EngineInterface, PluginOptions, Register, Timer } from 'claude-cod
 
 import type { BrowserRoute, ClaudeAccount, Peer, PeerRoute } from '../types'
 import { clashLabel, merge, parseBeacon, parseHold, peerRoute, routeKey, sessionsText, toastText, waitingLabel } from './peers'
+import { type Accounts, accountsFrom, REGISTRY } from './accounts'
 import { accountRoute, beaconBrowser, currentAccount, gitRootCandidates, joinPath, parseObject, projectRoute } from './route'
 
 const NAME = 'nebi-constellation'
@@ -68,10 +69,10 @@ async function gitRootOf($: EngineInterface, cwd: string): Promise<string | null
 
 // route.mjs resolveRoute, step for step, for a session on `account`: the
 // project file at the git root wins, else that account's default, else none.
-async function resolveRoute($: EngineInterface, cwd: string, account: ClaudeAccount | null, home: string | undefined) {
+async function resolveRoute($: EngineInterface, cwd: string, account: ClaudeAccount | null, accounts: Accounts, home: string | undefined) {
   try {
     const root = cwd ? await gitRootOf($, cwd) : null
-    const fromProject = projectRoute(root === null ? null : await readObject($, joinPath(root, '.claude/browser.json')), account)
+    const fromProject = projectRoute(root === null ? null : await readObject($, joinPath(root, '.claude/browser.json')), account, accounts)
     if (fromProject !== null) return fromProject
     if (account === null || !home) return null
 
@@ -82,10 +83,10 @@ async function resolveRoute($: EngineInterface, cwd: string, account: ClaudeAcco
 }
 
 // A route's Chrome as drawn, once per account and folder in a scan.
-async function routeFor($: EngineInterface, cwd: string, account: ClaudeAccount | null, home: string | undefined, cache: Map<string, PeerRoute | null>) {
+async function routeFor($: EngineInterface, cwd: string, account: ClaudeAccount | null, accounts: Accounts, home: string | undefined, cache: Map<string, PeerRoute | null>) {
   const key = routeKey(account, cwd)
   if (!cache.has(key)) {
-    const found: BrowserRoute | null = await resolveRoute($, cwd, account, home)
+    const found: BrowserRoute | null = await resolveRoute($, cwd, account, accounts, home)
     cache.set(key, peerRoute(beaconBrowser(found)))
   }
 
@@ -116,10 +117,11 @@ async function scan($: EngineInterface): Promise<Scan> {
   const pick = (isHold: boolean) => found.flatMap(f => (f?.isHold === isHold && f.peer ? [f.peer] : []))
   const peers = merge(pick(false), pick(true))
   const cwd = await $.session.cwd().catch(() => '')
-  const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined), home, cwd || '/')
-  const ownRoute = await routeFor($, cwd, account, home, routes)
+  const accounts = accountsFrom(home ? await readObject($, joinPath(home, REGISTRY)) : null)
+  const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined), home, cwd || '/', accounts)
+  const ownRoute = await routeFor($, cwd, account, accounts, home, routes)
   // A peer's own beacon names its browser; its folder's route is /sessions' fallback.
-  for (const p of peers) if (!p.browser) await routeFor($, p.cwd, p.account, home, routes)
+  for (const p of peers) if (!p.browser) await routeFor($, p.cwd, p.account, accounts, home, routes)
 
   return { peers, routes, own: ownRoute, at }
 }

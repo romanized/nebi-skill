@@ -1,5 +1,6 @@
 // Which Chrome and which Claude account a project uses (CONTRACT, Route).
-export type ClaudeAccount = 'a' | 'b'
+// An account id from ~/.agents/nebi/accounts.json ("a", "b", "c", …; hooks/accounts.ts).
+export type ClaudeAccount = string
 
 export type BrowserRoute = {
   // Each browser field is the file's non-empty string, else null (route.mjs);

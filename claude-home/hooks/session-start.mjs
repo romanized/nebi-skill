@@ -8,7 +8,6 @@ import { EVAL_RUN, HARNESS, HARNESS_HOME, PLUGIN_SIDECALL } from './runtime.mjs'
 import { observe, show } from '../nebi/context.mjs';
 import { recentComplaints } from './feedback-capture.mjs';
 
-const LAUNCHER = { a: 'claude-nebi', b: 'claude-omer' };
 // Route files can sit in a cloned repository: keep their values to one short plain line.
 const plain = (value, max = 60) => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -38,6 +37,7 @@ async function browserLines(cwd) {
   }
   try {
     const { resolveRoute } = await import('../nebi/route.mjs');
+    const { launchersById, readAccounts } = await import('../nebi/account-registry.mjs');
     const route = resolveRoute({ cwd });
     if (!route?.deviceId) return lines;
     const account = route.claudeAccount ?? route.account;
@@ -50,7 +50,7 @@ async function browserLines(cwd) {
     lines.push(`Browser: ${where}. ${use} Don't ask which browser to use.`);
     if (route.mismatch) {
       const now = route.account ? `account ${route.account}` : 'an unknown account';
-      lines.push(`Account mismatch: this project runs on Claude account ${route.claudeAccount}, but this session is on ${now}. Do no browser work; tell Nebi to restart it with ${LAUNCHER[route.claudeAccount]}.`);
+      lines.push(`Account mismatch: this project runs on Claude account ${route.claudeAccount}, but this session is on ${now}. Do no browser work; tell Nebi to restart it with ${launchersById(readAccounts())[route.claudeAccount]}.`);
     }
   } catch { /* no route reader: the agent line stands alone */ }
   return lines;

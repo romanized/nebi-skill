@@ -1,7 +1,7 @@
 // Nebi Session Guard: agents never open a terminal, a Ghostty window or tab, or
 // an interactive Claude session that Nebi did not ask for. A Bash call that
 // would (term.mjs, `open -a Ghostty`, osascript aimed at a terminal app,
-// `ghostty +new-window`, an interactive claude or claude-nebi/omer/a/b/profile)
+// `ghostty +new-window`, an interactive claude or any claude-* launcher)
 // runs only in a turn his own prompt (typed, or over Remote Control) asked for
 // a terminal, tab, window, split or session. Peer and notification turns never
 // count, and sub-agents are always stopped. `claude -p` and the launcher's
@@ -11,6 +11,7 @@
 // when he asks in that message; otherwise hand him a paste-ready prompt).
 import type { EngineInterface, Register } from 'claude-code'
 
+import { accountsFromText, accountWords, REGISTRY } from './accounts'
 import { asksForSession, opensSession } from './classify'
 
 const PLUGIN = 'nebi-session-guard'
@@ -24,6 +25,8 @@ let isKilled: boolean | undefined
 // Whether the prompt that started this turn (or one Nebi typed into it) asked for a terminal.
 // A module variable on purpose: after a reload it starts false, which only denies.
 let isAsked = false
+// What claude-profile takes for an account, from ~/.agents/nebi/accounts.json, read once per module load.
+let accountWordsRead: Promise<ReadonlySet<string>> | undefined
 
 export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
@@ -44,11 +47,25 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     if (e.tool !== 'Bash') return next(e)
     if (await killed($)) return next(e)
-    if (opensSession(String(e.command ?? '')) === null) return next(e)
+    if (opensSession(String(e.command ?? ''), await profileWords($)) === null) return next(e)
     if (e.agentId !== undefined) return { deny: SUBAGENT_DENY }
 
     return isAsked ? next(e) : { deny: MAIN_DENY }
   })
+}
+
+/** accountWords of the registry; the built-in accounts' when it is missing or unreadable. */
+function profileWords($: EngineInterface): Promise<ReadonlySet<string>> {
+  accountWordsRead ??= (async () => {
+    const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
+    const registry = `${home}/${REGISTRY}`
+    const isListed = home !== '' && (await $.fs.exists(registry).catch(() => false))
+    const text = isListed ? await $.fs.read(registry).catch(() => null) : null
+
+    return accountWords(accountsFromText(typeof text === 'string' ? text : null))
+  })()
+
+  return accountWordsRead
 }
 
 async function killed($: EngineInterface): Promise<boolean> {

@@ -22,9 +22,12 @@ import {
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { accountsByFolder, launchersById, readAccounts } from './account-registry.mjs'
 
-export const ACCOUNTS = { '.claude': 'a', '.claude-max2': 'b', '.claude-team': 'c', '.claude-team2': 'd' }
-export const LAUNCHERS = { a: 'claude-nebi', b: 'claude-omer', c: 'claude-team', d: 'claude-team2' }
+// Config folder to account and account to launcher, from ~/.agents/nebi/accounts.json (account-registry.mjs).
+const REGISTRY = readAccounts(homedir())
+export const ACCOUNTS = accountsByFolder(REGISTRY)
+export const LAUNCHERS = launchersById(REGISTRY)
 export const LABEL = 'com.nebi.reaper'
 // 12 h, not 3: Nebi found 3 h closed sessions he still meant to come back to (2026-12-01).
 export const DEFAULTS = { idleHours: 12, fleetIdleHours: 24, studioIdleMin: 30 }

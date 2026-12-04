@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { accountsFromText, accountWords } from '../hooks/accounts'
 import { asksForSession, opensSession } from '../hooks/classify'
 
 const CWD = '/Users/nebi/Documents/GitHub/nebi-skill'
@@ -63,6 +64,18 @@ const COMMANDS: readonly [string, boolean][] = [
   ['claude-omer -p "hi"', false],
   ['claude-profile omer plugin list', false],
   ['claude-nebi auth status', false],
+  // every account's launcher, and any claude-* the registry does not name yet
+  ['claude-team', true],
+  ['cd ~/Documents/GitHub/shop && claude-team2 "go"', true],
+  ['claude-work', true],
+  ['~/.local/bin/claude-team3 --model opus', true],
+  ['claude-profile team', true],
+  ['claude-profile team2 mcp list', false],
+  ['claude-profile d auth status', false],
+  ['claude-team2 -p "hi"', false],
+  ['claude-team mcp list', false],
+  ['claude-accounts status', false],
+  ['claude-accounts add e --launcher claude-work --config-dir ~/.claude-work --dry-run', false],
   ['open https://example.com', false],
   ['open index.html', false],
   ['open .', false],
@@ -102,6 +115,7 @@ const PROMPTS: readonly [string, boolean][] = [
   ['open a new terminal for cnlsneakers', true],
   ['can you start a session in karpet24', true],
   ['launch claude-omer in the shop folder', true],
+  ['start claude-team2 in the shop folder', true],
   ['open it in a new tab', true],
   ['split the window to the right', true],
   ['spin up another claude for the audit', true],
@@ -113,9 +127,13 @@ const PROMPTS: readonly [string, boolean][] = [
 ]
 
 const ok = () => ({ result: 'ran' }) as any
+const REGISTRY = '/Users/nebi/.agents/nebi/accounts.json'
+const WORK = JSON.stringify({ accounts: { a: { launcher: 'claude-nebi', configDir: null }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } } })
 
-function engine(on: On, dropping = '') {
+function engine(on: On, dropping = '', files: Record<string, string> = {}) {
   mock.env(on, { HOME: '/Users/nebi' })
+  on('fs.exists', (_, e) => ({ value: e.path in files }))
+  on('fs.read', (_, e) => (files[e.path] === undefined ? { deny: 'ENOENT' } : { value: files[e.path] }) as any)
   const seen = { ran: [] as string[] }
   on('session.start', (_, e) => ({ cwd: e.cwd }) as any)
   on('session.cwd', () => ({ value: CWD }))
@@ -137,6 +155,16 @@ const bash = (command: string, agentId?: string) => ({ tool: 'Bash', command, ..
 describe('nebi-session-guard', () => {
   test(`the classifier knows what opens a terminal or session (${COMMANDS.length} cases)`, () => {
     for (const [command, opens] of COMMANDS) expect(opensSession(command) !== null, command).toBe(opens)
+  })
+
+  test('claude-profile takes the account words of the registry it is given', () => {
+    const words = accountWords(accountsFromText(WORK))
+    expect(opensSession('claude-profile work mcp list', words)).toBeNull()
+    expect(opensSession('claude-profile e', words)).toBe('an interactive claude-profile')
+    // Without that registry, "work" is no account word, so the call reads as a session and is caught.
+    expect(opensSession('claude-profile work mcp list')).toBe('an interactive claude-profile')
+    // A broken registry falls back to the built-in accounts.
+    expect(opensSession('claude-profile team2 mcp list', accountWords(accountsFromText('{ "accounts": ')))).toBeNull()
   })
 
   test(`a prompt asks for a terminal only with an opening word next to a terminal word (${PROMPTS.length} cases)`, () => {
@@ -228,6 +256,17 @@ describe('nebi-session-guard', () => {
       }
       expect(await $.tool.call({ tool: 'Read', file_path: '/Users/nebi/.claude/nebi/term.mjs' } as any)).toMatchObject({ result: 'ran' })
       expect(seen.ran).toEqual(['claude -p "summarize"', 'claude plugin validate mods/nebi-session-guard', 'claude-omer mcp list', 'open https://example.com', 'Read'])
+    })
+
+    test(`the hook reads the registry: a new account's admin call runs, its session and an unknown launcher do not, on ${surface}`, async ($, on) => {
+      const seen = engine(on, '', { [REGISTRY]: WORK })
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+
+      expect(await $.tool.call(bash('claude-profile work mcp list'))).toMatchObject({ result: 'ran' })
+      for (const command of ['claude-profile work', 'claude-work', 'claude-team2', 'claude-brand-new "go"']) {
+        expect((await $.tool.call(bash(command))).deny, command).toContain('paste-ready prompt')
+      }
+      expect(seen.ran).toEqual(['claude-profile work mcp list'])
     })
 
     test(`a dropped prompt leaves the earlier answer standing, on ${surface}`, async ($, on) => {

@@ -9,6 +9,8 @@ const CWD = '/Users/nebi/Documents/GitHub/shop'
 // macOS's per-user temp folder, as $TMPDIR spells it.
 const TMPDIR = '/var/folders/x8/abc123/T/'
 const HOLD_FILE = '/Users/nebi/.claude/nebi/beacons/sess-1.hold.json'
+const REGISTRY = '/Users/nebi/.agents/nebi/accounts.json'
+const WORK = JSON.stringify({ accounts: { a: { launcher: 'claude-nebi', configDir: null }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } } })
 const CARRY_ON = "Nebi didn't answer in 10 min. Skip this step, carry on with the rest, and put the exact command in your ❓ line."
 
 // [tool, input, the rule it breaks or null when it runs]
@@ -183,9 +185,12 @@ const PANE_PROPS = {
 const BAND_PROPS = { hasSurvey: false, isWorking: true, maxRows: 12, bodyColumns: 120, scroll: { offset: 0, bodyRows: 12 }, view: {} }
 
 /** The engine beneath the plugin: a session, a clock, a shell, and the pane calls. */
-function engine(on: On, isPlaced = true) {
+function engine(on: On, isPlaced = true, env: Record<string, string> = {}, files: Record<string, string> = {}) {
   const clock = mock.clock(on, { now: 1_000_000 })
-  mock.env(on, { HOME: '/Users/nebi', TMPDIR })
+  mock.env(on, { HOME: '/Users/nebi', TMPDIR, ...env })
+  // Only the registry is asked for; every other path stays the engine's.
+  on('fs.exists', (_, e, next) => (e.path === REGISTRY ? { value: REGISTRY in files } : next(e)))
+  on('fs.read', (_, e, next) => (e.path !== REGISTRY ? next(e) : files[REGISTRY] === undefined ? { deny: 'ENOENT' } : { value: files[REGISTRY] }) as any)
   const seen = {
     opened: 0,
     closed: 0,
@@ -703,6 +708,28 @@ describe('nebi-red-button', () => {
       await band.unmount()
     })
 
+    // [CLAUDE_CONFIG_DIR, the registry's text or none, the hold file's account]
+    const ACCOUNT_CASES: [string, string | undefined, string | null][] = [
+      ['/Users/nebi/.claude-team2', undefined, 'd'],
+      ['/Users/nebi/.claude-work', undefined, null],
+      ['/Users/nebi/.claude-work', WORK, 'e'],
+      ['/Users/nebi/.claude-team2', '{ "accounts": ', 'd'],
+    ]
+    for (const [configDir, registry, account] of ACCOUNT_CASES) {
+      test(`the hold file names account ${account} for ${configDir}${registry === undefined ? '' : registry === WORK ? ' with a registry' : ' with a broken registry'}, on ${surface}`, async ($, on) => {
+        const { clock, seen } = engine(on, true, { CLAUDE_CONFIG_DIR: configDir }, registry === undefined ? {} : { [REGISTRY]: registry })
+        await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+        const band = await mountBand($, MAIN_SCREEN)
+        const held = $.tool.call(bash('git reset --hard HEAD~1'))
+        await clock.settle()
+        expect(JSON.parse(seen.writes[0]?.text ?? '{}').account).toBe(account)
+        await band.press({ key: 'block' })
+        await clock.advance(250)
+        await held
+        await band.unmount()
+      })
+    }
+
     test(`after 10 minutes with no answer the call is denied with carry on, on ${surface}`, { timeoutMs: 60_000 }, async ($, on) => {
       const { clock, seen } = engine(on)
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
@@ -892,6 +919,10 @@ function fakeEngine() {
     fs: {
       write: async (path: string) => {
         fake.writes.push(path)
+      },
+      exists: async () => false,
+      read: async () => {
+        throw new Error('ENOENT')
       },
     },
     process: {

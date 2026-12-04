@@ -22,6 +22,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import type { RedButtonChoice, RedButtonHold } from '../types'
+import { accountInFolder, accountsFromText, lastPart, mainAccount, REGISTRY } from './accounts'
 import { RULES, classifyCall, clean } from './classify'
 import type { Probe, Risk } from './classify'
 
@@ -258,6 +259,17 @@ async function holdPath($: EngineInterface): Promise<string | null> {
   return home ? `${home}/.claude/nebi/beacons/${await $.session.id()}.hold.json` : null
 }
 
+/** The account this session runs on (hooks/accounts.ts): the default for ~/.claude, else the one whose config folder has that name. */
+async function accountOf($: EngineInterface, configDir: string, home: string): Promise<string | null> {
+  const registry = `${home}/${REGISTRY}`
+  const isListed = home !== '' && (await $.fs.exists(registry).catch(() => false))
+  const text = isListed ? await $.fs.read(registry).catch(() => null) : null
+  const accounts = accountsFromText(typeof text === 'string' ? text : null)
+  if (configDir === '' || configDir === `${home}/.claude` || configDir === '~/.claude') return mainAccount(accounts)
+
+  return accountInFolder(lastPart(configDir), accounts)
+}
+
 /** Writes the CONTRACT hold file; returns its path for the cleanup even when the write failed. */
 async function writeHoldFile($: EngineInterface, risk: Risk): Promise<string | null> {
   const file = await holdPath($).catch(() => null)
@@ -266,7 +278,7 @@ async function writeHoldFile($: EngineInterface, risk: Risk): Promise<string | n
     const cwd = await $.session.cwd()
     const configDir = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? ''
     const home = (await $.env.get('HOME')) ?? ''
-    const account = configDir === '' || configDir === `${home}/.claude` || configDir === '~/.claude' ? 'a' : configDir.includes('.claude-max2') ? 'b' : null
+    const account = await accountOf($, configDir, home)
     const body = {
       version: 1,
       sessionId: await $.session.id(),

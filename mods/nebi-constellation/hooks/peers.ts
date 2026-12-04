@@ -2,6 +2,8 @@
 // few words drawn about them out. No `$` here, so the tests drive it directly.
 import type { Peer, PeerKind, PeerRoute } from '../types'
 
+import { isAccountId } from './accounts'
+
 export const MOD_STALE_MS = 90_000
 export const HOOK_STALE_MS = 12 * 60 * 60 * 1000
 export const HOLD_STALE_MS = 15 * 60 * 1000
@@ -70,7 +72,7 @@ const basename = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
-const account = (value: unknown) => (value === 'a' || value === 'b' ? value : null)
+const account = (value: unknown) => (isAccountId(value) ? value : null)
 const project = (data: Record<string, unknown>) =>
   clean(basename(typeof data.cwd === 'string' ? data.cwd : ''), 40) || clean(data.project, 40) || 'session'
 

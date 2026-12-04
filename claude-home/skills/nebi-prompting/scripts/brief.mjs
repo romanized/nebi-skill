@@ -24,9 +24,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { identify, show, STORE } from '../../../nebi/context.mjs';
+import { accountsByFolder, launchersById, readAccounts } from '../../../nebi/account-registry.mjs';
 
-const LAUNCHERS = { a: 'claude-nebi', b: 'claude-omer', c: 'claude-team', d: 'claude-team2' };
-const CONFIG_DIRS = { '.claude': 'a', '.claude-max2': 'b', '.claude-team': 'c', '.claude-team2': 'd' };
 const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 const REVIEW_TOOLS = 'Read,Grep,Glob';
 
@@ -96,12 +95,15 @@ export function save(options, text) {
 }
 
 function account(checkout, env = process.env) {
+  const accounts = readAccounts();
+  const launchers = launchersById(accounts);
   try {
     const key = JSON.parse(fs.readFileSync(path.join(checkout, '.claude', 'browser.json'), 'utf8')).claudeAccount;
-    if (LAUNCHERS[key]) return LAUNCHERS[key];
+    if (Object.hasOwn(launchers, key)) return launchers[key];
   } catch { /* no project account: fall back to the current session's */ }
   const configDir = env.CLAUDE_CONFIG_DIR ? path.basename(env.CLAUDE_CONFIG_DIR) : '.claude';
-  return LAUNCHERS[CONFIG_DIRS[configDir]] || 'claude';
+  const folders = accountsByFolder(accounts);
+  return Object.hasOwn(folders, configDir) ? launchers[folders[configDir]] : 'claude';
 }
 
 /** Settings from the brief's `Run:` header line: model=, effort=, ultracode=yes|no, launcher=. */

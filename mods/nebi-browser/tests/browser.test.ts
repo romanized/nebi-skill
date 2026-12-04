@@ -19,7 +19,7 @@ const RS_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const MAIN = { label: 'Main Chrome', chromeProfile: 'Default', deviceId: MAIN_ID }
 const RS = { label: 'RapidSneakers Chrome', chromeProfile: 'Profile 3', deviceId: RS_ID }
 
-const USE_CODEX_BROWSER = 'Use the codex-browser skill instead'
+const USE_AGENT_CHROME = "Use the project's agent Chrome instead"
 const ASK_NEBI = 'Stop and ask Nebi to open that Chrome'
 const ASK_SWITCH = ' If Nebi wants another browser, ask him in one plain sentence: his reply lets you switch.'
 
@@ -242,13 +242,13 @@ describe('nebi-browser', () => {
       expect(await $.tool.call(chrome('list_connected_browsers'))).toMatchObject({ result: expect.any(String) })
       const first = await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' }))
       expect(first).toEqual({
-        deny: "This project's Chrome is paired with Claude account b, but this session is on account a, so Claude in Chrome cannot act here. Use the codex-browser skill instead: it drives the same Chrome from any account.",
+        deny: "This project's Chrome is paired with Claude account b, but this session is on account a, so Claude in Chrome cannot act here. Use the project's agent Chrome instead: the chrome-devtools MCP tools drive it, logged in, from any Claude account (the session-start Browser line names it).",
       })
       // Retries and sub-agents stay stopped until his next own prompt.
-      expect(await $.tool.call(chrome('computer', { action: 'screenshot' }))).toMatchObject({ deny: expect.stringContaining(USE_CODEX_BROWSER) })
-      expect(await $.tool.call({ ...chrome('find', { query: 'orders' }), agentId: 'scout-1' })).toMatchObject({ deny: expect.stringContaining(USE_CODEX_BROWSER) })
+      expect(await $.tool.call(chrome('computer', { action: 'screenshot' }))).toMatchObject({ deny: expect.stringContaining(USE_AGENT_CHROME) })
+      expect(await $.tool.call({ ...chrome('find', { query: 'orders' }), agentId: 'scout-1' })).toMatchObject({ deny: expect.stringContaining(USE_AGENT_CHROME) })
       await $.prompt.submit(say('a peer says hi', 'peer'))
-      expect(await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' }))).toMatchObject({ deny: expect.stringContaining(USE_CODEX_BROWSER) })
+      expect(await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' }))).toMatchObject({ deny: expect.stringContaining(USE_AGENT_CHROME) })
 
       await $.prompt.submit(say('fine, carry on in this one'))
       isRan(await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' })))
@@ -370,7 +370,7 @@ describe('nebi-browser', () => {
       const listed = await $.tool.call(chrome('list_connected_browsers'))
       expect(listed).toMatchObject({ result: expect.any(String) })
       expect((listed as any).context).toBeUndefined()
-      expect(await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' }))).toMatchObject({ deny: expect.stringContaining(USE_CODEX_BROWSER) })
+      expect(await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' }))).toMatchObject({ deny: expect.stringContaining(USE_AGENT_CHROME) })
 
       world.files[`${SHOP}/.claude/browser.json`] = JSON.stringify({ label: 'Shop Chrome' })
       await start($, world)

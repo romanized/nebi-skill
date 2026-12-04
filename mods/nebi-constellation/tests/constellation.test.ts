@@ -166,6 +166,10 @@ describe('nebi-constellation', () => {
 
     // browserActiveAt counts from a v2 beacon only.
     expect(parseBeacon(JSON.stringify(v2(SITE, '/x', 'working', T0, { browserActiveAt: T0 - MIN })), SITE, T0)?.activeAt).toBe(T0 - MIN)
+    // Any registry account id passes (the team accounts c and d, an added one); anything else is no account.
+    for (const [account, want] of [['c', 'c'], ['team3', 'team3'], ['B', null], ['\x1b[31mc', null], [7, null]] as const) {
+      expect(parseBeacon(JSON.stringify(v2(SITE, '/x', 'working', T0, { account })), SITE, T0)?.account, String(account)).toBe(want)
+    }
     expect(parseBeacon(JSON.stringify(v1(SITE, '/x', 'working', T0, { browser: MAIN, browserActiveAt: T0 - MIN })), SITE, T0)?.activeAt).toBeNull()
     expect(parseBeacon(JSON.stringify(v2(SITE, '/x', 'working', T0, { browserActiveAt: 'soon' })), SITE, T0)?.activeAt).toBeNull()
 

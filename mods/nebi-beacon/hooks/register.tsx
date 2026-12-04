@@ -28,6 +28,7 @@ import type { EngineInterface, Register, RenderElement, Timer } from 'claude-cod
 import type { BeaconFile, BeaconKind, BrowserRoute, Route, TurnState } from '../types'
 import { cellWidth, clean, fitRow, originNote, peerName, stepEnd, waitText } from './parts'
 import type { StepOutcome } from './parts'
+import { accountsFrom, REGISTRY } from './accounts'
 import { accountRoute, beaconBrowser, currentAccount, gitRootCandidates, joinPath, parseObject, projectRoute } from './route'
 
 const turn = atom({ plugin: 'nebi-beacon', key: 'turn' } as const, null, { shape: 'v3' })
@@ -99,11 +100,12 @@ async function gitRootOf($: EngineInterface, cwd: string): Promise<string | null
 // wins, else the current account's default, else no route. Read fresh on
 // every write, as the status line does, so a new browser.json counts at once.
 async function routeOf($: EngineInterface, cwd: string, home: string): Promise<Route> {
-  const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined), home, cwd || '/')
+  const accounts = accountsFrom(await readObject($, joinPath(home, REGISTRY)))
+  const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined), home, cwd || '/', accounts)
   let found: BrowserRoute | null = null
   try {
     const root = cwd ? await gitRootOf($, cwd) : null
-    found = projectRoute(root === null ? null : await readObject($, joinPath(root, '.claude/browser.json')), account)
+    found = projectRoute(root === null ? null : await readObject($, joinPath(root, '.claude/browser.json')), account, accounts)
     if (found === null && account !== null) {
       found = accountRoute(await readObject($, joinPath(home, '.claude/nebi/browsers.json')), account)
     }
