@@ -360,6 +360,62 @@ test('fill and fill-otp drive a real headless Chrome', { skip: !chromeDrivesPage
   assert.equal((await until(() => submissions.find((s) => s.form === 'otp'), 'otp submit')).code, '287082');
   await close(page);
 
+  // The guard in a real browser: a login form on another host is refused even when the
+  // session names its tab, and nothing is typed into it.
+  const otherSite = site.replace('127.0.0.1', 'localhost');
+  const other = await (await fetch(`${devtools}/json/new?${otherSite}/single`, { method: 'PUT' })).json();
+  await until(async () => (await (await fetch(`${devtools}/json/list`)).json()).some((t) => t.id === other.id && t.url.startsWith(otherSite)), 'the localhost tab');
+  result = await runAsync(dir, ['fill', 'local', '--port', port, '--tab', other.id, '--submit']);
+  assert.equal(result.status, 2);
+  assert.equal(result.stderr, `vault: refusing to fill ${otherSite} for local: not 127.0.0.1\n`);
+  assert.equal(submissions.filter((s) => s.form === 'single').length, 1, 'the refused form was never submitted');
+
+  // Passkeys (prototype) on the localhost tab (WebAuthn takes no IP address as rpId). The
+  // vault holds a virtual authenticator while it waits; a second DevTools session plays
+  // the agent's click, as the chrome-devtools MCP would.
+  ok(dir, ['add', 'pk', '--domain', 'localhost', '--username', 'agent@example.com'], { input: 'pw\n' });
+  const pageEval = (expression) => new Promise((resolveEval, reject) => {
+    const socket = new WebSocket(other.webSocketDebuggerUrl);
+    socket.onerror = () => reject(new Error('cannot reach the tab'));
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, userGesture: true, awaitPromise: true, returnByValue: true } }));
+    socket.onmessage = (event) => { const m = JSON.parse(event.data); if (m.id === 1) { socket.close(); resolveEval(m.result?.result?.value); } };
+  });
+  const waiting = (args) => {
+    const child = spawn(process.execPath, [vault, ...args, '--port', port, '--tab', other.id, '--wait', '20'], { cwd: temp, env: envFor(dir) });
+    let stdout = '', stderr = '';
+    child.stderr.on('data', (d) => { stderr += d; });
+    const ready = new Promise((resolveReady) => child.stdout.on('data', (d) => { stdout += d; if (stdout.includes('\n')) resolveReady(JSON.parse(stdout.split('\n')[0])); }));
+    const done = new Promise((resolveDone) => child.on('close', (status) => resolveDone({ status, stdout, stderr })));
+    return { ready, done };
+  };
+  const create = `navigator.credentials.create({ publicKey: { challenge: new Uint8Array(16), rp: { id: 'localhost', name: 'Test' }, user: { id: new Uint8Array([7]), name: 'agent', displayName: 'Agent' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, timeout: 5000 } }).then(() => 'created', (e) => e.name)`;
+  const signIn = `navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'localhost', userVerification: 'required', timeout: 3000 } }).then(() => 'signed in', (e) => e.name)`;
+  const secretsFile = path.join(dir, 'vault-secrets.test.json');
+  const storedPasskey = () => JSON.parse(JSON.parse(fs.readFileSync(secretsFile, 'utf8'))['pk:passkey']);
+
+  let held = waiting(['passkey', 'pk', '--register']);
+  assert.deepEqual(await held.ready, { id: 'pk', page: `${otherSite}/single`, waiting: 'register', seconds: 20 });
+  assert.equal(await pageEval(create), 'created');
+  result = await held.done;
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim().split('\n').at(-1)), { id: 'pk', passkey: 'registered', rpId: 'localhost' });
+  const registered = storedPasskey();
+  assert.equal(registered.rpId, 'localhost');
+  assert.ok(registered.privateKey && !result.stdout.includes(registered.privateKey), 'the private key is stored, never printed');
+  assert.equal(JSON.parse(ok(dir, ['get', 'pk'])).passkey, true);
+
+  // Once the command has gone, the page has no passkey to use.
+  assert.equal(await pageEval(signIn), 'NotAllowedError');
+
+  held = waiting(['passkey', 'pk']);
+  assert.equal((await held.ready).waiting, 'sign in');
+  assert.equal(await pageEval(signIn), 'signed in');
+  result = await held.done;
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim().split('\n').at(-1)), { id: 'pk', passkey: 'used', rpId: 'localhost' });
+  assert.ok(storedPasskey().signCount > registered.signCount, 'the raised signature counter is kept');
+  await close(other);
+
   // The port also comes from NEBI_AGENT_CHROME_PORT; a dead port is a clean "not found".
   const dead = await runAsync(dir, ['fill', 'local'], { NEBI_AGENT_CHROME_PORT: '1' });
   assert.equal(dead.status, 2);
@@ -586,11 +642,13 @@ test('without NEBI_VAULT_BACKEND the login Keychain is used, and a miss is one c
   oneLine(totpDefault);
 });
 
-// A minimal Chrome DevTools stub: /json/list over HTTP plus a WebSocket endpoint that
-// answers Runtime.evaluate, so fill/fill-otp run end to end without a real browser.
+// A minimal Chrome DevTools stub: /json/list over HTTP plus a WebSocket endpoint per
+// target that answers Page.getFrameTree (the target's URL, or state.frameUrl to fake a
+// navigation), Page.createIsolatedWorld and Runtime.evaluate, so the fill commands run
+// end to end without a real browser. state.calls records which tab got which call.
 async function devtoolsStub(t) {
   const { createHash } = await import('node:crypto');
-  const state = { targets: [], reply: { filled: [], submitted: false }, expressions: [] };
+  const state = { targets: [], reply: { filled: [], submitted: false }, expressions: [], calls: [], frameUrl: null };
   const sockets = new Set();
   const server = http.createServer((req, res) => {
     if (req.url === '/json/list') {
@@ -599,6 +657,7 @@ async function devtoolsStub(t) {
     } else { res.writeHead(404); res.end(); }
   });
   server.on('upgrade', (req, socket, head) => {
+    const targetId = req.url.split('/').pop();
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
@@ -622,11 +681,21 @@ async function devtoolsStub(t) {
         if (opcode === 0x8) { socket.end(); return; }
         if (opcode !== 0x1) continue;
         const message = JSON.parse(payload.toString('utf8'));
-        state.expressions.push(message.params.expression);
-        const value = typeof state.reply === 'function' ? state.reply(message) : state.reply;
-        const body = value instanceof Error
-          ? { id: message.id, error: { message: value.message } }
-          : { id: message.id, result: { result: { value } } };
+        state.calls.push({ target: targetId, method: message.method, params: message.params });
+        let result;
+        if (message.method === 'Page.getFrameTree') {
+          const url = state.frameUrl ?? state.targets.find((target) => target.id === targetId)?.url ?? 'about:blank';
+          result = { frameTree: { frame: { id: `frame-${targetId}`, url } } };
+        } else if (message.method === 'Page.createIsolatedWorld') {
+          result = { executionContextId: 7 };
+        } else {
+          state.expressions.push(message.params.expression);
+          const value = typeof state.reply === 'function' ? state.reply(message) : state.reply;
+          result = value instanceof Error ? value : { result: { value } };
+        }
+        const body = result instanceof Error
+          ? { id: message.id, error: { message: result.message } }
+          : { id: message.id, result };
         const data = Buffer.from(JSON.stringify(body));
         const header = data.length < 126 ? Buffer.from([0x81, data.length]) : Buffer.from([0x81, 126, data.length >> 8, data.length & 0xff]);
         socket.write(Buffer.concat([header, data]));
@@ -644,7 +713,7 @@ test('fill and fill-otp against a stubbed DevTools endpoint: no page, http refus
   const dir = home();
   ok(dir, ['add', 'web', '--domain', 'example.com', '--username', 'agent@example.com', '--totp'], { input: `hunter2 "quoted"\n${RFC_SECRET}\n` });
   const stub = await devtoolsStub(t);
-  const page = (url, ws) => ({ type: 'page', url, webSocketDebuggerUrl: ws });
+  const page = (url, { id = 'T1', port = stub.port } = {}) => ({ id, type: 'page', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${id}` });
   const env = { NEBI_VAULT_NOW: '59' };
   // Async spawns: the test process serves the stub, so the event loop must stay free.
   const fill = (args, extraEnv = {}) => runAsync(dir, args, { ...env, ...extraEnv });
@@ -656,11 +725,11 @@ test('fill and fill-otp against a stubbed DevTools endpoint: no page, http refus
   assert.match(r.stderr, new RegExp(`^vault: no open page in Chrome on port ${stub.port} matches web \\(example\\.com\\)\\n$`));
 
   // A matching page over plain http (not loopback) is refused before anything is evaluated.
-  stub.state.targets = [page('http://example.com/login', `ws://127.0.0.1:${stub.port}/page`)];
+  stub.state.targets = [page('http://example.com/login')];
   r = await fill(['fill', 'web', '--port', String(stub.port)]);
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^vault: refusing to fill http:\/\/example\.com: not https\n$/);
-  assert.deepEqual(stub.state.expressions, [], 'nothing was evaluated on the refused page');
+  assert.match(r.stderr, /^vault: refusing to fill http:\/\/example\.com for web: not https\n$/);
+  assert.deepEqual(stub.state.calls, [], 'the refused page was never even connected to');
 
   // A dead WebSocket behind a matching https page is a clean backend error.
   const dead = http.createServer();
@@ -669,14 +738,14 @@ test('fill and fill-otp against a stubbed DevTools endpoint: no page, http refus
   const deadPort = dead.address().port;
   dead.close();
   await once(dead, 'close');
-  stub.state.targets = [page('https://example.com/login', `ws://127.0.0.1:${deadPort}/page`)];
+  stub.state.targets = [page('https://example.com/login', { port: deadPort })];
   r = await fill(['fill', 'web', '--port', String(stub.port)]);
   assert.equal(r.status, 3);
   assert.match(r.stderr, /^vault: cannot connect to the Chrome page\n$/);
   oneLine(r);
 
   // A page-script failure surfaces as one plain line.
-  stub.state.targets = [page('https://example.com/login', `ws://127.0.0.1:${stub.port}/page`)];
+  stub.state.targets = [page('https://example.com/login')];
   stub.state.reply = () => new Error('page script blew up');
   r = await fill(['fill', 'web', '--port', String(stub.port)]);
   assert.equal(r.status, 3);
@@ -732,4 +801,211 @@ test('fill and fill-otp against a stubbed DevTools endpoint: no page, http refus
   assert.equal(r.status, 3);
   assert.match(r.stderr, /^vault: no agent Chrome set up for this folder; pass --port\n$/);
   oneLine(r);
+});
+
+test('the guard: fills go only into the login\'s own site or an exact SSO host, in an isolated world, and every refusal is logged without secrets', async (t) => {
+  const dir = home();
+  ok(dir, ['add', 'web', '--domain', 'example.com', '--sso', 'accounts.idp.test', '--username', 'agent@example.com', '--totp'], { input: `hunter2 "quoted"\n${RFC_SECRET}\n` });
+  const stub = await devtoolsStub(t);
+  const port = String(stub.port);
+  const page = (id, url) => ({ id, type: 'page', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${id}` });
+  const run = (args) => runAsync(dir, [...args, '--port', port], { NEBI_VAULT_NOW: '59' });
+  const logFile = path.join(dir, 'vault-guard.log');
+  const log = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').trim().split('\n').map((line) => { const { at, ...rest } = JSON.parse(line); assert.ok(!Number.isNaN(Date.parse(at))); return rest; }) : []);
+  const reset = (reply = { filled: ['username', 'password'], submitted: false }) => Object.assign(stub.state, { calls: [], expressions: [], frameUrl: null, reply });
+  const allowed = 'not example.com, accounts.idp.test';
+
+  // The session's tab sits on another site (say an injected page sent it there): refused
+  // before Chrome is even contacted, and logged with the origin only, never the query.
+  reset();
+  stub.state.targets = [page('EVIL', 'https://evil.test/login?token=abc'), page('GOOD', 'https://example.com/login')];
+  let r = await run(['fill', 'web', '--tab', 'EVIL']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
+  assert.deepEqual(stub.state.calls, []);
+  assert.deepEqual(log(), [{ command: 'fill', id: 'web', origin: 'https://evil.test', reason: allowed }]);
+  assert.equal(fs.statSync(logFile).mode & 0o777, 0o600);
+
+  // Without --tab an off-site tab is never a candidate; the one tab on the site is filled,
+  // and the script runs in an isolated world made for that tab's frame.
+  r = await run(['fill', 'web']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(stub.state.calls.every((call) => call.target === 'GOOD'));
+  assert.deepEqual(stub.state.calls.map((call) => call.method), ['Page.getFrameTree', 'Page.createIsolatedWorld', 'Runtime.evaluate']);
+  assert.equal(stub.state.calls[1].params.frameId, 'frame-GOOD');
+  assert.equal(stub.state.calls[2].params.contextId, 7);
+
+  // The tab navigated off-site after the tab list was read: refused before any script runs.
+  reset();
+  stub.state.frameUrl = 'https://evil.test/phish';
+  r = await run(['fill', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
+  assert.deepEqual(stub.state.calls.map((call) => call.method), ['Page.getFrameTree']);
+
+  // The script re-checks the document it is about to fill; its refusal is logged too.
+  reset({ refused: allowed, href: 'https://late.evil.test/x?code=1' });
+  r = await run(['fill-otp', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://late.evil.test for web: ${allowed}\n`);
+  assert.deepEqual(log().at(-1), { command: 'fill-otp', id: 'web', origin: 'https://late.evil.test', reason: allowed });
+
+  // That in-page check is real code, not a promise: run the script with a fake location.
+  // Off-site, plain http and a subdomain of an SSO host are refused before any fill code
+  // runs; an allowed page passes the guard and reaches the fill code (which needs a DOM).
+  const vm = await import('node:vm');
+  const script = stub.state.expressions.at(-1);
+  const at = (href) => ({ ...vm.runInNewContext(script, { location: { href }, URL }) });
+  assert.deepEqual(at('https://evil.test/x'), { refused: allowed, href: 'https://evil.test/x' });
+  assert.deepEqual(at('http://example.com/x'), { refused: 'not https', href: 'http://example.com/x' });
+  assert.deepEqual(at('https://sub.accounts.idp.test/'), { refused: allowed, href: 'https://sub.accounts.idp.test/' });
+  assert.deepEqual(at('https://idp.test/'), { refused: allowed, href: 'https://idp.test/' });
+  assert.deepEqual(at('https://example.com.evil.test/'), { refused: allowed, href: 'https://example.com.evil.test/' });
+  for (const href of ['https://accounts.idp.test/signin', 'https://login.example.com/', 'https://www.example.com/']) {
+    assert.throws(() => vm.runInNewContext(script, { location: { href }, URL }), /document is not defined/, `${href} passes the guard`);
+  }
+
+  // SSO hosts match exactly and do not resolve a login by themselves.
+  reset();
+  stub.state.targets = [page('PARENT', 'https://idp.test/'), page('SUB', 'https://x.accounts.idp.test/')];
+  r = await run(['fill', 'web']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: no open page in Chrome on port ${port} matches web (example.com, accounts.idp.test)\n`);
+  stub.state.targets.push(page('SSO', 'https://accounts.idp.test/signin?continue=x'));
+  r = await run(['fill', 'web']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { id: 'web', page: 'https://accounts.idp.test/signin', filled: ['username', 'password'], submitted: false });
+  assert.ok(stub.state.calls.every((call) => call.target === 'SSO'));
+  assert.equal((await runAsync(dir, ['get', 'accounts.idp.test'])).status, 2);
+
+  // Two tabs on the site (parallel sessions sharing one agent Chrome): never a guess.
+  reset();
+  stub.state.targets = [page('A', 'https://example.com/a?q=1'), page('B', 'https://accounts.idp.test/b'), page('C', 'https://example.com/c')];
+  r = await run(['fill', 'web']);
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, 'vault: several tabs match web: A https://example.com/a, B https://accounts.idp.test/b, C https://example.com/c; pass --tab <id or url> for this session\'s tab\n');
+  assert.deepEqual(stub.state.calls, []);
+  for (const [tab, expected] of [['B', 'B'], ['https://example.com/a?q=1', 'A'], ['https://example.com/c', 'C'], ['https://accounts.idp.test/', 'B']]) {
+    reset();
+    r = await run(['fill', 'web', '--tab', tab]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(stub.state.calls.length && stub.state.calls.every((call) => call.target === expected), `--tab ${tab} fills ${expected}`);
+  }
+  r = await run(['fill', 'web', '--tab', 'https://example.com/']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^vault: several tabs match --tab https:\/\/example\.com\/: A https:\/\/example\.com\/a, C https:\/\/example\.com\/c; pass the tab id\n$/);
+  r = await run(['fill', 'web', '--tab', 'NOPE']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: no tab NOPE in Chrome on port ${port}\n`);
+
+  // fill-code types a code read elsewhere (an emailed one) behind the same guard; it never echoes it.
+  reset({ filled: ['otp'], submitted: true });
+  r = await run(['fill-code', 'web', '531 972', '--tab', 'C', '--submit']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { id: 'web', page: 'https://example.com/c', filled: ['otp'], submitted: true });
+  assert.ok(stub.state.expressions.at(-1).includes('"531972"'), 'spaces are stripped and the code enters as a JSON literal');
+  assert.ok(!r.stdout.includes('531'));
+  reset({ filled: [], submitted: false });
+  r = await run(['fill-code', 'web', '531972', '--tab', 'A']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'vault: no one-time-code field found on https://example.com/a\n');
+  r = await run(['fill-code', 'web', '531972', '--tab', 'NOPE']);
+  assert.equal(r.status, 2);
+  for (const bad of ['98!', 'x'.repeat(17), '']) {
+    r = await run(['fill-code', 'web', bad, '--tab', 'C']);
+    assert.equal(r.status, 1);
+    assert.equal(r.stderr, 'vault: the code must be 4 to 16 letters, digits or dashes\n');
+  }
+  r = await run(['fill-code', 'web']);
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, 'vault: fill-code needs <id|domain> <code>\n');
+  stub.state.targets = [page('EVIL', 'https://evil.test/')];
+  r = await run(['fill-code', 'web', '531972', '--tab', 'EVIL']);
+  assert.equal(r.status, 2);
+  assert.deepEqual(log().at(-1), { command: 'fill-code', id: 'web', origin: 'https://evil.test', reason: allowed });
+  assert.equal(log().length, 4, 'one line per refusal: wrong tab, navigated tab, in-page check, fill-code');
+
+  // No password, TOTP code, emailed code or query string ever reaches the log.
+  const text = fs.readFileSync(logFile, 'utf8');
+  for (const secret of ['hunter2', '287082', '531972', 'token=abc', 'code=1']) assert.ok(!text.includes(secret), `${secret} stays out of the log`);
+
+  // The SSO list shows in list and get, and re-adding without --sso keeps it.
+  assert.match(ok(dir, ['list']), /^web\texample\.com \(sso accounts\.idp\.test\)\tagent@example\.com\t2FA totp$/m);
+  ok(dir, ['add', 'web', '--domain', 'example.com', '--username', 'agent@example.com'], { input: 'hunter3\n' });
+  assert.deepEqual(JSON.parse(ok(dir, ['get', 'web'])).sso, ['accounts.idp.test']);
+  ok(dir, ['add', 'web', '--domain', 'example.com', '--sso', 'WWW.Login.IDP.test', '--username', 'agent@example.com'], { input: 'hunter3\n' });
+  assert.deepEqual(JSON.parse(ok(dir, ['list', '--json']))[0].sso, ['login.idp.test']);
+});
+
+test('passkey (prototype): the guard refuses an off-site tab or rpId before Chrome is touched; misses and bad input are plain lines', async (t) => {
+  const dir = home();
+  ok(dir, ['add', 'web', '--domain', 'example.com', '--sso', 'accounts.idp.test', '--username', 'u'], { input: 'pw\n' });
+  const stub = await devtoolsStub(t);
+  const port = String(stub.port);
+  const page = (id, url) => ({ id, type: 'page', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${id}` });
+  stub.state.targets = [page('EVIL', 'https://evil.test/'), page('GOOD', 'https://example.com/')];
+  const run = (args) => runAsync(dir, [...args, '--port', port]);
+  const allowed = 'not example.com, accounts.idp.test';
+
+  let r = await run(['passkey', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'vault: no passkey stored for web; create one with: passkey web --register\n');
+
+  // Registering on an off-site tab is refused before Chrome is contacted.
+  r = await run(['passkey', 'web', '--register', '--tab', 'EVIL']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
+  assert.deepEqual(stub.state.calls, []);
+
+  // A stored passkey for another rpId is never handed to Chrome, even on the right tab.
+  const secretsFile = path.join(dir, 'vault-secrets.test.json');
+  const saved = JSON.parse(fs.readFileSync(secretsFile, 'utf8'));
+  saved['web:passkey'] = JSON.stringify({ credentialId: 'AA', rpId: 'evil.test', privateKey: 'PRIVATE-KEY-BYTES', signCount: 1, isResidentCredential: true });
+  fs.writeFileSync(secretsFile, JSON.stringify(saved));
+  r = await run(['passkey', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
+  assert.deepEqual(stub.state.calls, []);
+  const log = fs.readFileSync(path.join(dir, 'vault-guard.log'), 'utf8');
+  assert.equal(log.trim().split('\n').filter((line) => JSON.parse(line).command === 'passkey').length, 2);
+  assert.ok(!log.includes('PRIVATE-KEY-BYTES'));
+
+  // A page that never asks for the passkey: a plain miss once --wait runs out.
+  saved['web:passkey'] = JSON.stringify({ credentialId: 'AA', rpId: 'example.com', privateKey: 'PRIVATE-KEY-BYTES', signCount: 1, isResidentCredential: true });
+  fs.writeFileSync(secretsFile, JSON.stringify(saved));
+  stub.state.reply = {};
+  r = await run(['passkey', 'web', '--tab', 'GOOD', '--wait', '2']);
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'vault: no passkey request from the page within 2 s\n');
+  assert.deepEqual(stub.state.calls.map((call) => call.method), ['Page.getFrameTree', 'WebAuthn.enable', 'WebAuthn.addVirtualAuthenticator', 'WebAuthn.addCredential']);
+  assert.ok(!r.stdout.includes('PRIVATE-KEY-BYTES'));
+
+  for (const wait of ['0', '601', '1.5', 'soon']) {
+    r = await run(['passkey', 'web', '--tab', 'GOOD', '--wait', wait]);
+    assert.equal(r.status, 1);
+    assert.equal(r.stderr, 'vault: --wait takes whole seconds from 1 to 600\n');
+  }
+  saved['web:passkey'] = '{not json';
+  fs.writeFileSync(secretsFile, JSON.stringify(saved));
+  r = await run(['passkey', 'web', '--tab', 'GOOD']);
+  assert.equal(r.status, 3);
+  assert.equal(r.stderr, 'vault: the stored passkey for web is unreadable\n');
+
+  // remove deletes the passkey with the password.
+  ok(dir, ['remove', 'web']);
+  assert.equal(JSON.parse(fs.readFileSync(secretsFile, 'utf8'))['web:passkey'], undefined);
+});
+
+test('the guard: a google.com login never fills a user-published Google page (sites.google.com)', async (t) => {
+  const dir = home();
+  ok(dir, ['add', 'gmail', '--domain', 'google.com', '--username', 'agent@example.com'], { input: 'hunter2\n' });
+  const stub = await devtoolsStub(t);
+  const port = String(stub.port);
+  const page = (id, url) => ({ id, type: 'page', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${id}` });
+  Object.assign(stub.state, { calls: [], expressions: [], frameUrl: null, reply: { filled: ['username', 'password'], submitted: false } });
+  stub.state.targets = [page('SITES', 'https://sites.google.com/view/fake-login')];
+  const r = await runAsync(dir, ['fill', 'gmail', '--tab', 'SITES', '--port', port]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /refusing to fill https:\/\/sites\.google\.com for gmail: user-published pages \(sites\.google\.com\)/);
+  assert.deepEqual(stub.state.calls, []);
 });

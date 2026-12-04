@@ -9,7 +9,7 @@ const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-agent-c
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 // The module reads its registry folder at import: point it at the temp folder first.
 process.env.NEBI_AGENT_CHROME_HOME = path.join(temp, 'agents');
-const { cookieParam, plistFor, resolveAgent, seedProfile } = await import('../claude-home/nebi/agent-chrome.mjs');
+const { plistFor, resolveAgent, seedProfile } = await import('../claude-home/nebi/agent-chrome.mjs');
 
 // seedProfile copies with rsync, which ships with macOS and most Linux but not Windows; profile seeding is a macOS feature.
 const NO_RSYNC = spawnSync('rsync', ['--version']).error ? 'rsync is not installed here (profile seeding is macOS-only)' : false;
@@ -69,15 +69,6 @@ test('seeding copies site storage and settings, skips caches, tabs, history and 
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'Local State'), 'utf8'));
   assert.deepEqual(Object.keys(state.profile.info_cache), ['Default']);
   assert.deepEqual([state.profile.info_cache.Default.name, state.profile.info_cache.Default.avatar_icon, state.profile.last_used], ['Agent · Shop', 'x', 'Default']);
-});
-
-test('a cookie read from Nebi\'s Chrome becomes a cookie the agent Chrome accepts', { skip: process.platform === 'win32' }, () => {
-  const persistent = { name: 'sid', value: 'v', domain: '.example.com', path: '/', expires: 1893456000, size: 4, httpOnly: true, secure: true, session: false, sameSite: 'Lax', priority: 'Medium', sourceScheme: 'Secure', sourcePort: 443 };
-  assert.deepEqual(cookieParam(persistent), { name: 'sid', value: 'v', domain: '.example.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax', priority: 'Medium', sourceScheme: 'Secure', sourcePort: 443, expires: 1893456000 });
-  const session = cookieParam({ ...persistent, expires: -1, session: true, partitionKey: { topLevelSite: 'https://example.com', hasCrossSiteAncestor: false } });
-  assert.equal(session.expires, undefined, 'a session cookie keeps no expiry');
-  assert.deepEqual(session.partitionKey, { topLevelSite: 'https://example.com', hasCrossSiteAncestor: false });
-  assert.equal(session.size, undefined);
 });
 
 // ---- registry reads, port probing, the launchd spawn path and the CLI (child processes) ----
@@ -289,7 +280,7 @@ test('re-seeding over an existing copy deletes stale files, restores changed one
   const copy = path.join(dir, 'Default');
   write(path.join(copy, 'Stale', 'old.txt'), 'stale');
   write(path.join(copy, 'Bookmarks'), 'corrupted');
-  write(path.join(copy, 'Cookies'), 'cookies-from-sync-logins');
+  write(path.join(copy, 'Cookies'), 'cookies-from-signing-in');
   fs.writeFileSync(path.join(source, 'Bookmarks'), 'updated-bookmarks');
   fs.rmSync(path.join(source, 'Local Storage'), { recursive: true, force: true });
   fs.writeFileSync(path.join(copy, 'Preferences'), JSON.stringify({ profile: { name: 'Corrupted', exit_type: 'Crashed' }, session: { restore_on_startup: 1 } }));
@@ -297,7 +288,7 @@ test('re-seeding over an existing copy deletes stale files, restores changed one
   assert.ok(!fs.existsSync(path.join(copy, 'Stale')), 'rsync --delete removes files the source no longer has');
   assert.ok(!fs.existsSync(path.join(copy, 'Local Storage')), 'deleted source files disappear from the copy');
   assert.equal(fs.readFileSync(path.join(copy, 'Bookmarks'), 'utf8'), 'updated-bookmarks', 'changed files are refreshed');
-  assert.equal(fs.readFileSync(path.join(copy, 'Cookies'), 'utf8'), 'cookies-from-sync-logins', 'excluded stores (cookies brought over by sync-logins) survive re-seeding');
+  assert.equal(fs.readFileSync(path.join(copy, 'Cookies'), 'utf8'), 'cookies-from-signing-in', 'excluded stores (cookies from signing in inside the copy) survive re-seeding');
   const prefs = JSON.parse(fs.readFileSync(path.join(copy, 'Preferences'), 'utf8'));
   assert.deepEqual([prefs.profile.name, prefs.profile.exit_type, prefs.session.restore_on_startup], ['Agent · Idem', 'Normal', 5]);
 });
@@ -316,29 +307,13 @@ test('seeding a profile with no Preferences and no Local State writes sane defau
   });
 });
 
-test('cookieParam passes special characters in names and values through verbatim and drops expiry for session or non-positive cookies', () => {
-  const weird = 'quo"te \\ slash\nnewline\ttab 🎉 semi;colon amp& eq=';
-  const cookie = cookieParam({ name: weird, value: weird, domain: '.example.com', path: '/', expires: 0, extra: 'dropped' });
-  assert.equal(cookie.name, weird);
-  assert.equal(cookie.value, weird, 'values travel as JSON, never encoded or redacted');
-  assert.equal(cookie.expires, undefined, 'expires 0 means no expiry');
-  assert.equal(cookie.extra, undefined);
-  assert.equal(cookieParam({ name: 's', value: 'v', expires: 1893456000, session: true }).expires, undefined, 'a session cookie keeps no expiry even with one set');
-  assert.deepEqual(cookieParam({ name: 'n', value: 'v' }), { name: 'n', value: 'v' });
-  assert.equal(cookieParam({ name: 'p', value: 'v', expires: 1893456000 }).expires, 1893456000);
-});
-
-test('sync-logins refuses unless Nebi unlocks it, and points agents to the vault', () => {
-  const home = path.join(temp, 'cli-sync-off');
-  let r = runCli(home, ['sync-logins', 'main'], { extraEnv: { NEBI_ALLOW_COOKIE_SYNC: '' } });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /sync-logins is off/);
-  assert.match(r.stderr, /vault\.mjs fill <site> --submit/);
-  // Unlocked, it goes past the gate to the normal checks (here: no such agent browser).
-  r = runCli(home, ['sync-logins', 'ghost'], { extraEnv: { NEBI_ALLOW_COOKIE_SYNC: '1' } });
-  assert.equal(r.status, 1);
-  assert.doesNotMatch(r.stderr, /sync-logins is off/);
-  assert.match(r.stderr, /no agent browser named "ghost"/);
+test('sync-logins is gone, even with the old unlock, and points agents to the vault', () => {
+  const home = path.join(temp, 'cli-sync-gone');
+  for (const unlock of ['', '1']) {
+    const r = runCli(home, ['sync-logins', 'main'], { extraEnv: { NEBI_ALLOW_COOKIE_SYNC: unlock } });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^agent-chrome: sync-logins was removed: .*vault\.mjs fill <site> --submit/);
+  }
 });
 
 test('CLI guards: unknown command, unknown name, empty registry and bad seed arguments all exit 1 with a message', () => {

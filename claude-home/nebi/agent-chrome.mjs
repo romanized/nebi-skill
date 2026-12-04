@@ -9,8 +9,6 @@
 //   agent-chrome seed <name> --profile "<Chrome profile folder>" --port <n> [--label <text>] [--force]
 //   agent-chrome start [name]      start it when it is down and wait for its port
 //   agent-chrome restart [name]    restart a hung or crashed one
-//   agent-chrome sync-logins [name]  copy the logins of Nebi's own Chrome profile into its agent copy; off unless
-//                                    NEBI_ALLOW_COOKIE_SYNC=1, since it signed Nebi out of his sites (agents use vault.mjs)
 //   agent-chrome resolve [cwd]     the agent browser a folder uses, as JSON
 //
 // Without a name, start and restart act on the browser the current folder uses.
@@ -38,7 +36,7 @@ const START_WAIT_MS = 20_000
 // them would cost gigabytes or reopen Nebi's own tabs in the agent browser.
 // Cookies and saved passwords are skipped too: Chrome encrypts them with a key
 // that differs per data folder (Chrome 136+, against cookie theft), so a copy
-// could never read them. sync-logins brings the cookies over instead.
+// could never read them. Agents sign in inside the copy with vault.mjs.
 export const SKIPPED = [
   'Cookies', 'Cookies-journal', 'Network', 'Login Data', 'Login Data-journal',
   'Login Data For Account', 'Login Data For Account-journal', 'Device Bound Sessions', 'Device Bound Sessions-journal',
@@ -223,107 +221,6 @@ async function seed (name, options) {
   console.log(`${name}: copied ${options.profile}, port ${port}, ${(await waitUp(port)) ? 'running' : 'not answering yet'}`)
 }
 
-// ---- sync-logins ------------------------------------------------------------
-const SYNC_WAIT_MS = 120_000 // time for Nebi to click Allow in his Chrome
-
-/** A minimal CDP client over Node's WebSocket: send(method, params, sessionId). */
-async function connectCdp (url, waitMs = 10_000) {
-  const socket = new WebSocket(url)
-  const pending = new Map()
-  let next = 0
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('no answer from the browser')), waitMs)
-    socket.onopen = () => { clearTimeout(timer); resolve() }
-    socket.onerror = () => { clearTimeout(timer); reject(new Error('the browser refused the connection')) }
-  })
-  socket.onmessage = (event) => {
-    const message = JSON.parse(event.data)
-    const waiter = pending.get(message.id)
-    if (!waiter) return
-    pending.delete(message.id)
-    message.error ? waiter.reject(new Error(message.error.message)) : waiter.resolve(message.result)
-  }
-  socket.onclose = () => { for (const waiter of pending.values()) waiter.reject(new Error('the browser closed the connection')) }
-  const send = (method, params = {}, sessionId, timeoutMs = 30_000) => new Promise((resolve, reject) => {
-    const id = ++next
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method} timed out`)) }, timeoutMs)
-    pending.set(id, { resolve: (value) => { clearTimeout(timer); resolve(value) }, reject: (error) => { clearTimeout(timer); reject(error) } })
-    socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }))
-  })
-  return { send, close: () => socket.close() }
-}
-
-/** The DevTools address of Nebi's own Chrome, from the file its remote debugging writes. */
-function ownChromeAddress () {
-  let lines
-  try { lines = fs.readFileSync(path.join(CHROME_DATA, 'DevToolsActivePort'), 'utf8').trim().split('\n') } catch { lines = [] }
-  if (lines.length < 2) die('remote debugging is off in your Chrome: open chrome://inspect/#remote-debugging and turn it on')
-  return `ws://127.0.0.1:${lines[0]}${lines[1]}`
-}
-
-/** The profile folder a browser context belongs to, read from a chrome://version tab opened in it and closed again. */
-async function profileOf (chrome, browserContextId) {
-  const { targetId } = await chrome.send('Target.createTarget', { url: 'chrome://version', browserContextId, background: true })
-  try {
-    const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true })
-    for (let tries = 0; tries < 20; tries++) {
-      const { result } = await chrome.send('Runtime.evaluate', { expression: 'document.body?.innerText ?? ""', returnByValue: true }, sessionId)
-      const found = /Profile Path\s*\n?\s*(\/[^\n]+)/.exec(result.value ?? '')
-      if (found) return path.basename(found[1].trim())
-      await new Promise((resolve) => setTimeout(resolve, 150))
-    }
-    return null
-  } finally {
-    await chrome.send('Target.closeTarget', { targetId }).catch(() => {})
-  }
-}
-
-// Storage.getCookies returns more fields than Storage.setCookies takes.
-const COOKIE_FIELDS = ['name', 'value', 'domain', 'path', 'secure', 'httpOnly', 'sameSite', 'priority', 'sourceScheme', 'sourcePort', 'partitionKey']
-export const cookieParam = (cookie) => ({
-  ...Object.fromEntries(COOKIE_FIELDS.filter((key) => cookie[key] !== undefined).map((key) => [key, cookie[key]])),
-  ...(cookie.session || !(cookie.expires > 0) ? {} : { expires: cookie.expires }),
-})
-
-/** Copies the cookies of the agent's source profile from Nebi's running Chrome into the agent browser. Prints counts, never values. */
-async function syncLogins (agent) {
-  if (!(await ensureRunning(agent))) die(`${agent.name} is not running; agent-chrome start ${agent.name}`)
-  console.log('Your Chrome may ask to allow remote debugging: click Allow (waiting up to 2 minutes).')
-  const chrome = await connectCdp(ownChromeAddress(), SYNC_WAIT_MS)
-  try {
-    const { targetInfos } = await chrome.send('Target.getTargets', {}, undefined, SYNC_WAIT_MS)
-    const contexts = [...new Set(targetInfos.map((target) => target.browserContextId).filter(Boolean))]
-    let source = null
-    for (const id of contexts) {
-      if ((await profileOf(chrome, id).catch(() => null)) === agent.profile) { source = id; break }
-    }
-    // Chrome's remote debugging shows only the profile it was turned on in.
-    if (!source) die(`your Chrome's remote debugging does not show profile "${agent.profile}" (it shows only the profile it was turned on in, with a window open). Log in once inside the agent browser instead, or let agents sign in with vault.mjs`)
-    const { cookies } = await chrome.send('Storage.getCookies', { browserContextId: source })
-    const info = await (await fetch(`http://127.0.0.1:${agent.port}/json/version`)).json()
-    const target = await connectCdp(info.webSocketDebuggerUrl)
-    try {
-      let copied = 0
-      // In batches: one refused cookie (a domain Chrome now rejects) fails only its batch, which is retried one by one.
-      for (let i = 0; i < cookies.length; i += 200) {
-        const batch = cookies.slice(i, i + 200).map(cookieParam)
-        try {
-          await target.send('Storage.setCookies', { cookies: batch })
-          copied += batch.length
-        } catch {
-          for (const cookie of batch) await target.send('Storage.setCookies', { cookies: [cookie] }).then(() => copied++, () => {})
-        }
-      }
-      const sites = new Set(cookies.map((cookie) => cookie.domain.replace(/^\./, ''))).size
-      console.log(`${agent.name}: copied ${copied} of ${cookies.length} cookies (${sites} sites) from "${agent.profile}"`)
-    } finally {
-      target.close()
-    }
-  } finally {
-    chrome.close()
-  }
-}
-
 async function status () {
   const registry = readRegistry()
   const entries = Object.entries(registry.browsers)
@@ -354,10 +251,9 @@ async function main () {
     case 'seed': return seed(positional[0] ?? die('seed <name> --profile <folder> --port <n>'), options)
     case 'resolve': return console.log(JSON.stringify(resolveAgent(positional[0] ?? process.cwd())))
     case 'sync-logins':
-      // 2026-12-01: copying Nebi's session cookies into an agent Chrome got Gmail, Shopify and other sites
-      // signed out, in his own Chrome too. Agents sign in with vault.mjs; this runs only when Nebi unlocks it.
-      if (process.env.NEBI_ALLOW_COOKIE_SYNC !== '1') die('sync-logins is off: copying your Chrome\'s cookies into an agent Chrome signed you out of Gmail, Shopify and other sites (2026-12-01). Sign the agent browser in with `node ~/.claude/nebi/vault.mjs fill <site> --submit` instead. Only Nebi unlocks it, with NEBI_ALLOW_COOKIE_SYNC=1.')
-      return syncLogins(pick())
+      // Removed 2026-12-04: copying Nebi's session cookies into an agent Chrome signed him out of Gmail,
+      // Shopify and other sites, in his own Chrome too (2026-12-01). Kept as a pointer for old notes.
+      return die('sync-logins was removed: copying your Chrome\'s cookies signed you out of your sites. Sign the agent browser in with `node ~/.claude/nebi/vault.mjs fill <site> --submit`.')
     case 'start':
     case 'restart': {
       const agent = pick()
@@ -365,7 +261,7 @@ async function main () {
       console.log(`${agent.name}: ${up ? `up on port ${agent.port}` : 'still down after 20 s'}`)
       return up ? undefined : process.exit(2)
     }
-    default: die('usage: agent-chrome [status|seed|start|restart|sync-logins|resolve]')
+    default: die('usage: agent-chrome [status|seed|start|restart|resolve]')
   }
 }
 

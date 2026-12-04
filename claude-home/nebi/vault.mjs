@@ -2,7 +2,9 @@
 // nebi-vault: logins an agent can use without waiting for Nebi. Secrets live in the
 // macOS login Keychain; a non-secret index says which login belongs to which site.
 // `fill` types the password straight into a Chrome page over CDP, so it never
-// passes through stdout and the agent's transcript.
+// passes through stdout and the agent's transcript. Every fill is guarded: it goes
+// only into a page whose origin is the login's site or one of its SSO pages, and a
+// refusal is logged to vault-guard.log beside the index.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,14 +16,20 @@ const SERVICE = 'nebi-vault';
 const TWO_FACTOR = ['totp', 'email', 'sms', 'app', 'none'];
 const USAGE = `usage: node vault.mjs <command>
   list [--project X] [--json]
-  add <id> --domain d [--domain d2] --username u [--twofactor ${TWO_FACTOR.join('|')}] [--project p] [--notes text] [--totp]
+  add <id> --domain d [--domain d2] [--sso host] --username u [--twofactor ${TWO_FACTOR.join('|')}] [--project p] [--notes text] [--totp]
       password on stdin (first line); with --totp, an otpauth:// URI or base32 secret on the next line
+      --sso: a sign-in host on another domain (accounts.google.com), matched exactly
   remove <id>
   get <id|domain> [--show-password]
   totp <id|domain>
   import-chrome <file.csv> [--delete]
-  fill <id|domain> [--port <n>] [--submit]
-  fill-otp <id|domain> [--port <n>] [--submit]`;
+  fill <id|domain> [--port <n>] [--tab <id|url>] [--submit]
+  fill-otp <id|domain> [--port <n>] [--tab <id|url>] [--submit]
+  fill-code <id|domain> <code> [--port <n>] [--tab <id|url>] [--submit]
+      --tab: the session's own tab (DevTools target id or its URL); required when several tabs match
+  passkey <id|domain> [--register] [--wait <s>] [--port <n>] [--tab <id|url>]   (prototype)
+      holds the login's passkey in a virtual authenticator until the page uses it; run it in the
+      background, then click the site's passkey button. --register keeps the one the page creates.`;
 
 class VaultError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -32,6 +40,7 @@ const backendError = (message) => new VaultError(3, message);
 
 const vaultHome = () => process.env.NEBI_VAULT_HOME || path.join(os.homedir(), '.agents', 'nebi', 'secrets');
 const indexPath = () => path.join(vaultHome(), 'vault.json');
+const guardLogPath = () => path.join(vaultHome(), 'vault-guard.log');
 
 function writePrivate(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -223,10 +232,10 @@ function requireId(id) {
 function list(values) {
   const rows = Object.entries(loadIndex().logins)
     .filter(([, login]) => !values.project || login.projects.includes(values.project))
-    .map(([id, login]) => ({ id, domains: login.domains, username: login.username, twoFactor: login.twoFactor, projects: login.projects }));
+    .map(([id, login]) => ({ id, domains: login.domains, sso: login.sso ?? [], username: login.username, twoFactor: login.twoFactor, projects: login.projects }));
   if (values.json) return console.log(JSON.stringify(rows, null, 2));
   if (!rows.length) return console.log('no logins');
-  for (const row of rows) console.log(`${row.id}\t${row.domains.join(',')}\t${row.username}\t2FA ${row.twoFactor}`);
+  for (const row of rows) console.log(`${row.id}\t${row.domains.join(',')}${row.sso.length ? ` (sso ${row.sso.join(',')})` : ''}\t${row.username}\t2FA ${row.twoFactor}`);
 }
 
 async function add(id, values) {
@@ -244,6 +253,7 @@ async function add(id, values) {
   const old = index.logins[id] ?? {};
   index.logins[id] = {
     domains: [...new Set(values.domain.map(normalizeDomain))],
+    sso: values.sso ? [...new Set(values.sso.map(normalizeDomain))] : old.sso ?? [],
     username: values.username,
     twoFactor: values.twofactor ?? (values.totp ? 'totp' : old.twoFactor ?? 'none'),
     projects: values.project ?? old.projects ?? [],
@@ -260,6 +270,7 @@ function remove(id) {
   const store = secrets();
   store.delete(`${id}:password`);
   store.delete(`${id}:totp`);
+  store.delete(`${id}:passkey`);
   delete index.logins[id];
   saveIndex(index);
   console.log(`removed ${id}`);
@@ -268,7 +279,7 @@ function remove(id) {
 function get(query, values) {
   const [id, login] = resolve(loadIndex(), query);
   const store = secrets();
-  const result = { id, domains: login.domains, username: login.username, twoFactor: login.twoFactor, notes: login.notes };
+  const result = { id, domains: login.domains, sso: login.sso ?? [], username: login.username, twoFactor: login.twoFactor, passkey: Boolean(login.passkey), notes: login.notes };
   const totpSecret = store.get(`${id}:totp`);
   if (totpSecret) result.totp = totpNow(totpSecret);
   if (values['show-password']) result.password = store.get(`${id}:password`);
@@ -331,6 +342,7 @@ function importChrome(file, values) {
       store.set(`${id}:password`, password);
       index.logins[id] = {
         domains: same ? same[1].domains : [host],
+        sso: same?.[1].sso ?? [],
         username,
         twoFactor: same?.[1].twoFactor ?? 'none',
         projects: same?.[1].projects ?? [],
@@ -352,9 +364,42 @@ function importChrome(file, values) {
 
 // ---------- Chrome over CDP ----------
 
-const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+// The guard. Self-contained on purpose: the fill script inlines this same source to
+// re-check the document it is about to fill. A login's domains cover their subdomains;
+// its SSO hosts match exactly. Returns null when the page may be filled, else why not.
+function refusalReason(href, domains, sso) {
+  let url;
+  try { url = new URL(href); } catch { return 'not a web page'; }
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  // Hosts under a login's domain where anyone can publish a page with a form: a google.com
+  // login must not fill there. Listed here, not in a constant, because this source is inlined.
+  const userContent = ['sites.google.com', 'docs.google.com', 'script.google.com', 'drive.google.com', 'groups.google.com'];
+  if (userContent.includes(host) && !sso.includes(host)) return `user-published pages (${host})`;
+  const onSite = domains.some((d) => host === d || host.endsWith(`.${d}`)) || sso.includes(host);
+  if (!onSite) return `not ${[...domains, ...sso].join(', ')}`;
+  // Never type a secret into a page that would send it in clear text.
+  if (url.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return 'not https';
+  return null;
+}
 
-async function findPage(port, login, id) {
+const originOf = (href) => { try { return new URL(href).origin; } catch { return 'an unknown page'; } };
+const placeOf = (href) => { try { const url = new URL(href); return `${url.origin}${url.pathname}`; } catch { return 'an unknown page'; } };
+
+// Every refusal leaves a line (never a secret, never a query string) so Nebi can see
+// what a page tried. Logging is best effort: the refusal stands either way.
+function refuse(command, id, href, reason) {
+  const origin = originOf(href);
+  try {
+    fs.mkdirSync(vaultHome(), { recursive: true, mode: 0o700 });
+    fs.appendFileSync(guardLogPath(), JSON.stringify({ at: new Date().toISOString(), command, id, origin, reason }) + '\n', { mode: 0o600 });
+  } catch { /* the refusal below still stops the fill */ }
+  return notFound(`refusing to fill ${origin} for ${id}: ${reason}`);
+}
+
+// Picks the page to fill: the --tab the session names (a DevTools target id, an exact
+// URL, or a URL prefix), else the one open page on the login's site. Several matches
+// are an error, never a guess: parallel sessions can share one agent Chrome.
+async function findPage(port, login, id, values, command) {
   let targets;
   try {
     const response = await fetch(`http://127.0.0.1:${port}/json/list`);
@@ -362,33 +407,105 @@ async function findPage(port, login, id) {
   } catch {
     throw notFound(`no Chrome DevTools on 127.0.0.1:${port}`);
   }
-  // Chrome lists the most recently active target first.
-  const page = targets.find((t) => {
-    if (t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
-    try { return login.domains.some((d) => hostMatches(normalizeDomain(new URL(t.url).hostname), d)); } catch { return false; }
-  });
-  if (!page) throw notFound(`no open page in Chrome on port ${port} matches ${id} (${login.domains.join(', ')})`);
-  const url = new URL(page.url);
-  // Never type a password into a page that would send it in clear text.
-  if (url.protocol !== 'https:' && !LOOPBACK.has(url.hostname)) throw notFound(`refusing to fill ${url.origin}: not https`);
-  return { ws: page.webSocketDebuggerUrl, where: `${url.origin}${url.pathname}` };
+  const pages = targets.filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  const sso = login.sso ?? [];
+  const describe = (list) => list.map((t) => `${t.id} ${placeOf(t.url)}`).join(', ');
+  let matches;
+  if (values.tab) {
+    const tab = values.tab;
+    const byId = pages.filter((t) => t.id === tab);
+    const byUrl = pages.filter((t) => t.url === tab);
+    matches = byId.length ? byId : byUrl.length ? byUrl : pages.filter((t) => t.url.startsWith(tab));
+    if (!matches.length) throw notFound(`no tab ${tab} in Chrome on port ${port}`);
+    if (matches.length > 1) throw usage(`several tabs match --tab ${tab}: ${describe(matches)}; pass the tab id`);
+  } else {
+    // A page on the site over plain http still counts here, so it is refused below, not skipped.
+    matches = pages.filter((t) => [null, 'not https'].includes(refusalReason(t.url, login.domains, sso)));
+    const where = [...login.domains, ...sso].join(', ');
+    if (!matches.length) throw notFound(`no open page in Chrome on port ${port} matches ${id} (${where})`);
+    if (matches.length > 1) throw usage(`several tabs match ${id}: ${describe(matches)}; pass --tab <id or url> for this session's tab`);
+  }
+  const [page] = matches;
+  const reason = refusalReason(page.url, login.domains, sso);
+  if (reason) throw refuse(command, id, page.url, reason);
+  return page.webSocketDebuggerUrl;
 }
 
-function evaluate(wsUrl, expression) {
-  return new Promise((resolveEval, reject) => {
-    const socket = new WebSocket(wsUrl);
-    const timer = setTimeout(() => { socket.close(); reject(backendError('Chrome did not answer within 10 s')); }, 10_000);
-    socket.onerror = () => { clearTimeout(timer); reject(backendError('cannot connect to the Chrome page')); };
-    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
-    socket.onmessage = (event) => {
-      const message = JSON.parse(event.data);
-      if (message.id !== 1) return;
-      clearTimeout(timer);
-      socket.close();
-      const failure = message.error?.message || message.result?.exceptionDetails?.exception?.description;
-      if (failure) reject(backendError(`page script failed: ${failure.split('\n')[0]}`));
-      else resolveEval(message.result.result.value);
-    };
+// One DevTools session on a page; the whole exchange has 10 s unless the caller waits longer.
+// work(send, nextEvent): nextEvent(method) resolves with the first such event, buffered.
+async function withPage(wsUrl, work, { ms = 10_000, late = () => backendError('Chrome did not answer within 10 s') } = {}) {
+  const socket = new WebSocket(wsUrl);
+  const pending = new Map();
+  const events = [], listeners = [];
+  let next = 0, timer;
+  const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(late()), ms); });
+  const opened = new Promise((resolveOpen, reject) => {
+    socket.onopen = resolveOpen;
+    socket.onerror = () => reject(backendError('cannot connect to the Chrome page'));
+  });
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.method && message.id === undefined) {
+      const listener = listeners.findIndex((l) => l.method === message.method);
+      if (listener >= 0) listeners.splice(listener, 1)[0].resolve(message.params);
+      else events.push(message);
+      return;
+    }
+    const waiter = pending.get(message.id);
+    if (!waiter) return;
+    pending.delete(message.id);
+    if (message.error) waiter.reject(message.error);
+    else waiter.resolve(message.result);
+  };
+  socket.onclose = () => {
+    for (const waiter of [...pending.values(), ...listeners]) waiter.reject({ message: 'Chrome closed the connection' });
+    pending.clear();
+    listeners.length = 0;
+  };
+  const send = (method, params = {}) => new Promise((resolveSend, reject) => {
+    const id = ++next;
+    pending.set(id, { resolve: resolveSend, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  const nextEvent = (method) => {
+    const buffered = events.findIndex((e) => e.method === method);
+    if (buffered >= 0) return Promise.resolve(events.splice(buffered, 1)[0].params);
+    return new Promise((resolveEvent, reject) => listeners.push({ method, resolve: resolveEvent, reject }));
+  };
+  try {
+    return await Promise.race([opened.then(() => work(send, nextEvent)), deadline]);
+  } finally {
+    clearTimeout(timer);
+    socket.close();
+  }
+}
+
+const cdpError = (what) => (error) => { throw error instanceof VaultError ? error : backendError(`${what}: ${String(error?.message ?? error).split('\n')[0]}`); };
+
+// Runs `script` in an isolated world on the page's current document. The isolated
+// world has its own untouched globals, so a hostile page cannot patch URL or the
+// prototypes the guard and fill code use; and the world dies with the document, so
+// a navigation after the check fails the fill instead of filling the new page.
+async function runGuarded(wsUrl, login, id, command, script) {
+  return withPage(wsUrl, async (send) => {
+    const { frameTree } = await send('Page.getFrameTree').catch(cdpError('Chrome refused Page.getFrameTree'));
+    const sso = login.sso ?? [];
+    const reason = refusalReason(frameTree.frame.url, login.domains, sso);
+    if (reason) throw refuse(command, id, frameTree.frame.url, reason);
+    const { executionContextId } = await send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'nebi-vault' })
+      .catch(cdpError('Chrome refused Page.createIsolatedWorld'));
+    const expression = `(() => {
+  const reason = (${refusalReason})(location.href, ${JSON.stringify(login.domains)}, ${JSON.stringify(sso)});
+  if (reason) return { refused: reason, href: location.href };
+  return ${script};
+})()`;
+    const reply = await send('Runtime.evaluate', { expression, contextId: executionContextId, returnByValue: true, awaitPromise: true })
+      .catch(cdpError('page script failed'));
+    const failure = reply.exceptionDetails?.exception?.description || reply.exceptionDetails?.text;
+    if (failure) throw backendError(`page script failed: ${failure.split('\n')[0]}`);
+    const value = reply.result.value;
+    if (value?.refused) throw refuse(command, id, value.href, value.refused);
+    return { ...value, where: placeOf(frameTree.frame.url) };
   });
 }
 
@@ -466,24 +583,92 @@ async function pagePort(values) {
 // pages blocks eval() there. Values go in as JSON literals, so they cannot inject code.
 const call = (fn, ...args) => `(${fn})((${pageHelpers})(), ${args.map((a) => JSON.stringify(a)).join(', ')})`;
 
-async function fill(query, values) {
+// Shared by every fill command: pick the page, fill it behind the guard, and print
+// what was filled. Secrets and codes go into the page only, never to stdout.
+async function fillPage(command, query, values, secretFor, script, missing) {
   const [id, login] = resolve(loadIndex(), query);
-  const password = secrets().get(`${id}:password`);
-  if (password === null) throw notFound(`no password stored for ${id}`);
-  const page = await findPage(await pagePort(values), login, id);
-  const result = await evaluate(page.ws, call(fillLoginInPage, login.username, password, Boolean(values.submit)));
-  if (!result.filled.length) throw notFound(`no login fields found on ${page.where}`);
-  console.log(JSON.stringify({ id, page: page.where, ...result }));
+  const secret = secretFor(id);
+  const ws = await findPage(await pagePort(values), login, id, values, command);
+  const { where, ...result } = await runGuarded(ws, login, id, command, script(login, secret, Boolean(values.submit)));
+  if (!result.filled.length) throw notFound(`${missing} on ${where}`);
+  console.log(JSON.stringify({ id, page: where, ...result }));
 }
 
-async function fillOtp(query, values) {
-  const [id, login] = resolve(loadIndex(), query);
+function storedPassword(id) {
+  const password = secrets().get(`${id}:password`);
+  if (password === null) throw notFound(`no password stored for ${id}`);
+  return password;
+}
+
+function currentTotp(id) {
   const secret = secrets().get(`${id}:totp`);
   if (!secret) throw notFound(`no TOTP secret for ${id}`);
-  const page = await findPage(await pagePort(values), login, id);
-  const result = await evaluate(page.ws, call(fillOtpInPage, totpNow(secret).code, Boolean(values.submit)));
-  if (!result.filled.length) throw notFound(`no one-time-code field found on ${page.where}`);
-  console.log(JSON.stringify({ id, page: page.where, ...result }));
+  return totpNow(secret).code;
+}
+
+// A code the agent read elsewhere, such as an emailed sign-in code. The error never repeats it.
+function checkedCode(code) {
+  const clean = String(code ?? '').replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9-]{4,16}$/.test(clean)) throw usage('the code must be 4 to 16 letters, digits or dashes');
+  return clean;
+}
+
+const fill = (query, values) => fillPage('fill', query, values, storedPassword,
+  (login, password, submit) => call(fillLoginInPage, login.username, password, submit), 'no login fields found');
+const fillOtp = (query, values) => fillPage('fill-otp', query, values, currentTotp,
+  (login, code, submit) => call(fillOtpInPage, code, submit), 'no one-time-code field found');
+const fillCode = (query, code, values) => fillPage('fill-code', query, values, () => checkedCode(code),
+  (login, clean, submit) => call(fillOtpInPage, clean, submit), 'no one-time-code field found');
+
+// ---------- passkeys (prototype) ----------
+
+// Chrome's virtual authenticator over CDP WebAuthn. It exists only while this command
+// stays connected (and while no other DevTools session on the tab detaches), so the
+// command waits for the page to use it. The browser binds a
+// passkey to its rpId; on top of that the guard checks the tab and every rpId.
+const AUTHENTICATOR = { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true };
+
+async function passkey(query, values) {
+  const [id, login] = resolve(loadIndex(), query);
+  const sso = login.sso ?? [];
+  const register = Boolean(values.register);
+  const seconds = Number(values.wait ?? 60);
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600) throw usage('--wait takes whole seconds from 1 to 600');
+  const store = secrets();
+  let credential = null;
+  if (!register) {
+    const stored = store.get(`${id}:passkey`);
+    if (!stored) throw notFound(`no passkey stored for ${id}; create one with: passkey ${id} --register`);
+    try { credential = JSON.parse(stored); } catch { throw backendError(`the stored passkey for ${id} is unreadable`); }
+    const reason = refusalReason(`https://${credential.rpId}/`, login.domains, sso);
+    if (reason) throw refuse('passkey', id, `https://${credential.rpId}/`, reason);
+  }
+  const ws = await findPage(await pagePort(values), login, id, values, 'passkey');
+  const action = register ? 'register' : 'sign in';
+  return withPage(ws, async (send, nextEvent) => {
+    const { frameTree } = await send('Page.getFrameTree').catch(cdpError('Chrome refused Page.getFrameTree'));
+    const reason = refusalReason(frameTree.frame.url, login.domains, sso);
+    if (reason) throw refuse('passkey', id, frameTree.frame.url, reason);
+    await send('WebAuthn.enable', { enableUI: false }).catch(cdpError('Chrome refused WebAuthn.enable'));
+    const { authenticatorId } = await send('WebAuthn.addVirtualAuthenticator', { options: AUTHENTICATOR }).catch(cdpError('Chrome refused a virtual authenticator'));
+    if (credential) await send('WebAuthn.addCredential', { authenticatorId, credential }).catch(cdpError('Chrome refused the stored passkey'));
+    const used = nextEvent(register ? 'WebAuthn.credentialAdded' : 'WebAuthn.credentialAsserted');
+    console.log(JSON.stringify({ id, page: placeOf(frameTree.frame.url), waiting: action, seconds }));
+    // The event carries the whole credential: the new private key, or the raised signature
+    // counter. Read it from there, because closing any other DevTools session on this tab
+    // switches the virtual authenticator off for this one too.
+    const { credential: current } = await used.catch(cdpError('no passkey'));
+    const rpReason = refusalReason(`https://${current.rpId}/`, login.domains, sso);
+    if (rpReason) throw refuse('passkey', id, `https://${current.rpId}/`, rpReason);
+    store.set(`${id}:passkey`, JSON.stringify(current));
+    if (register) {
+      const index = loadIndex();
+      index.logins[id] = { ...index.logins[id], passkey: true, updatedAt: new Date().toISOString() };
+      saveIndex(index);
+    }
+    await send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
+    console.log(JSON.stringify({ id, passkey: register ? 'registered' : 'used', rpId: current.rpId }));
+  }, { ms: seconds * 1000, late: () => notFound(`no passkey request from the page within ${seconds} s`) });
 }
 
 // ---------- main ----------
@@ -495,10 +680,11 @@ async function main() {
       allowPositionals: true,
       options: {
         project: { type: 'string', multiple: true }, json: { type: 'boolean' },
-        domain: { type: 'string', multiple: true }, username: { type: 'string' },
+        domain: { type: 'string', multiple: true }, sso: { type: 'string', multiple: true }, username: { type: 'string' },
         twofactor: { type: 'string' }, notes: { type: 'string' }, totp: { type: 'boolean' },
         'show-password': { type: 'boolean' }, delete: { type: 'boolean' },
-        port: { type: 'string' }, submit: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+        port: { type: 'string' }, tab: { type: 'string' }, submit: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+        register: { type: 'boolean' }, wait: { type: 'string' },
       },
     });
   } catch (error) {
@@ -506,6 +692,7 @@ async function main() {
   }
   const { values, positionals: [command, target, ...extra] } = parsed;
   if (values.help || !command) return console.log(USAGE);
+  const code = command === 'fill-code' ? extra.shift() : undefined;
   if (extra.length) throw usage(`unexpected argument ${extra[0]}`);
   const needTarget = () => { if (!target) throw usage(`${command} needs an id or domain`); return target; };
   switch (command) {
@@ -517,6 +704,11 @@ async function main() {
     case 'import-chrome': return importChrome(target, values);
     case 'fill': return fill(needTarget(), values);
     case 'fill-otp': return fillOtp(needTarget(), values);
+    case 'fill-code':
+      needTarget();
+      if (code === undefined) throw usage('fill-code needs <id|domain> <code>');
+      return fillCode(target, code, values);
+    case 'passkey': return passkey(needTarget(), values);
     default: throw usage(`unknown command ${command}\n${USAGE}`);
   }
 }

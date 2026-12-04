@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process'
 import { ensureRunning, resolveAgent } from './agent-chrome.mjs'
 
-const PIN = 'chrome-devtools-mcp@1.14.0'
+const PIN = 'chrome-devtools-mcp@1.15.0'
 
 const agent = resolveAgent(process.cwd())
 // A browser still down gets a server anyway: its tools then report the failure,
