@@ -1,0 +1,25 @@
+# hookc.toml: deployed to ~/.claude/hookc.toml. Read by nebi/bin/hookc in front of three PreToolUse hooks.
+# Triggers must be a superset of what each hook acts on; any doubt (bad file, bad payload) runs the hook.
+
+# kill-guard.mjs gate: /\b(pkill|pgrep|killall|osascript)\b/ on the command with ' " \ removed.
+[kill-guard]
+event = "PreToolUse"
+tools = ["Bash"]
+field = "command"
+regex = ["p['\"\\\\]*k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l", "p['\"\\\\]*g['\"\\\\]*r['\"\\\\]*e['\"\\\\]*p", "k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l['\"\\\\]*a['\"\\\\]*l['\"\\\\]*l", "o['\"\\\\]*s['\"\\\\]*a['\"\\\\]*s['\"\\\\]*c['\"\\\\]*r['\"\\\\]*i['\"\\\\]*p['\"\\\\]*t"]
+
+# actions-guard.mjs gate: /\b(git|gh)\b/ on the raw command.
+[actions-guard]
+event = "PreToolUse"
+tools = ["Bash"]
+field = "command"
+regex = ["(^|[^A-Za-z0-9_])(git|gh)([^A-Za-z0-9_]|$)"]
+
+# steer-channel.mjs stdin triggers (deploy.mjs runs the hook first when nebi/AGENT_STOP or nebi/STEER.md exists):
+# Skill tool, a Bash read of an installed SKILL.md, the two Claude in Chrome browser tools.
+# Tools without a command field (Skill, chrome) always run the hook: a missing field is "unsure".
+[steer-channel]
+event = "PreToolUse"
+tools = ["Skill", "Bash", "mcp__claude-in-chrome__switch_browser", "mcp__claude-in-chrome__select_browser"]
+field = "command"
+contains = ["SKILL.md"]

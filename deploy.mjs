@@ -82,7 +82,7 @@ const COMMON_SKILLS = [
 
 // Claude-only skills: they drive Claude Code itself, or arrived while Codex is parked (tikhub).
 // codex-browser is parked (ChatGPT.app 26.1117 locked its runtime): its master stays for a revival.
-const CLAUDE_ONLY_SKILLS = ['nebi-mod-verify', 'tikhub', 'nebi-tools', 'nebi-blender'];
+const CLAUDE_ONLY_SKILLS = ['nebi-mod-verify', 'tikhub', 'nebi-tools', 'nebi-blender', 'nebi-ai-visibility'];
 
 // Local run cruft inside a skill folder is never deploy input.
 const SKIPPED_ENTRIES = new Set(['__pycache__', '.DS_Store']);
@@ -122,6 +122,8 @@ const NON_SKILL_FILES = [
   'hooks/kill-guard.mjs',
   // Paces GitHub Actions minutes: warns or denies CI-starting pushes on private repos (Claude Bash only).
   'hooks/actions-guard.mjs',
+  // hookc gate triggers: each entry is a superset of its hook's own first test (hookc, pinned in upstreams.json).
+  'hookc.toml',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
   'nebi/agent-chrome.mjs',
   'nebi/agent-browser-mcp.mjs',
@@ -347,6 +349,7 @@ function writeJsonAndVerify(file, value, label) {
 function commandRunsScript(command, script) {
   if (typeof command !== 'string') return false;
   if (command === nodeCommand(script)) return true;
+  if (command.endsWith(` -- ${nodeCommand(script)}`)) return true; // gatedNodeCommand
   const quoted = command.match(/^node\s+(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')\s*$/);
   if (quoted) {
     const raw = quoted[1] ?? quoted[2];
@@ -656,18 +659,33 @@ function mergeHookEvent(eventGroups, relPath, freshGroup, targetDir = TARGET_DIR
  * Pass a matcher to scope tool events (PreToolUse/PostToolUse); omit it to
  * fire on every tool.
  */
-function buildNodeHookGroup(relPath, timeout, matcher, targetDir = TARGET_DIR) {
+function buildNodeHookGroup(relPath, timeout, matcher, targetDir = TARGET_DIR, gate = null) {
+  const script = path.join(targetDir, native(relPath));
   const group = {
     hooks: [
       {
         type: 'command',
-        command: nodeCommand(path.join(targetDir, native(relPath))),
+        command: gate ? gatedNodeCommand(script, gate) : nodeCommand(script),
         timeout,
       },
     ],
   };
   if (matcher) group.matcher = matcher;
   return group;
+}
+
+// hookc (github.com/abhaymettu/hookc, pinned commit, built into nebi/bin) reads the payload and exits 0
+// without starting Node when none of the entry's triggers in hookc.toml match; on a match, or any
+// doubt, it execs the hook with the same stdin bytes. A missing binary runs the hook directly.
+// `always` lists files whose existence runs the hook regardless (state hookc cannot see in stdin).
+const HOOKC = path.join(TARGET_DIR, 'nebi', 'bin', 'hookc');
+const HOOKC_CONFIG = path.join(TARGET_DIR, 'hookc.toml');
+function gatedNodeCommand(script, { name, always = [] }) {
+  const run = nodeCommand(script);
+  if (IS_WINDOWS) return run;
+  const files = always.map((file) => `[ -e ${shellQuote(file)} ]`).join(' || ');
+  return `${files ? `if ${files}; then exec ${run}; fi; ` : ''}[ -x ${shellQuote(HOOKC)} ] || exec ${run}; ` +
+    `exec ${shellQuote(HOOKC)} -c ${shellQuote(HOOKC_CONFIG)} ${name} -- ${run}`;
 }
 
 /**
@@ -698,19 +716,22 @@ function mergeHooks(existingHooks) {
   hooks.PreToolUse = mergeHookEvent(
     hooks.PreToolUse,
     'hooks/steer-channel.mjs',
-    buildNodeHookGroup('hooks/steer-channel.mjs', 10),
+    buildNodeHookGroup('hooks/steer-channel.mjs', 10, undefined, TARGET_DIR, {
+      name: 'steer-channel',
+      always: ['AGENT_STOP', 'STEER.md'].map((file) => path.join(TARGET_DIR, 'nebi', file)),
+    }),
   );
   // Kill guard only reads Bash commands; on 2026-10-12 a misparsed pkill killed every session twice.
   hooks.PreToolUse = mergeHookEvent(
     hooks.PreToolUse,
     'hooks/kill-guard.mjs',
-    buildNodeHookGroup('hooks/kill-guard.mjs', 5, 'Bash'),
+    buildNodeHookGroup('hooks/kill-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'kill-guard' }),
   );
   // Actions guard reads a cached verdict and refreshes it in the background, so it answers fast.
   hooks.PreToolUse = mergeHookEvent(
     hooks.PreToolUse,
     'hooks/actions-guard.mjs',
-    buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash'),
+    buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'actions-guard' }),
   );
   // Ledger only cares about commands and file writes — matcher keeps the
   // per-call overhead off read-only tools.

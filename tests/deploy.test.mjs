@@ -32,8 +32,13 @@ function run(home, args = [], script = DEPLOY) {
   });
 }
 
+// A Nebi hook is either the plain node command or the hookc-gated form that ends with it.
+function isOwnHook(hookCommand, command) {
+  return hookCommand === command || hookCommand.endsWith(` -- ${command}`);
+}
+
 function ownHookCount(groups, command) {
-  return groups.flatMap((group) => group.hooks).filter((hook) => hook.command === command).length;
+  return groups.flatMap((group) => group.hooks).filter((hook) => isOwnHook(hook.command, command)).length;
 }
 
 function quoteForCurrentPlatform(value) {
@@ -139,13 +144,16 @@ test('odd target paths are shell-quoted in generated command strings', () => {
   const script = path.join(home, '.claude', 'nebi', 'statusline.mjs');
   assert.equal(settings.statusLine.command, nodeCommandForCurrentPlatform(script));
   const hook = settings.hooks.PreToolUse.flatMap((group) => group.hooks).find((h) => h.command.includes('steer-channel.mjs'));
-  assert.equal(
+  assert.ok(
+    isOwnHook(hook.command, nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'steer-channel.mjs'))),
     hook.command,
-    nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'steer-channel.mjs')),
   );
   if (process.platform !== 'win32') {
     const executed = spawnSync('/bin/sh', ['-c', settings.statusLine.command], { encoding: 'utf8' });
     assert.equal(executed.status, 0, executed.stderr);
+    // The gated hook command must survive the odd path too: no hookc binary here, so it runs the hook.
+    const gated = spawnSync('/bin/sh', ['-c', hook.command], { encoding: 'utf8', input: '{"tool_name":"Read","tool_input":{}}' });
+    assert.equal(gated.status, 0, gated.stderr);
   }
 });
 
