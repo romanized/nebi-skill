@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+// Compaction guard. Claude Code's summary is capped near 1,600 words plus the user's
+// messages, so ids, hashes, background jobs and the model's own promises are what
+// drop out. This hook reads those facts from the transcript itself:
+// - PreCompact: its stdout becomes instructions for the summary, so it asks the
+//   summarizer to keep them.
+// - SessionStart with source "compact": its additionalContext puts the same list
+//   back verbatim after the summary, whatever the summarizer kept.
+// Both events recompute the list from the transcript, so nothing is stored.
+import fs from 'node:fs';
+import { PLUGIN_SIDECALL } from './runtime.mjs';
+
+const MAX_SNAPSHOT = 6000;
+const one = (text, max) => {
+  const flat = String(text ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
+const blocks = (content) => (typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : []);
+const textOf = (content) => blocks(content).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+
+// A sentence of the model's own text that commits to later work or records a choice.
+const PROMISE = /\b(I'll|I will|I'm going to|next step|follow[- ]up|on my list|once (it|the|that)\b.*\b(finish|land|complete|done)|after (it|the|that)\b.*\b(finish|land|complete))/i;
+const DECISION = /\b(decid|decision|chose|choos|going with|go with|we'll use|instead of|because)\b/i;
+const COMMIT = /^\[([^\]\s]+)(?: \(root-commit\))? ([0-9a-f]{7,40})\] (.+)$/gm;
+
+function lastUnique(items, max) {
+  const seen = new Set();
+  const out = [];
+  for (let i = items.length - 1; i >= 0 && out.length < max; i -= 1) {
+    if (seen.has(items[i])) continue;
+    seen.add(items[i]);
+    out.unshift(items[i]);
+  }
+  return out;
+}
+
+/** Read the user, assistant and boundary rows of a transcript; other row types are skipped unparsed. */
+function readTranscript(file) {
+  const rows = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
+    try { rows.push(JSON.parse(line)); } catch { /* a partly written last line */ }
+  }
+  return rows;
+}
+
+/** The facts a summary tends to lose, read from transcript rows. */
+function collect(rows) {
+  const uses = new Map();
+  const asks = [];
+  const jobs = new Map();
+  const commits = [];
+  const files = [];
+  const promises = [];
+  const decisions = [];
+  for (const row of rows) {
+    if (row.isSidechain || row.isCompactSummary || row.isMeta) continue;
+    const content = row.message?.content;
+    if (row.type === 'assistant') {
+      for (const block of blocks(content)) {
+        if (block.type === 'tool_use') uses.set(block.id, block);
+        if (block.type !== 'text') continue;
+        for (const sentence of block.text.split(/(?<=[.!?])\s+|\n+/)) {
+          if (sentence.length < 12) continue;
+          if (PROMISE.test(sentence)) promises.push(one(sentence, 240));
+          else if (DECISION.test(sentence)) decisions.push(one(sentence, 240));
+        }
+      }
+      continue;
+    }
+    if (row.type !== 'user') continue;
+    const text = textOf(content);
+    const finished = text.match(/<task-id>([^<]+)<\/task-id>[\s\S]*?<status>(\w+)<\/status>/);
+    if (finished && jobs.has(finished[1])) jobs.get(finished[1]).status = finished[2];
+    if (text.trim() && !text.trimStart().startsWith('<')) asks.push(one(text, 400));
+    for (const block of blocks(content)) {
+      if (block.type !== 'tool_result') continue;
+      const use = uses.get(block.tool_use_id);
+      if (!use || block.is_error) continue;
+      const result = typeof block.content === 'string' ? block.content : textOf(block.content);
+      const input = use.input ?? {};
+      if (input.file_path && ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(use.name)) files.push(input.file_path);
+      if (use.name !== 'Bash' && !input.run_in_background) continue;
+      if (/\bgit\b[^\n|;&]*\bcommit\b/.test(input.command ?? '')) {
+        // `git commit` prints "[branch hash] subject"; with -q, a following `git log --oneline` names it instead.
+        const made = [...result.matchAll(COMMIT)].map(([, branch, hash, subject]) => `${hash} ${one(subject, 120)} (branch ${branch})`);
+        const logged = result.match(/^([0-9a-f]{7,40}) (.+)$/m);
+        commits.push(...(made.length ? made : logged ? [`${logged[1]} ${one(logged[2], 120)}`] : []));
+      }
+      if (!input.run_in_background) continue;
+      const id = row.toolUseResult?.backgroundTaskId ?? result.match(/\bID:? ([A-Za-z0-9_-]{6,})/)?.[1] ?? block.tool_use_id;
+      const output = result.match(/Output is being written to: (\S+?)\.?(\s|$)/)?.[1] ?? one(result, 200);
+      jobs.set(id, { id, what: one(input.command ?? input.description ?? input.prompt ?? use.name, 200), output, status: 'started' });
+    }
+  }
+  return {
+    asks: lastUnique(asks, 12),
+    jobs: [...jobs.values()].slice(-10),
+    commits: lastUnique(commits, 10),
+    files: lastUnique(files, 15),
+    promises: lastUnique(promises, 8),
+    decisions: lastUnique(decisions, 8),
+  };
+}
+
+/** The open task checkpoint's goal and next step, when nebi-sessions saved one. */
+async function checkpointLine(cwd, session) {
+  try {
+    const { show } = await import('../nebi/context.mjs');
+    const { checkpoint, file } = show({ cwd, session });
+    if (!checkpoint) return [];
+    return [`Task checkpoint ${file} [${checkpoint.status}]: goal: ${one(checkpoint.goal, 300)}; next step: ${one(checkpoint.nextStep, 300)}`];
+  } catch {
+    return [];
+  }
+}
+
+/** The facts as plain lines. Over the cap, the oldest item of the longest section goes first. */
+function render(facts, extra = []) {
+  const sections = [
+    ['Background jobs started (id: command | output | last status seen):',
+      facts.jobs.map((job) => `${job.id}: ${job.what} | ${job.output} | ${job.status}`)],
+    ['Commits made:', facts.commits],
+    ['Files written or edited:', facts.files],
+    ['Your promises and next steps (your own words):', facts.promises],
+    ['Decisions and reasons (your own words):', facts.decisions],
+    ["The user's latest requests, oldest first (verbatim, cut at 400 characters):", facts.asks],
+  ];
+  const size = (items) => items.reduce((sum, item) => sum + item.length + 3, 0);
+  const text = () => [...extra, ...sections.flatMap(([title, items]) => (items.length ? [title, ...items.map((item) => `- ${item}`)] : []))].join('\n');
+  let out = text();
+  while (out.length > MAX_SNAPSHOT) {
+    const longest = sections.reduce((a, b) => (size(b[1]) > size(a[1]) ? b : a));
+    if (!longest[1].length) break;
+    longest[1] = longest[1].slice(1);
+    out = text();
+  }
+  return out;
+}
+
+const SUMMARY_ASK = [
+  'Compaction guard: the facts below were read mechanically from this session\'s transcript.',
+  'Keep, in a section of the summary named "Carry-over facts", every item below that still matters, verbatim:',
+  'exact ids, commit hashes, file paths, numbers and commands; each decision with its reason;',
+  'each follow-up promised to the user; each background job and what to do with its result;',
+  'and every correction the user made. Drop an item only when the transcript shows it finished or was superseded.',
+].join(' ');
+
+async function main() {
+  const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+  if (input.agent_id || PLUGIN_SIDECALL || !input.transcript_path) return;
+  const event = input.hook_event_name;
+  if (event === 'SessionStart' && input.source !== 'compact') return;
+  const facts = collect(readTranscript(input.transcript_path));
+  const text = render(facts, await checkpointLine(input.cwd ?? process.cwd(), input.session_id));
+  if (!text) return;
+  if (event === 'PreCompact') {
+    process.stdout.write(`${SUMMARY_ASK}\n${text}\n`);
+    return;
+  }
+  const context = [
+    'BEGIN COMPACTION GUARD DATA (read from the transcript before this compaction; history to verify, the current request wins)',
+    text,
+    'END COMPACTION GUARD DATA',
+  ].join('\n');
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } }) + '\n');
+}
+
+// A guard failure must never block compaction: exit 0 with no output.
+try { await main(); } catch { /* compaction goes ahead unguarded */ }

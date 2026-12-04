@@ -13,8 +13,9 @@
  *   prompt suggestions, tab progress bar), its env keys (idle notice, autoupdater),
  *   its enabledPlugins entries (the nebi mods, the "you should know" note), and hooks
  *   (SessionStart sweep, UserPromptSubmit feedback capture, PreToolUse steer channel,
- *   PostToolUse/PostToolUseFailure tool ledger, Stop proof nudge, SessionEnd state
- *   refresh) WITHOUT touching anything else in the file.
+ *   PostToolUse/PostToolUseFailure tool ledger, PreCompact and SessionStart `compact`
+ *   compaction guard, Stop proof nudge, SessionEnd state refresh) WITHOUT touching
+ *   anything else in the file.
  * - macOS: writes and loads the com.nebi.claude-update LaunchAgent (hourly
  *   `claude update`), because the env turns the in-session autoupdater off.
  * - Reports measured skill-listing size, bindings dates, and core section parity.
@@ -122,6 +123,8 @@ const NON_SKILL_FILES = [
   'hooks/kill-guard.mjs',
   // Paces GitHub Actions minutes: warns or denies CI-starting pushes on private repos (Claude Bash only).
   'hooks/actions-guard.mjs',
+  // Carries ids, commits, background jobs and promises across a compaction (Claude only).
+  'hooks/compact-guard.mjs',
   // hookc gate triggers: each entry is a superset of its hook's own first test (hookc, pinned in upstreams.json).
   'hookc.toml',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
@@ -525,7 +528,7 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const CLAUDE_HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'SessionEnd'];
+const CLAUDE_HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PreCompact', 'Stop', 'SessionEnd'];
 
 /** Reject shapes that a merge would otherwise silently replace or discard. */
 function validateClaudeSettings(settings, label) {
@@ -744,6 +747,18 @@ function mergeHooks(existingHooks) {
     hooks.PostToolUseFailure,
     'hooks/tool-ledger.mjs',
     buildNodeHookGroup('hooks/tool-ledger.mjs', 10, 'Bash|Edit|Write|MultiEdit'),
+  );
+  // The compaction guard runs only at a compaction: PreCompact asks the summary to keep the
+  // transcript's facts, SessionStart on `compact` puts them back after it.
+  hooks.PreCompact = mergeHookEvent(
+    hooks.PreCompact,
+    'hooks/compact-guard.mjs',
+    buildNodeHookGroup('hooks/compact-guard.mjs', 30),
+  );
+  hooks.SessionStart = mergeHookEvent(
+    hooks.SessionStart,
+    'hooks/compact-guard.mjs',
+    buildNodeHookGroup('hooks/compact-guard.mjs', 30, 'compact'),
   );
   // Stop nudge is a quick ledger read; SessionEnd shells out to git, and the
   // event's default timeout is short — give it more headroom.
