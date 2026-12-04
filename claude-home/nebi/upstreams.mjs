@@ -3,6 +3,7 @@
 // Usage: node upstreams.mjs [--register <file>] [--offline] [--json] [--all]
 //        node upstreams.mjs --docs [--mark-reviewed <id|all>] [--register <file>]
 //        node upstreams.mjs --library [--project <name> | --here] [--json] [--register <file>]
+//        node upstreams.mjs --find <words...> [--all] [--json] [--register <file>]
 // For every registered source it answers: is it installed where the register
 // says, does the installed folder still match the pinned upstream (local edits),
 // and has upstream changed since the pin (behind)? Skills in the listed global
@@ -41,6 +42,13 @@
 // when an installed path sits outside the lockRoots. --project matches a basename
 // case-insensitively; --here takes it from the cwd's git common dir (context.mjs
 // identify), so a worktree maps to its main repo.
+//
+// --find <words> searches the library for something to load now: installed, parked (moved out of
+// ~/.claude/skills into ~/.agents/skills-project-packs, so it is off the skill listing) and saved
+// entries, matched on name, why, use_when and decision. Each hit prints how to load it: the Skill
+// name, the parked SKILL.md to Read, or a pinned `npx skills use` that prints a saved skill without
+// installing it. Offline and read-only. Restore a parked skill to the listing with
+// `mv ~/.agents/skills-project-packs/<name> ~/.claude/skills/<name>` and drop its `parked` field.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -380,6 +388,104 @@ async function libraryMain() {
   }
 }
 
+// The skills CLI version whose `use` prints a skill without installing it (reviewed, pinned).
+const SKILLS_CLI = 'skills@1.10.1';
+const listedInClaude = (p) => /^~\/\.claude\//.test(p) || expand(p).startsWith(path.join(os.homedir(), '.claude', path.sep));
+
+/** How an agent loads one library item now: by name, by reading its parked SKILL.md, or by printing it from its pin. */
+function loadHint(source, item, status) {
+  if (status === 'parked') return `Read ${path.join(expand(item.parked), 'SKILL.md')}`;
+  if (status === 'installed') return item === source ? `already installed (${source.kind ?? 'source'} from ${source.repo}); the register entry says where` : `Skill ${item.name}`;
+  const pin = item.pin ?? source.pin;
+  if (item !== source && isRemote(source.repo) && pin && SAFE_REF.test(pin)) {
+    return `DISABLE_TELEMETRY=1 npx ${SKILLS_CLI} use ${source.repo}#${pin} --skill ${item.name}`;
+  }
+  return source.update ? `install: ${source.update}` : `see ${source.repo}${pin ? ` @ ${pin.slice(0, 12)}` : ''}`;
+}
+
+/** The `description:` of the first SKILL.md found at a parked or installed path, or ''. Offline. */
+function skillDescription(item) {
+  for (const place of [item.parked, ...(item.installed ?? [])].filter(Boolean)) {
+    let head;
+    try { head = fs.readFileSync(path.join(expand(place), 'SKILL.md'), 'utf8').slice(0, 6000).split(/\r?\n/); } catch { continue; }
+    const at = head.findIndex((line) => /^description:/.test(line));
+    if (at < 0) continue;
+    const value = head[at].slice('description:'.length).trim();
+    // A YAML block scalar (| or >) continues on the indented lines below.
+    const text = /^[|>][+-]?$/.test(value)
+      ? head.slice(at + 1).filter((line, i, all) => all.slice(0, i + 1).every((l) => /^\s+\S|^\s*$/.test(l))).join(' ')
+      : value.replace(/^(["'])([\s\S]*)\1$/, '$2');
+    if (text.trim()) return text.replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
+/** A whole-word matcher for a word and its plain inflections (scrape finds scraping, scraper, scrapes; feed not feedback). */
+const wordMatcher = (word) => {
+  const lower = word.toLowerCase();
+  const base = lower.replace(/(?:ing|ers?|ed|es|e|s)$/, '');
+  const root = base.length >= 3 ? base : lower;
+  return new RegExp(`(?<![a-z0-9])${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e|es|s|ing|ed|er|ers)?(?![a-z0-9])`);
+};
+
+/**
+ * Library items for some words, matched case-insensitively on name, why, use_when, decision and the
+ * skill's own SKILL.md description: installed, parked and saved; declined only when parked. One row
+ * per skill, or per source without skills. Items matching every word come first; when none does,
+ * the items matching the most words are returned with `partial: true`. A skill is parked when it has
+ * a `parked` path and no installed path Claude Code lists (~/.claude/...).
+ */
+export function findRows(register, words) {
+  const terms = words.filter(Boolean).map(wordMatcher);
+  if (!terms.length) throw new Error('--find needs at least one word');
+  const rows = [];
+  for (const source of register.sources) {
+    const sourceStatus = entryStatus(source);
+    for (const item of source.skills?.length ? source.skills : [source]) {
+      const installed = item.installed ?? [];
+      // A listed skill of an installed source with no path was reviewed and left out: saved.
+      let status = installed.length ? 'installed' : item !== source && sourceStatus === 'installed' ? 'saved' : sourceStatus;
+      if (item.parked && !installed.some(listedInClaude)) status = 'parked';
+      if (status === 'declined') continue;
+      const own = item === source ? '' : skillDescription(item);
+      const text = [item.name, source.name, source.repo, own, source.why, item.use_when, source.use_when, source.decision].filter(Boolean).join(' ').toLowerCase();
+      const hits = terms.filter((term) => term.test(text)).length;
+      if (!hits) continue;
+      const inName = terms.filter((term) => term.test(`${item.name} ${source.name}`.toLowerCase())).length;
+      const useWhen = item.use_when ?? (own ? firstSentence(own) : source.use_when ?? firstSentence(source.why ?? source.decision));
+      rows.push({ name: item.name, source: source.name, status, use_when: useWhen, load: loadHint(source, item, status), hits, inName });
+    }
+  }
+  const best = Math.max(0, ...rows.map((row) => row.hits));
+  const partial = best < terms.length;
+  const order = ['installed', 'parked', 'saved'];
+  return rows.filter((row) => row.hits === best)
+    .sort((a, b) => b.inName - a.inName || order.indexOf(a.status) - order.indexOf(b.status) || a.name.localeCompare(b.name))
+    .map(({ hits, inName, ...row }) => (partial ? { ...row, partial } : row));
+}
+
+const FIND_SHOWN = 12;
+
+function findMain() {
+  const register = JSON.parse(fs.readFileSync(registerPath, 'utf8'));
+  const start = args.indexOf('--find') + 1;
+  const words = [];
+  for (let i = start; i < args.length && !args[i].startsWith('--'); i++) words.push(...args[i].split(/\s+/));
+  const rows = findRows(register, words);
+  if (flag('--json')) {
+    process.stdout.write(`${JSON.stringify({ register: registerPath, words, entries: rows }, null, 2)}\n`);
+    return;
+  }
+  const partial = rows.some((row) => row.partial) ? ' (none matches every word; these match the most)' : '';
+  console.log(`Library matches for "${words.join(' ')}": ${rows.length}${partial}. A parked or saved skill goes into the project (.claude/skills) when the build needs it, not global.`);
+  const shown = flag('--all') ? rows : rows.slice(0, FIND_SHOWN);
+  for (const row of shown) {
+    console.log(`  ${row.status.padEnd(9)} ${row.name}${row.name === row.source ? '' : ` (${row.source})`}: ${row.use_when}`);
+    console.log(`            load: ${row.load}`);
+  }
+  if (shown.length < rows.length) console.log(`  … ${rows.length - shown.length} more: add a word to narrow it, or --all`);
+}
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decodeEntities = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name) => {
   if (name[0] !== '#') return ENTITIES[name] ?? match;
@@ -498,5 +604,6 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileUR
   if (flag('--mark-reviewed') && !flag('--docs')) fail(new Error('--mark-reviewed only works with --docs'));
   else if (flag('--docs')) docsMain().catch(fail);
   else if (flag('--library')) libraryMain().catch(fail);
+  else if (flag('--find')) { try { findMain(); } catch (err) { fail(err); } }
   else { try { main(); } catch (err) { fail(err); } }
 }

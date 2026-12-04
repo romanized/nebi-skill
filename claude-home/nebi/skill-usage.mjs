@@ -5,8 +5,10 @@
 // Claude loads a skill through the Skill tool. Codex has no such tool: it reads
 // the SKILL.md with a shell command, so only plain reads (cat, sed -n, head, nl,
 // less, bat, flags allowed) of an installed SKILL.md count: one under a .agents, .claude or
-// .codex skills or plugins folder. Searches that merely mention one, and reads
-// of a repo master being edited (claude-home/skills/...), are not loads.
+// .codex skills or plugins folder, or the parked library (~/.agents/skills-project-packs).
+// A Read tool call of such a SKILL.md counts too: that is how an agent loads a parked skill,
+// and Claude agents sometimes read an installed one instead of calling Skill. Searches that
+// merely mention one, and reads of a repo master being edited (claude-home/skills/...), are not loads.
 // Run directly for the report: `node skill-usage.mjs [--days N]`. It counts each skill once
 // per session, the unit the 2026-09-24 baseline ledger uses; entries logged before
 // the session field existed count once each.
@@ -22,7 +24,8 @@ export const USAGE_LOG = path.join(homedir(), '.agents', 'nebi', 'skill-usage.js
 
 const SHELL_TOOLS = new Set(['Bash', 'shell', 'exec_command', 'local_shell']);
 const READ_SKILL = /(?:^|[\s;&|(])(?:sed\s+-n\s+\S+|(?:cat|head|nl|less|bat)(?:\s+-\S+(?:\s+\d+)?)*)\s+['"]?([^'"\s;|&]*\/([^/\s'"]+)\/SKILL\.md)/;
-const INSTALLED_ROOT = /(?:^|\/)\.(?:agents|claude|codex)\/(?:skills|plugins)\//;
+const INSTALLED_ROOT = /(?:^|\/)\.(?:agents|claude|codex)\/(?:skills|plugins|skills-project-packs)\//;
+const SKILL_FILE = /\/([^/]+)\/SKILL\.md$/;
 
 /** The skill a tool call loads, or null. */
 export function skillFrom(input) {
@@ -33,6 +36,10 @@ export function skillFrom(input) {
     const command = Array.isArray(args.command) ? args.command.join(' ') : args.command ?? args.cmd;
     const match = typeof command === 'string' ? command.match(READ_SKILL) : null;
     if (match && INSTALLED_ROOT.test(match[1])) return match[2];
+  }
+  if (tool === 'Read' && typeof args.file_path === 'string') {
+    const file = args.file_path.replaceAll('\\', '/');
+    if (INSTALLED_ROOT.test(file)) return file.match(SKILL_FILE)?.[1] ?? null;
   }
   return null;
 }

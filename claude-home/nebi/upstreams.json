@@ -38,7 +38,8 @@
           "path": "product-management/skills/metrics-review",
           "tree": "cf538edaeb1ef432e7cb0f8fc323755a5f7f839f",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/metrics-review"
+          "parked": "~/.agents/skills-project-packs/metrics-review",
+          "use_when": "Reviewing product metrics for trends and next actions when no analytics skill fits."
         }
       ],
       "decision": "recorded in a lock; not installed"
@@ -86,7 +87,8 @@
             "~/.agents/skills/shopify-liquid-themes",
             "~/.claude/skills/shopify-liquid-themes"
           ],
-          "parked": "~/.agents/skills-project-packs/shopify-liquid-themes"
+          "parked": "~/.agents/skills-project-packs/shopify-liquid-themes",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "liquid-theme-standards",
@@ -96,7 +98,8 @@
             "~/.agents/skills/liquid-theme-standards",
             "~/.claude/skills/liquid-theme-standards"
           ],
-          "parked": "~/.agents/skills-project-packs/liquid-theme-standards"
+          "parked": "~/.agents/skills-project-packs/liquid-theme-standards",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "liquid-theme-a11y",
@@ -175,7 +178,8 @@
             "~/.agents/skills/cro",
             "~/.claude/skills/cro"
           ],
-          "parked": "~/.agents/skills-project-packs/cro"
+          "parked": "~/.agents/skills-project-packs/cro",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "copywriting",
@@ -184,7 +188,8 @@
             "~/.agents/skills/copywriting",
             "~/.claude/skills/copywriting"
           ],
-          "parked": "~/.agents/skills-project-packs/copywriting"
+          "parked": "~/.agents/skills-project-packs/copywriting",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "video",
@@ -192,7 +197,8 @@
           "tree": "7918e961f12cb9a236a353cf5a6fdc04a18fbaab",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/video",
-          "pin": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022"
+          "pin": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022",
+          "use_when": "Planning AI or programmatic video content for marketing; Higgsfield, Remotion and ffmpeg-skill cover making it."
         },
         {
           "name": "seo-audit",
@@ -201,7 +207,8 @@
             "~/.agents/skills/seo-audit",
             "~/.claude/skills/seo-audit"
           ],
-          "parked": "~/.agents/skills-project-packs/seo-audit"
+          "parked": "~/.agents/skills-project-packs/seo-audit",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "ai-seo",
@@ -210,7 +217,8 @@
             "~/.agents/skills/ai-seo",
             "~/.claude/skills/ai-seo"
           ],
-          "parked": "~/.agents/skills-project-packs/ai-seo"
+          "parked": "~/.agents/skills-project-packs/ai-seo",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "programmatic-seo",
@@ -218,7 +226,8 @@
           "tree": "afbffddf471de4fc36f31fb0e502be1d79a3cf1d",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/programmatic-seo",
-          "pin": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022"
+          "pin": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022",
+          "use_when": "Building SEO landing pages at scale from templates and data."
         },
         {
           "name": "schema",
@@ -227,7 +236,8 @@
             "~/.agents/skills/schema",
             "~/.claude/skills/schema"
           ],
-          "parked": "~/.agents/skills-project-packs/schema"
+          "parked": "~/.agents/skills-project-packs/schema",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "emails",
@@ -235,7 +245,8 @@
           "tree": "5b4e8b70c6e47d428e0f26e17d6ec1e9ad2ea8e0",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/emails",
-          "pin": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022"
+          "pin": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022",
+          "use_when": "Writing or fixing an email sequence, drip campaign or lifecycle emails."
         },
         {
           "name": "analytics",
@@ -244,7 +255,8 @@
             "~/.agents/skills/analytics",
             "~/.claude/skills/analytics"
           ],
-          "parked": "~/.agents/skills-project-packs/analytics"
+          "parked": "~/.agents/skills-project-packs/analytics",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "product-marketing",
@@ -357,21 +369,24 @@
           "path": "luau-best-practices",
           "tree": "4b61f3406cffcbe56d0b021e7f0d3219103b3eb6",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/luau-best-practices"
+          "parked": "~/.agents/skills-project-packs/luau-best-practices",
+          "use_when": "Writing or reviewing Luau code in a Roblox project; copy into the project."
         },
         {
           "name": "luau-type-expert",
           "path": "luau-type-expert",
           "tree": "861680d1b63158205d2ae3bff6342f6cdab71e87",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/luau-type-expert"
+          "parked": "~/.agents/skills-project-packs/luau-type-expert",
+          "use_when": "Fixing Luau type annotations and luau-lsp or --!strict errors in a Roblox project."
         },
         {
           "name": "rojo-pro",
           "path": "rojo-pro",
           "tree": "555a2038ae4fec90e849747c08a73e1cd77713b1",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/rojo-pro"
+          "parked": "~/.agents/skills-project-packs/rojo-pro",
+          "use_when": "Setting up or debugging Rojo sync for a Roblox project."
         }
       ],
       "pin": "547ab66e17dc4844f7461da3270c8737badcbc3b",
@@ -388,7 +403,8 @@
           "path": ".claude/skills/playtest-report",
           "tree": "9715f83c8e539ea45ad99792aff50eea89fc23ae",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/playtest-report"
+          "parked": "~/.agents/skills-project-packs/playtest-report",
+          "use_when": "Turning playtest notes into a structured report for a game project."
         }
       ],
       "decision": "recorded in a lock; not installed"
@@ -632,7 +648,8 @@
           "path": "skills/gsap-framer-scroll-animation",
           "tree": "b67d31bd2cd4e33cd22874c35ff35c4359fd9b8f",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/gsap-framer-scroll-animation"
+          "parked": "~/.agents/skills-project-packs/gsap-framer-scroll-animation",
+          "use_when": "Scroll animation with GSAP and Framer Motion; the official gsap-* skills come first."
         }
       ],
       "pin": "66a60afe70fb20f90e6210befa46c24b85a88862",
@@ -746,7 +763,8 @@
             "~/.agents/skills/higgsfield-marketplace-cards",
             "~/.claude/skills/higgsfield-marketplace-cards"
           ],
-          "parked": "~/.agents/skills-project-packs/higgsfield-marketplace-cards"
+          "parked": "~/.agents/skills-project-packs/higgsfield-marketplace-cards",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "higgsfield-product-photoshoot",
@@ -756,7 +774,8 @@
             "~/.agents/skills/higgsfield-product-photoshoot",
             "~/.claude/skills/higgsfield-product-photoshoot"
           ],
-          "parked": "~/.agents/skills-project-packs/higgsfield-product-photoshoot"
+          "parked": "~/.agents/skills-project-packs/higgsfield-product-photoshoot",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "higgsfield-soul-id",
@@ -766,7 +785,8 @@
             "~/.agents/skills/higgsfield-soul-id",
             "~/.claude/skills/higgsfield-soul-id"
           ],
-          "parked": "~/.agents/skills-project-packs/higgsfield-soul-id"
+          "parked": "~/.agents/skills-project-packs/higgsfield-soul-id",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "higgsfield-generate",
@@ -775,7 +795,8 @@
             "~/.agents/skills/higgsfield-generate",
             "~/.claude/skills/higgsfield-generate"
           ],
-          "parked": "~/.agents/skills-project-packs/higgsfield-generate"
+          "parked": "~/.agents/skills-project-packs/higgsfield-generate",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         },
         {
           "name": "higgsfield-brandkit",
@@ -829,7 +850,8 @@
           "path": "skills/shopify-expert",
           "tree": "4fad8ec9c2a95eba2a0b05c51cee5559fdf38ac0",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/shopify-expert"
+          "parked": "~/.agents/skills-project-packs/shopify-expert",
+          "use_when": "Superseded by the installed shopify skill (teaches a wrong metafield example); last resort for Shopify themes and apps."
         }
       ],
       "pin": "efebc44c90ae6eb3b36ff1c53802a765418481b9",
@@ -845,7 +867,8 @@
           "path": "plugins/shopify/skills/shopify-content",
           "tree": "4234922109afb3b95b8b7f24ab7938d36f55b02a",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/shopify-content"
+          "parked": "~/.agents/skills-project-packs/shopify-content",
+          "use_when": "Managing Shopify pages, blog posts, menus, redirects and SEO fields through the Admin API."
         }
       ],
       "decision": "recorded in a lock; not installed"
@@ -902,7 +925,8 @@
           "path": ".claude/skills/ui-ux-pro-max",
           "tree": "5cca2c41be4f7a85c3d8ff95e9bd42de9486745e",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/ui-ux-pro-max"
+          "parked": "~/.agents/skills-project-packs/ui-ux-pro-max",
+          "use_when": "A broad UI/UX style and palette catalogue; frontend-design and emil-design-eng come first."
         }
       ],
       "pin": "a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5",
@@ -947,14 +971,15 @@
           "path": "skills/.curated/security-threat-model",
           "tree": "455ed2d898ef7d1e8836898f07be3a7d2c3f38d2",
           "installed": [
-            "~/.agents/skills/security-threat-model",
-            "~/.claude/skills/security-threat-model"
-          ]
+            "~/.agents/skills/security-threat-model"
+          ],
+          "parked": "~/.agents/skills-project-packs/security-threat-model",
+          "use_when": "Writing a repository-grounded threat model (trust boundaries, abuse paths, mitigations) when someone asks for one."
         }
       ],
       "pin": "5c8f1e26803bcfaffeceef1e7accbcf7e388417a",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add openai/skills#<SHA> --skill security-threat-model -g -a claude-code codex -y",
-      "decision": "installed, global"
+      "decision": "installed, global 2026-12-04 parked (skill diet): 0 loads in /skill-doctor, skill-usage (60 days) and Read scans; security-review and claude-security cover routine security work. ~/.claude/skills link moved to the library, the ~/.agents copy stays. Restore: mv ~/.agents/skills-project-packs/security-threat-model ~/.claude/skills/security-threat-model"
     },
     {
       "name": "pbakaus/impeccable",
@@ -972,7 +997,8 @@
             "~/.agents/skills/impeccable",
             "~/.claude/skills/impeccable"
           ],
-          "parked": "~/.agents/skills-project-packs/impeccable"
+          "parked": "~/.agents/skills-project-packs/impeccable",
+          "use_when": "Older parked copy of the installed skill of the same name; load the installed one."
         }
       ],
       "pin": "ec229b48547f24685ffb22aa51c462c5ae27908c",
@@ -991,7 +1017,8 @@
           "path": "skills/level-design",
           "tree": "01d27ca1f1087482db041c94bff6b426a5830720",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/level-design"
+          "parked": "~/.agents/skills-project-packs/level-design",
+          "use_when": "Level layout, pacing and difficulty progression for a game project."
         }
       ],
       "decision": "recorded in a lock; not installed"
@@ -1014,31 +1041,36 @@
           "name": "shopify-liquid",
           "path": "skills/shopify-liquid",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-liquid"
+          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-liquid",
+          "use_when": "Retired upstream (Shopify toolkit 2.0); use the installed shopify skill."
         },
         {
           "name": "shopify-admin",
           "path": "skills/shopify-admin",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-admin"
+          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-admin",
+          "use_when": "Retired upstream (Shopify toolkit 2.0); use the installed shopify skill."
         },
         {
           "name": "shopify-custom-data",
           "path": "skills/shopify-custom-data",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-custom-data"
+          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-custom-data",
+          "use_when": "Retired upstream (Shopify toolkit 2.0); use the installed shopify skill."
         },
         {
           "name": "shopify-shopifyql",
           "path": "skills/shopify-shopifyql",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-shopifyql"
+          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-shopifyql",
+          "use_when": "Retired upstream (Shopify toolkit 2.0); use the installed shopify skill."
         },
         {
           "name": "shopify-use-shopify-cli",
           "path": "skills/shopify-use-shopify-cli",
           "installed": [],
-          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-use-shopify-cli"
+          "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-use-shopify-cli",
+          "use_when": "Retired upstream (Shopify toolkit 2.0); use the installed shopify skill."
         }
       ],
       "pin": "0388268a61051d1e8400996a58b0e3590c1e1500",
@@ -1551,7 +1583,7 @@
       "repo": "FlorianBruniaux/claude-code-ultimate-guide",
       "kind": "skills",
       "pin": "a7603eccc8992455235042e72cca78176810bd56",
-      "decision": "2026-10-15 (user named it from a \"7 repos\" post): pinned reference clone at ~/.agents/references/claude-code-ultimate-guide (hook, skill and workflow patterns; official docs win on conflict), plus eval-hooks installed unmodified, global, as the clear win: a hooks audit against the documented rules with an audit-only mode. The skills CLI does not see examples/skills, so eval-hooks was copied from the pinned clone. Skipped: its MCP server (fetches unpinned GitHub content at runtime; grep the clone instead), tools/onboarding-prompt.md (unpinned remote instructions) and the examples/plugins/security-suite install.sh.",
+      "decision": "2026-10-15 (user named it from a \"7 repos\" post): pinned reference clone at ~/.agents/references/claude-code-ultimate-guide (hook, skill and workflow patterns; official docs win on conflict), plus eval-hooks installed unmodified, global, as the clear win: a hooks audit against the documented rules with an audit-only mode. The skills CLI does not see examples/skills, so eval-hooks was copied from the pinned clone. Skipped: its MCP server (fetches unpinned GitHub content at runtime; grep the clone instead), tools/onboarding-prompt.md (unpinned remote instructions) and the examples/plugins/security-suite install.sh. 2026-12-04 parked (skill diet): 0 loads in /skill-doctor, skill-usage (60 days) and Read scans; ~/.claude/skills link moved to the library, the ~/.agents copy stays. Restore: mv ~/.agents/skills-project-packs/eval-hooks ~/.claude/skills/eval-hooks",
       "notes": "CC-BY-SA-4.0. Candidates seen, not installed: eval-skills, eval-agents, eval-rules, token-audit, the best-of-n workflow, bash hooks (secrets and prompt-injection scanners). Some README install lines are outdated (brew install --cask claude-code is current).",
       "skills": [
         {
@@ -1559,9 +1591,10 @@
           "path": "examples/skills/eval-hooks",
           "tree": "146bf8f16b462967116f2eef69495f6ac44c2fb0",
           "installed": [
-            "~/.agents/skills/eval-hooks",
-            "~/.claude/skills/eval-hooks"
-          ]
+            "~/.agents/skills/eval-hooks"
+          ],
+          "parked": "~/.agents/skills-project-packs/eval-hooks",
+          "use_when": "Auditing Claude Code hooks (settings.json, plugin and skill hooks) for valid events, matchers, exit codes and timeouts."
         }
       ],
       "update": "G=~/.agents/references/claude-code-ultimate-guide; git -C $G fetch -q origin && git -C $G checkout -q <SHA> && rm -rf ~/.agents/skills/eval-hooks && cp -R $G/examples/skills/eval-hooks ~/.agents/skills/eval-hooks"

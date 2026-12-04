@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { STATUSES, checkDocs, docStatus, entryStatus, extractPosts, libraryRows, localTreeHash, markReviewed, normalizeDoc, readDoc } from '../claude-home/nebi/upstreams.mjs';
+import { STATUSES, checkDocs, docStatus, entryStatus, extractPosts, findRows, libraryRows, localTreeHash, markReviewed, normalizeDoc, readDoc } from '../claude-home/nebi/upstreams.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const script = path.join(root, 'claude-home/nebi/upstreams.mjs');
@@ -313,6 +313,59 @@ test('--library lists by project with scope, use_when or the first sentence, and
   assert.equal(here.project, 'shopmain');
   assert.equal(here.entries.length, 3);
   assert.match(library(root, '--project', 'nothing-here'), /^Library for nothing-here: 0 entries/);
+});
+
+test('--find: installed, parked and saved items with how to load each; declined only when parked', () => {
+  const lib = path.join(temp, 'find');
+  const parked = path.join(lib, 'packs', 'canva-edit');
+  fs.mkdirSync(parked, { recursive: true });
+  fs.writeFileSync(path.join(parked, 'SKILL.md'), '---\nname: canva-edit\ndescription: "Swap copy and photos in a Canva design, then export."\n---\nbody\n');
+  const pin = 'a'.repeat(40);
+  const register = { sources: [
+    { name: 'o/web', repo: 'o/web', kind: 'skills', pin, why: 'Scraping public pages.', skills: [
+      { name: 'scraper', installed: ['~/.claude/skills/scraper'] },
+      { name: 'crawler', installed: [] },
+    ] },
+    { name: 'canva/skills', repo: 'canva/skills', kind: 'skills', pin, decision: 'parked: zero loads.', skills: [
+      { name: 'canva-edit', installed: ['~/.agents/skills/canva-edit'], parked, use_when: 'Editing a Canva design the user keeps.' },
+    ] },
+    { name: 'x/feedback-tool', repo: 'x/feedback-tool', kind: 'reference', status: 'saved', decision: 'Collects user feedback.' },
+    { name: 'y/declined-scraper', repo: 'y/declined', kind: 'reference', status: 'declined', decision: 'A scraper we turned down.' },
+  ] };
+  const names = (words) => findRows(register, words).map((row) => [row.name, row.status]);
+  assert.deepEqual(names(['scrape']), [['scraper', 'installed'], ['crawler', 'saved']], 'inflections match; declined is left out');
+  const rows = findRows(register, ['scrape']);
+  assert.equal(rows[0].load, 'Skill scraper');
+  assert.equal(rows[1].load, `DISABLE_TELEMETRY=1 npx skills@1.10.1 use o/web#${pin} --skill crawler`);
+  const canva = findRows(register, ['canva', 'photos']);
+  assert.deepEqual(canva.map((row) => [row.name, row.status, row.load, row.use_when]), [
+    ['canva-edit', 'parked', `Read ${path.join(parked, 'SKILL.md')}`, 'Editing a Canva design the user keeps.'],
+  ], 'parked wins over a Codex-only path, and the SKILL.md description is searched');
+  assert.deepEqual(names(['feed']), [], 'whole words: feed does not match feedback');
+  const partial = findRows(register, ['canva', 'roblox']);
+  assert.deepEqual(partial.map((row) => [row.name, row.partial]), [['canva-edit', true]], 'no item has every word: the closest come back marked partial');
+  assert.throws(() => findRows(register, []), /at least one word/);
+
+  const file = path.join(temp, 'register-find.json');
+  fs.writeFileSync(file, JSON.stringify(register));
+  const cli = spawnSync(process.execPath, [script, '--register', file, '--find', 'canva', 'design'], { encoding: 'utf8' });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.match(cli.stdout, /^Library matches for "canva design": 1\./);
+  assert.match(cli.stdout, /parked {4}canva-edit \(canva\/skills\): Editing a Canva design the user keeps\.\n {12}load: Read .*SKILL\.md/);
+  const empty = spawnSync(process.execPath, [script, '--register', file, '--find'], { encoding: 'utf8' });
+  assert.equal(empty.status, 1);
+  assert.match(empty.stderr, /^upstreams: --find needs at least one word/);
+});
+
+test('every parked register item says when to reach for it', () => {
+  const register = JSON.parse(fs.readFileSync(path.join(root, 'claude-home/nebi/upstreams.json'), 'utf8'));
+  for (const source of register.sources) {
+    for (const item of [source, ...(source.skills ?? [])].filter((entry) => entry.parked)) {
+      const useWhen = item.use_when ?? source.use_when;
+      assert.ok(typeof useWhen === 'string' && useWhen && !useWhen.includes('\n'), `${source.name} ${item.name}: parked without a one-line use_when`);
+      assert.match(item.parked, /^~\/\.agents\/skills-project-packs\//, `${item.name}: parked outside the library folder`);
+    }
+  }
 });
 
 test('the register names each source once', () => {

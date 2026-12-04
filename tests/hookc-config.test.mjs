@@ -100,9 +100,15 @@ test('the steer-channel gate runs on every skill load and browser call the hook 
     { tool_name: 'Bash', tool_input: { command: 'cat ~/.claude/skills/tikhub/SKILL.md' } },
     { tool_name: 'Bash', tool_input: { command: 'sed -n 1,40p /Users/x/.claude/skills/a/SKILL.md' } },
     { tool_name: 'Read', tool_input: { file_path: '/Users/x/.claude/skills/a/SKILL.md' } },
+    { tool_name: 'Read', tool_input: { file_path: '/Users/x/.agents/skills-project-packs/eval-hooks/SKILL.md' } },
+    { tool_name: 'Read', tool_input: { file_path: '~/.claude/plugins/cache/m/p/1.0.0/skills/b/SKILL.md' } },
+    { tool_name: 'Read', tool_input: { file_path: 'C:\\Users\\x\\.claude\\skills\\c\\SKILL.md' } },
+    { tool_name: 'Bash', tool_input: { command: 'cat ~/.agents/skills-project-packs/eval-hooks/SKILL.md' } },
     { tool_name: 'mcp__claude-in-chrome__select_browser', tool_input: { deviceId: 'x' } },
     { tool_name: 'mcp__claude-in-chrome__switch_browser', tool_input: {} },
   ];
+  const loads = payloads.filter((payload) => skillFrom(payload)).map((payload) => payload.tool_name);
+  assert.ok(loads.filter((tool) => tool === 'Read').length >= 4, 'the Read cases must count as skill loads, or this test proves nothing for Read');
   for (const payload of payloads) {
     const browser = /^mcp__claude-in-chrome__(select|switch)_browser$/.test(payload.tool_name);
     if (skillFrom(payload) || browser) assert.ok(gateRuns('steer-channel', payload), `steer-channel skipped: ${JSON.stringify(payload)}`);

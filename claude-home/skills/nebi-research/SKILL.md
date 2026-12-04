@@ -11,6 +11,7 @@ The active harness's core §0 override always wins. This is the default method w
 ## Before searching
 
 - **Pin the version when it matters.** Read the local lockfile or manifest first. Research the version we run, not the version a blog happened to use.
+- **New project or unfamiliar domain: search the library first.** `node ~/.claude/nebi/upstreams.mjs --find <words>` covers installed, parked and saved skills and tools and prints how to load each; most of the library is off the skill listing on purpose. Then look outside: find-skills and skills.sh, the Claude plugin marketplaces (`claude plugin list --available --json`), and TikHub for what people actually use. Pull what the build needs into the project (`.claude/skills`, or a project-scope plugin), not global, and record each verdict in the register.
 
 ## While searching
 
