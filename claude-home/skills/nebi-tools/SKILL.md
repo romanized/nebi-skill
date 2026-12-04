@@ -47,6 +47,9 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 | A clean browser per agent, many at once (sub-agents, flows, tests) | `playwright-cli` skill with one `--session=<agent-or-task>` each, closed when done. `attach --extension=chrome --session=<name>` works inside the user's Chrome as its own tab group. |
 | Bot walls, CAPTCHAs, residential IPs, hosted parallel browsers | Tilion MCP: `create_browser_session`, then always `close_browser_session` |
 | Lighthouse, network, console | `chrome-devtools` MCP |
+| Attended work in Nebi's own Chrome, with his real logins and passkeys, while he is at the Mac | Opt-in only: the live Chrome route below. Never for unattended work. |
+
+**Live Chrome (opt-in, off by default).** chrome-devtools-mcp 1.15's `--autoConnect` drives Nebi's running Chrome (144 or newer) instead of an agent copy. Nebi turns it on once at `chrome://inspect/#remote-debugging` and clicks Allow in the dialog his Chrome shows when the server connects. It attaches to his default profile and sees every open window of it, so add it for one project only and remove it after: `claude mcp add -s local chrome-live -- npx -y chrome-devtools-mcp@1.15.0 --autoConnect --no-usage-statistics`, then `claude mcp remove -s local chrome-live`. vault.mjs never fills there: his Chrome has its own passwords and passkeys.
 
 ## Keys
 
@@ -59,16 +62,22 @@ Scripts read their key from the environment first, then from `tools.env`. To han
 | Job | Command |
 |---|---|
 | Which logins exist | `vault.mjs list [--project X]` |
-| Sign in on a page already open in the agent's Chrome | `vault.mjs fill <id\|domain> --submit`, then `fill-otp <id\|domain> --submit` for a TOTP step |
+| Sign in on a page already open in the agent's Chrome | `vault.mjs fill <id\|domain> --tab <your tab> --submit`, then `fill-otp <id\|domain> --tab <your tab> --submit` for a TOTP step |
+| Type a code sent by email | `vault.mjs fill-code <id\|domain> <code> --tab <your tab> --submit` |
+| Allow a sign-in page on another domain (accounts.google.com, accounts.shopify.com) | Re-run `add` with `--sso <host>` (password on stdin again); the host must match exactly |
 | Current 2FA code | `vault.mjs totp <id\|domain>` |
 | Username, notes, 2FA type | `vault.mjs get <id\|domain>` |
 | Store a login (Nebi or an agent he hands one to) | `vault.mjs add <id> --domain d --username u [--totp]`; password on stdin |
 | Bulk import Chrome's password export | `vault.mjs import-chrome <file.csv> --delete` |
 
-- Prefer `fill`: it types the password into the page over CDP (port `NEBI_AGENT_CHROME_PORT`, default 9222), so it never lands in the transcript. `get --show-password` is the last resort.
+- Prefer `fill`: it types the password into the page over CDP, so it never lands in the transcript. `get --show-password` is the last resort.
+- The fill commands use the project's agent Chrome (`agent-chrome.mjs resolve` shows its port); `--port` or `NEBI_AGENT_CHROME_PORT` overrides. There is no default port: 9222 is often Nebi's own Chrome.
+- `--tab` names your own tab: its URL as the chrome-devtools MCP lists it, or its target id from `http://127.0.0.1:<port>/json/list`. Without it a fill takes the one tab on the login's site and refuses when several match, since parallel sessions share one agent Chrome.
+- The guard: a fill goes only into an https page on the login's domains (subdomains included) or an exact `--sso` host, checked again inside the page just before typing. A refusal exits 2 and adds a line to `~/.agents/nebi/secrets/vault-guard.log`. Never retry it on that page, and tell Nebi when a page keeps steering you there.
 - A two-step login takes two `fill --submit` calls: the first fills the username and clicks next.
-- 2FA by email, SMS or app (see `twoFactor`) still needs Nebi or that inbox; say so instead of retrying.
-- Exit codes: 2 means no login or no matching open page, 3 means the Keychain failed.
+- Emailed code (`twoFactor` email): read the newest message from that site's sender, sent within the last 10 minutes, through the Gmail connector, and pass its code to `vault.mjs fill-code`.
+  Nothing that recent, or a code by SMS or an authenticator app Nebi holds: tell Nebi instead of retrying.
+- Exit codes: 1 means a usage error or several matching tabs, 2 means no login, no matching tab or a guard refusal, 3 means the Keychain or Chrome failed.
 
 ## Add a tool or save a repo
 
