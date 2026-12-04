@@ -92,7 +92,7 @@ for (const v of ROUTE_VECTORS) {
 function modResolve(v) {
   const has = (p) => v.gitDirs.includes(p) || (v.gitFiles ?? []).includes(p);
   const read = (p) => modRoute.parseObject(v.files[p] ?? null);
-  const accounts = modAccounts.accountsFrom(read(modRoute.joinPath(v.home, modAccounts.REGISTRY)));
+  const accounts = modAccounts.accountsFrom(read(modRoute.joinPath(v.home, modAccounts.REGISTRY)), v.home);
   const account = modRoute.currentAccount(v.configDir, v.home, v.cwd || '/', accounts);
   const root = v.cwd ? modRoute.gitRootCandidates(v.cwd).find(has) ?? null : null;
   const project = root === null ? null : read(modRoute.joinPath(root, '.claude/browser.json'));

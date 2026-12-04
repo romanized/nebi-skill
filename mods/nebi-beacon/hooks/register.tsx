@@ -100,7 +100,7 @@ async function gitRootOf($: EngineInterface, cwd: string): Promise<string | null
 // wins, else the current account's default, else no route. Read fresh on
 // every write, as the status line does, so a new browser.json counts at once.
 async function routeOf($: EngineInterface, cwd: string, home: string): Promise<Route> {
-  const accounts = accountsFrom(await readObject($, joinPath(home, REGISTRY)))
+  const accounts = accountsFrom(await readObject($, joinPath(home, REGISTRY)), home)
   const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined), home, cwd || '/', accounts)
   let found: BrowserRoute | null = null
   try {

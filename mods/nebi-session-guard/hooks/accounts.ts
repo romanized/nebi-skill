@@ -27,8 +27,11 @@ const LAUNCHER_NAME = /^claude-[a-z0-9][a-z0-9-]{0,31}$/
 /** A string shaped like an account id ("a", "team3"): safe to draw and to use as a key. */
 export const isAccountId = (value: unknown): value is string => typeof value === 'string' && ACCOUNT_ID.test(value)
 
-/** account-registry.mjs readAccounts, on the parsed file: its entries with a valid id and launcher, else the built-in four. */
-export function accountsFrom(registry: Record<string, unknown> | null): Accounts {
+/**
+ * account-registry.mjs readAccounts, on the parsed file: its entries with a valid id and launcher, else the built-in four.
+ * A configDir naming ~/.claude (or ~ itself) under `home` is the default account's, so it reads as null.
+ */
+export function accountsFrom(registry: Record<string, unknown> | null, home = ''): Accounts {
   const listed = registry?.accounts
   if (listed === null || typeof listed !== 'object' || Array.isArray(listed)) return BUILTIN_ACCOUNTS
   const valid: Record<string, Account> = {}
@@ -36,18 +39,18 @@ export function accountsFrom(registry: Record<string, unknown> | null): Accounts
     if (!isAccountId(id) || entry === null || typeof entry !== 'object') continue
     const { launcher, configDir } = entry as Record<string, unknown>
     if (typeof launcher !== 'string' || !LAUNCHER_NAME.test(launcher)) continue
-    valid[id] = { launcher, configDir: typeof configDir === 'string' && configDir ? configDir : null }
+    valid[id] = { launcher, configDir: typeof configDir === 'string' && configDir && !namesDefault(configDir, home) ? configDir : null }
   }
 
   return Object.keys(valid).length > 0 ? valid : BUILTIN_ACCOUNTS
 }
 
 /** accountsFrom on the file's text (null when it could not be read). */
-export function accountsFromText(text: string | null): Accounts {
+export function accountsFromText(text: string | null, home = ''): Accounts {
   try {
     const value: unknown = text === null ? null : JSON.parse(text)
 
-    return accountsFrom(value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null)
+    return accountsFrom(value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null, home)
   } catch {
     return BUILTIN_ACCOUNTS
   }
@@ -55,6 +58,28 @@ export function accountsFromText(text: string | null): Accounts {
 
 /** Whether `id` is one of the accounts. */
 export const isAccount = (id: unknown, accounts: Accounts): id is string => typeof id === 'string' && Object.hasOwn(accounts, id)
+
+/** node's path.resolve(base, p) for POSIX: `.`, `..`, repeated and trailing slashes resolved. */
+export function resolvePath(p: string, base = '/'): string {
+  const parts: string[] = []
+  for (const part of (p.startsWith('/') ? p : `${base}/${p}`).split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') parts.pop()
+    else parts.push(part)
+  }
+
+  return `/${parts.join('/')}`
+}
+
+/** account-registry.mjs resolveDir: a config folder as an absolute path, a leading ~ expanded against `home`. */
+export const resolveDir = (dir: string, home: string, cwd = '/') =>
+  resolvePath((dir === '~' || dir.startsWith('~/')) && home ? `${home}/${dir.slice(1)}` : dir, cwd)
+
+/** account-registry.mjs isDefaultDir: the default ~/.claude, written any way ("~/.claude/", the absolute path). False without a home. */
+export const isDefaultDir = (dir: string, home: string, cwd = '/') => home !== '' && resolveDir(dir, home, cwd) === resolvePath(`${home}/.claude`)
+
+/** account-registry.mjs namesDefault: a registry configDir for the default account, ~/.claude or ~ itself. */
+const namesDefault = (configDir: string, home: string) => isDefaultDir(configDir, home) || (home !== '' && resolveDir(configDir, home) === resolvePath(home))
 
 /** The last part of a path, trailing slashes dropped. */
 export const lastPart = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? ''

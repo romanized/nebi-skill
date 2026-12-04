@@ -81,3 +81,20 @@ test('a registry account is found by its folder, and one it leaves out is unknow
   assert.deepEqual(accountsByFolder(accounts), { '.claude': 'a', '.claude-work': 'e' });
   assert.deepEqual(launchersById(accounts), { a: 'claude-nebi', e: 'claude-work' });
 });
+
+test('a configDir that names ~/.claude, written any way, is the default account', () => {
+  for (const named of ['~', '~/', '~/.claude', '~/.claude/', '~/.claude/./', 'ABS', 'ABS/', 'HOME']) {
+    const dir = home();
+    const configDir = named.replace('ABS', path.join(dir, '.claude')).replace('HOME', dir);
+    fs.mkdirSync(path.dirname(registryPath(dir)), { recursive: true });
+    fs.writeFileSync(registryPath(dir), JSON.stringify({ accounts: { main: { launcher: 'claude-main', configDir }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } } }));
+    const accounts = readAccounts(dir);
+    assert.equal(accounts.main.configDir, null, configDir);
+    assert.deepEqual(accountsByFolder(accounts, dir), { '.claude': 'main', '.claude-work': 'e' }, configDir);
+    for (const env of [undefined, '~/.claude', `${dir}/.claude/`]) assert.equal(accountForConfigDir(env, { home: dir }), 'main', `${configDir} ${env}`);
+    // Handed in without readAccounts, the raw entry still counts as the default.
+    const raw = { main: { launcher: 'claude-main', configDir }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } };
+    assert.equal(accountForConfigDir(undefined, { home: dir, accounts: raw }), 'main', configDir);
+    assert.equal(accountForConfigDir(`${dir}/.claude-work`, { home: dir, accounts: raw }), 'e', configDir);
+  }
+});

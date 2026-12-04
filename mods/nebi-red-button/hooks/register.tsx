@@ -22,7 +22,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import type { RedButtonChoice, RedButtonHold } from '../types'
-import { accountInFolder, accountsFromText, lastPart, mainAccount, REGISTRY } from './accounts'
+import { accountInFolder, accountsFromText, isDefaultDir, lastPart, mainAccount, REGISTRY, resolveDir } from './accounts'
 import { RULES, classifyCall, clean } from './classify'
 import type { Probe, Risk } from './classify'
 
@@ -264,10 +264,10 @@ async function accountOf($: EngineInterface, configDir: string, home: string): P
   const registry = `${home}/${REGISTRY}`
   const isListed = home !== '' && (await $.fs.exists(registry).catch(() => false))
   const text = isListed ? await $.fs.read(registry).catch(() => null) : null
-  const accounts = accountsFromText(typeof text === 'string' ? text : null)
-  if (configDir === '' || configDir === `${home}/.claude` || configDir === '~/.claude') return mainAccount(accounts)
+  const accounts = accountsFromText(typeof text === 'string' ? text : null, home)
+  if (configDir === '' || isDefaultDir(configDir, home)) return mainAccount(accounts)
 
-  return accountInFolder(lastPart(configDir), accounts)
+  return accountInFolder(lastPart(resolveDir(configDir, home)), accounts)
 }
 
 /** Writes the CONTRACT hold file; returns its path for the cleanup even when the write failed. */

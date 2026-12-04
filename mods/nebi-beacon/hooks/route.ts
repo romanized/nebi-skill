@@ -8,7 +8,7 @@
 // nebi-browser, nebi-beacon and nebi-constellation each carry this file.
 import type { BrowserRoute, ClaudeAccount } from '../types'
 
-import { type Accounts, accountInFolder, BUILTIN_ACCOUNTS, isAccount, lastPart, mainAccount } from './accounts'
+import { type Accounts, accountInFolder, BUILTIN_ACCOUNTS, isAccount, isDefaultDir, lastPart, mainAccount, resolveDir, resolvePath } from './accounts'
 
 /** Untrusted text made safe to draw: no escape sequences or controls, one line. */
 export const clean = (text: string) =>
@@ -18,35 +18,17 @@ export const clean = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** An absolute path with `.`, `..`, repeated and trailing slashes resolved (node's path.normalize for POSIX). */
-function normalize(absolute: string): string {
-  const parts: string[] = []
-  for (const part of absolute.split('/')) {
-    if (part === '' || part === '.') continue
-    if (part === '..') parts.pop()
-    else parts.push(part)
-  }
-
-  return `/${parts.join('/')}`
-}
-
-/** node's path.resolve(base, p) for POSIX. */
-const resolvePath = (p: string, base: string) => normalize(p.startsWith('/') ? p : `${base}/${p}`)
-
 /** node's path.join(dir, name). */
-export const joinPath = (dir: string, name: string) => normalize(`${dir}/${name}`)
+export const joinPath = (dir: string, name: string) => resolvePath(`${dir}/${name}`)
 
 /**
  * route.mjs currentAccount: the default account ("a") for ~/.claude, else the account whose
  * config folder has the same name ("b" for any …/.claude-max2), else null.
  */
 export function currentAccount(configDir: string | undefined, home: string | undefined, cwd = '/', accounts: Accounts = BUILTIN_ACCOUNTS): ClaudeAccount | null {
-  if (!configDir) return mainAccount(accounts)
-  const isTilde = configDir === '~' || configDir.startsWith('~/')
-  const resolved = resolvePath(isTilde && home ? joinPath(home, configDir.slice(1)) : configDir, cwd)
-  if (home && resolved === joinPath(home, '.claude')) return mainAccount(accounts)
+  if (!configDir || isDefaultDir(configDir, home ?? '', cwd)) return mainAccount(accounts)
 
-  return accountInFolder(lastPart(resolved), accounts)
+  return accountInFolder(lastPart(resolveDir(configDir, home ?? '', cwd)), accounts)
 }
 
 /** route.mjs gitRoot's walk: the folder itself, then each parent up to `/`. The first holding `.git` (a folder or a file) is the root. */

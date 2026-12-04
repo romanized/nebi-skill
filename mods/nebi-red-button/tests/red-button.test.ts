@@ -11,6 +11,8 @@ const TMPDIR = '/var/folders/x8/abc123/T/'
 const HOLD_FILE = '/Users/nebi/.claude/nebi/beacons/sess-1.hold.json'
 const REGISTRY = '/Users/nebi/.agents/nebi/accounts.json'
 const WORK = JSON.stringify({ accounts: { a: { launcher: 'claude-nebi', configDir: null }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } } })
+// The default account written as a folder rather than null.
+const MAIN_DIR = JSON.stringify({ accounts: { e: { launcher: 'claude-work', configDir: '~/.claude-work' }, main: { launcher: 'claude-main', configDir: '~/.claude/' } } })
 const CARRY_ON = "Nebi didn't answer in 10 min. Skip this step, carry on with the rest, and put the exact command in your ❓ line."
 
 // [tool, input, the rule it breaks or null when it runs]
@@ -714,9 +716,14 @@ describe('nebi-red-button', () => {
       ['/Users/nebi/.claude-work', undefined, null],
       ['/Users/nebi/.claude-work', WORK, 'e'],
       ['/Users/nebi/.claude-team2', '{ "accounts": ', 'd'],
+      ['/Users/nebi/.claude/', undefined, 'a'],
+      ['~/.claude/', undefined, 'a'],
+      ['/Users/nebi/.claude-team2/', undefined, 'd'],
+      ['/Users/nebi/.claude/', MAIN_DIR, 'main'],
+      ['/Users/nebi/.claude-work', MAIN_DIR, 'e'],
     ]
     for (const [configDir, registry, account] of ACCOUNT_CASES) {
-      test(`the hold file names account ${account} for ${configDir}${registry === undefined ? '' : registry === WORK ? ' with a registry' : ' with a broken registry'}, on ${surface}`, async ($, on) => {
+      test(`the hold file names account ${account} for ${configDir}${registry === undefined ? '' : registry === WORK ? ' with a registry' : registry === MAIN_DIR ? ' with the default as a folder' : ' with a broken registry'}, on ${surface}`, async ($, on) => {
         const { clock, seen } = engine(on, true, { CLAUDE_CONFIG_DIR: configDir }, registry === undefined ? {} : { [REGISTRY]: registry })
         await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
         const band = await mountBand($, MAIN_SCREEN)

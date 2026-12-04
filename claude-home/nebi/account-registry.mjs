@@ -33,7 +33,8 @@ export function readAccounts(home = os.homedir()) {
     if (!accounts || typeof accounts !== 'object' || Array.isArray(accounts)) return BUILTIN_ACCOUNTS;
     const valid = Object.entries(accounts).flatMap(([id, entry]) => {
       if (!ACCOUNT_ID.test(id) || !entry || typeof entry !== 'object' || !LAUNCHER_NAME.test(entry.launcher ?? '')) return [];
-      const configDir = typeof entry.configDir === 'string' && entry.configDir ? entry.configDir : null;
+      // A configDir naming ~/.claude (or ~ itself) is the default account's, same as null.
+      const configDir = typeof entry.configDir === 'string' && entry.configDir && !namesDefault(entry.configDir, home) ? entry.configDir : null;
       const label = typeof entry.label === 'string' && entry.label ? entry.label : id;
       return [[id, { launcher: entry.launcher, label, configDir }]];
     });
@@ -43,26 +44,32 @@ export function readAccounts(home = os.homedir()) {
   }
 }
 
+/** A config folder as an absolute path: a leading ~ expanded, `.`, `..` and trailing slashes resolved. */
+export const resolveDir = (dir, home = os.homedir()) => path.resolve(dir === '~' || dir.startsWith('~/') ? path.join(home, dir.slice(1)) : dir);
+
+/** Whether a config folder is the default ~/.claude, written any way ("~/.claude/", the absolute path). */
+export const isDefaultDir = (dir, home = os.homedir()) => resolveDir(dir, home) === path.resolve(home, '.claude');
+
+/** Whether a registry configDir names the default account: ~/.claude, or ~ itself (claude-profile runs the default from ~). */
+export const namesDefault = (configDir, home = os.homedir()) => isDefaultDir(configDir, home) || resolveDir(configDir, home) === path.resolve(home);
+
 /** The config folder an account runs from: ".claude" for the default, else its configDir's last part. */
-export const folderOf = (entry) => (entry.configDir ? path.basename(entry.configDir.replace(/\/+$/, '')) : '.claude');
+export const folderOf = (entry, home = os.homedir()) => (entry.configDir && !namesDefault(entry.configDir, home) ? path.basename(resolveDir(entry.configDir, home)) : '.claude');
 
 /** { ".claude": "a", ".claude-max2": "b", … } */
-export const accountsByFolder = (accounts) => Object.fromEntries(Object.entries(accounts).map(([id, entry]) => [folderOf(entry), id]));
+export const accountsByFolder = (accounts, home = os.homedir()) => Object.fromEntries(Object.entries(accounts).map(([id, entry]) => [folderOf(entry, home), id]));
 
 /** { a: "claude-nebi", … } */
 export const launchersById = (accounts) => Object.fromEntries(Object.entries(accounts).map(([id, entry]) => [id, entry.launcher]));
 
 /**
  * The account a CLAUDE_CONFIG_DIR value runs on: unset or ~/.claude is the default account (the
- * one without a configDir); any other folder is matched by name, so "/x/.claude-max2/" is b;
- * else null.
+ * one whose configDir is null or names ~/.claude); any other folder is matched by name, so
+ * "/x/.claude-max2/" is b; else null.
  */
 export function accountForConfigDir(dir, { home = os.homedir(), accounts = readAccounts(home) } = {}) {
-  const main = Object.keys(accounts).find((id) => !accounts[id].configDir) ?? null;
-  if (!dir) return main;
-  const expanded = dir === '~' || dir.startsWith('~/') ? path.join(home, dir.slice(1)) : dir;
-  const resolved = path.resolve(expanded);
-  if (resolved === path.resolve(home, '.claude')) return main;
-  const folder = path.basename(resolved);
-  return Object.keys(accounts).find((id) => accounts[id].configDir && folderOf(accounts[id]) === folder) ?? null;
+  const isDefault = (entry) => !entry.configDir || namesDefault(entry.configDir, home);
+  if (!dir || isDefaultDir(dir, home)) return Object.keys(accounts).find((id) => isDefault(accounts[id])) ?? null;
+  const folder = path.basename(resolveDir(dir, home));
+  return Object.keys(accounts).find((id) => !isDefault(accounts[id]) && folderOf(accounts[id], home) === folder) ?? null;
 }

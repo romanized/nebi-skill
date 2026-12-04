@@ -1,8 +1,9 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { accountsFromText, accountWords } from '../hooks/accounts'
+import { BUILTIN_ACCOUNTS } from '../hooks/accounts'
 import { asksForSession, opensSession } from '../hooks/classify'
+import { mainDeny } from '../hooks/register'
 
 const CWD = '/Users/nebi/Documents/GitHub/nebi-skill'
 const TERM = 'node ~/.claude/nebi/term.mjs --tab --dir ~/Documents/GitHub/cnlsneakers'
@@ -76,6 +77,19 @@ const COMMANDS: readonly [string, boolean][] = [
   ['claude-team mcp list', false],
   ['claude-accounts status', false],
   ['claude-accounts add e --launcher claude-work --config-dir ~/.claude-work --dry-run', false],
+  // claude-profile skips only its built-in account words; any other first word is a prompt to claude
+  ['claude-profile work mcp list', true],
+  ['claude-profile e mcp list', true],
+  ['claude-profile claude-work auth status', true],
+  ['claude-profile mcp list', false],
+  ['claude-profile nebi mcp list', false],
+  // a lookup names the launcher without running it
+  ['command -v claude-team', false],
+  ['command -V claude-team2', false],
+  ['which claude-team', false],
+  ['command -v claude-team && claude-team', true],
+  ['command claude-team', true],
+  ['command -p claude-team', true],
   ['open https://example.com', false],
   ['open index.html', false],
   ['open .', false],
@@ -157,14 +171,22 @@ describe('nebi-session-guard', () => {
     for (const [command, opens] of COMMANDS) expect(opensSession(command) !== null, command).toBe(opens)
   })
 
-  test('claude-profile takes the account words of the registry it is given', () => {
-    const words = accountWords(accountsFromText(WORK))
-    expect(opensSession('claude-profile work mcp list', words)).toBeNull()
-    expect(opensSession('claude-profile e', words)).toBe('an interactive claude-profile')
-    // Without that registry, "work" is no account word, so the call reads as a session and is caught.
-    expect(opensSession('claude-profile work mcp list')).toBe('an interactive claude-profile')
-    // A broken registry falls back to the built-in accounts.
-    expect(opensSession('claude-profile team2 mcp list', accountWords(accountsFromText('{ "accounts": ')))).toBeNull()
+  test('claude-profile runs its own admin words, bare or after a built-in account word, and nothing else', () => {
+    const admin = ['agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'logs', 'mcp', 'plugin', 'plugins',
+      'project', 'respawn', 'rm', 'setup-token', 'stop', 'kill', 'ultrareview', 'update', 'upgrade', '--version', '-v', '--help', '-h']
+    for (const word of admin) {
+      for (const command of [`claude-profile ${word}`, `claude-profile omer ${word}`, `claude-profile d ${word}`, `claude-team2 ${word}`]) {
+        expect(opensSession(command), command).toBeNull()
+      }
+    }
+    for (const command of ['claude-profile work mcp list', 'claude-profile team3 auth status', 'claude-profile status', 'claude-profile nebi work']) {
+      expect(opensSession(command), command).toBe('an interactive claude-profile')
+    }
+  })
+
+  test('the deny names every account launcher', () => {
+    expect(mainDeny(BUILTIN_ACCOUNTS)).toContain('(claude-nebi, claude-omer, claude-team or claude-team2, then the folder)')
+    expect(mainDeny({ a: { launcher: 'claude-nebi', configDir: null } })).toContain('(claude-nebi, then the folder)')
   })
 
   test(`a prompt asks for a terminal only with an opening word next to a terminal word (${PROMPTS.length} cases)`, () => {
@@ -183,7 +205,7 @@ describe('nebi-session-guard', () => {
       await prompt($, 'fix the failing test', 'composer')
       const denied = await $.tool.call(bash(TERM))
       expect(denied.deny).toContain('paste-ready prompt')
-      expect(denied.deny).toContain('claude-nebi or claude-omer, then the folder')
+      expect(denied.deny).toContain('(claude-nebi, claude-omer, claude-team or claude-team2, then the folder)')
       expect(denied.deny).toContain('node ~/.claude/nebi/term.mjs --tab, which opens a tab in his current window')
       expect(seen.ran).toEqual([])
     })
@@ -258,15 +280,33 @@ describe('nebi-session-guard', () => {
       expect(seen.ran).toEqual(['claude -p "summarize"', 'claude plugin validate mods/nebi-session-guard', 'claude-omer mcp list', 'open https://example.com', 'Read'])
     })
 
-    test(`the hook reads the registry: a new account's admin call runs, its session and an unknown launcher do not, on ${surface}`, async ($, on) => {
+    test(`the deny names the registry's launchers; a new account's launcher and claude-profile <id> are caught, on ${surface}`, async ($, on) => {
       const seen = engine(on, '', { [REGISTRY]: WORK })
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
 
-      expect(await $.tool.call(bash('claude-profile work mcp list'))).toMatchObject({ result: 'ran' })
-      for (const command of ['claude-profile work', 'claude-work', 'claude-team2', 'claude-brand-new "go"']) {
-        expect((await $.tool.call(bash(command))).deny, command).toContain('paste-ready prompt')
+      expect(await $.tool.call(bash('claude-work mcp list'))).toMatchObject({ result: 'ran' })
+      for (const command of ['claude-profile work mcp list', 'claude-profile work', 'claude-work', 'claude-team2', 'claude-brand-new "go"']) {
+        expect((await $.tool.call(bash(command))).deny, command).toContain('(claude-nebi or claude-work, then the folder)')
       }
-      expect(seen.ran).toEqual(['claude-profile work mcp list'])
+      expect(seen.ran).toEqual(['claude-work mcp list'])
+    })
+
+    test(`a registry lookup that throws still denies, with the built-in launchers, and is tried again, on ${surface}`, async ($, on) => {
+      let failures = 2
+      on('env.get', (_, e) => {
+        if (e.name === 'HOME' && failures-- > 0) throw new Error('env is down')
+        return { value: e.name === 'HOME' ? '/Users/nebi' : undefined } as any
+      })
+      on('fs.exists', (_, e) => ({ value: e.path === REGISTRY }))
+      on('fs.read', (_, e) => ({ value: e.path === REGISTRY ? WORK : '' }) as any)
+      on('session.start', (_, e) => ({ cwd: e.cwd }) as any)
+      on('session.cwd', () => ({ value: CWD }))
+      on('tool.call', () => ok())
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+
+      for (let i = 0; i < 2; i += 1) expect((await $.tool.call(bash('claude-team'))).deny).toContain('(claude-nebi, claude-omer, claude-team or claude-team2, then the folder)')
+      expect((await $.tool.call(bash('claude-team'))).deny).toContain('(claude-nebi or claude-work, then the folder)')
+      expect(await $.tool.call(bash('claude -p "hi"'))).toMatchObject({ result: 'ran' })
     })
 
     test(`a dropped prompt leaves the earlier answer standing, on ${surface}`, async ($, on) => {

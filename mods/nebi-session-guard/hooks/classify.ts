@@ -10,7 +10,10 @@ import { accountWords, BUILTIN_ACCOUNTS } from './accounts'
 // launcher added after the registry was read is still caught; these tools are
 // the known exceptions and never open a session.
 const NOT_LAUNCHERS = new Set(['claude-accounts'])
-const BUILTIN_WORDS = accountWords(BUILTIN_ACCOUNTS)
+// The account words claude-profile itself has built in (nebi, omer, team, team2,
+// a, b, c, d). Any other first word, a registry id included, reaches claude as a
+// prompt and opens a session, so only these are skipped before the admin check.
+const PROFILE_WORDS = accountWords(BUILTIN_ACCOUNTS)
 // claude-profile's administrative list: these never open a session.
 const ADMIN = new Set([
   'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'logs', 'mcp', 'plugin', 'plugins',
@@ -42,20 +45,17 @@ export function asksForSession(text: string): boolean {
   return ASK.test(text)
 }
 
-/**
- * What the command would open, in a few words, or null when it opens nothing.
- * `words` are what `claude-profile <word>` takes for an account (hooks/accounts.ts accountWords).
- */
-export function opensSession(command: string, words: ReadonlySet<string> = BUILTIN_WORDS): string | null {
-  return scriptOpens(command, 0, words)
+/** What the command would open, in a few words, or null when it opens nothing. */
+export function opensSession(command: string): string | null {
+  return scriptOpens(command, 0)
 }
 
-function scriptOpens(whole: string, depth: number, words: ReadonlySet<string>): string | null {
+function scriptOpens(whole: string, depth: number): string | null {
   if (depth > MAX_DEPTH) return null
   const { script, bodies } = splitHeredocs(whole)
   for (const body of bodies) {
     if (SHELLS.has(body.cmd)) {
-      const inner = scriptOpens(body.text, depth + 1, words)
+      const inner = scriptOpens(body.text, depth + 1)
       if (inner) return inner
     }
   }
@@ -64,19 +64,19 @@ function scriptOpens(whole: string, depth: number, words: ReadonlySet<string>): 
   // A term.mjs dry run's printed AppleScript fed to osascript opens the tab after all.
   if (segments.some(segment => commandName(segment) === 'osascript') && (AIMED_SCRIPT.test(whole) || /term\.mjs/.test(whole))) return 'AppleScript aimed at a terminal app'
   for (const sub of script.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) {
-    const inner = scriptOpens(sub[1] ?? sub[2] ?? '', depth + 1, words)
+    const inner = scriptOpens(sub[1] ?? sub[2] ?? '', depth + 1)
     if (inner) return inner
   }
   for (const segment of segments) {
-    const found = wordsOpen(commandWords(segment), depth, words)
+    const found = wordsOpen(commandWords(segment), depth)
     if (found) return found
   }
 
   return null
 }
 
-function wordsOpen(command: readonly string[], depth: number, words: ReadonlySet<string>): string | null {
-  const [first, ...args] = command
+function wordsOpen(words: readonly string[], depth: number): string | null {
+  const [first, ...args] = words
   if (first === undefined) return null
   const cmd = baseName(first.replace(/^\\/, ''))
 
@@ -94,16 +94,16 @@ function wordsOpen(command: readonly string[], depth: number, words: ReadonlySet
   }
   if (cmd === 'claude') return claudeOpens(args) ? 'an interactive claude' : null
   if (cmd.startsWith('claude-') && !NOT_LAUNCHERS.has(cmd)) {
-    const rest = cmd === 'claude-profile' && words.has(args[0] ?? '') ? args.slice(1) : args
+    const rest = cmd === 'claude-profile' && PROFILE_WORDS.has(args[0] ?? '') ? args.slice(1) : args
 
     return claudeOpens(rest) ? `an interactive ${cmd}` : null
   }
-  if (cmd === 'eval') return scriptOpens(args.join(' '), depth + 1, words)
+  if (cmd === 'eval') return scriptOpens(args.join(' '), depth + 1)
   if (SHELLS.has(cmd)) {
     const at = args.findIndex(a => /^-[A-Za-z]*c[A-Za-z]*$/.test(a))
     const script = at === -1 ? undefined : args[at + 1]
 
-    return script === undefined ? null : scriptOpens(script, depth + 1, words)
+    return script === undefined ? null : scriptOpens(script, depth + 1)
   }
 
   return null
@@ -262,6 +262,8 @@ function commandWords(segment: string): string[] {
   for (;;) {
     const word = words[0]
     if (word === undefined) return words
+    // `command -v claude-team` only looks the name up; plain `command` runs it.
+    if (word === 'command' && /^-p?[vV]/.test(words[1] ?? '')) return []
     if (ASSIGNMENT.test(word) || PREFIXES.has(word)) {
       words.shift()
     } else if (word === 'sudo') {

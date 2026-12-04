@@ -117,7 +117,7 @@ async function scan($: EngineInterface): Promise<Scan> {
   const pick = (isHold: boolean) => found.flatMap(f => (f?.isHold === isHold && f.peer ? [f.peer] : []))
   const peers = merge(pick(false), pick(true))
   const cwd = await $.session.cwd().catch(() => '')
-  const accounts = accountsFrom(home ? await readObject($, joinPath(home, REGISTRY)) : null)
+  const accounts = accountsFrom(home ? await readObject($, joinPath(home, REGISTRY)) : null, home)
   const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined), home, cwd || '/', accounts)
   const ownRoute = await routeFor($, cwd, account, accounts, home, routes)
   // A peer's own beacon names its browser; its folder's route is /sessions' fallback.

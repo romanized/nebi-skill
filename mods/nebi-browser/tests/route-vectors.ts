@@ -43,6 +43,11 @@ const CODEX_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 // ~/.agents/nebi/accounts.json: without it, the built-in a, b, c and d stand in.
 const REGISTRY = `${HOME}/.agents/nebi/accounts.json`
 const WORK_REGISTRY = JSON.stringify({ accounts: { a: { launcher: 'claude-nebi', configDir: null }, e: { launcher: 'claude-work', configDir: '~/.claude-work' } } })
+// The default account written as its folder rather than null, listed after another account.
+const MAIN_DIR_REGISTRY = (configDir: string) =>
+  JSON.stringify({ accounts: { e: { launcher: 'claude-work', configDir: '~/.claude-work' }, main: { launcher: 'claude-main', configDir } } })
+const MAIN_DEFAULTS = JSON.stringify({ version: 1, accounts: { main: MAIN, e: RAPID } })
+const onMain: VectorRoute = { ...MAIN, claudeAccount: 'main', account: 'main', source: 'account', mismatch: false }
 
 const onDefault = (account: 'a' | 'b'): VectorRoute => ({ ...(account === 'a' ? MAIN : RAPID), claudeAccount: account, account, source: 'account', mismatch: false })
 const fromShop = (account: string | null): VectorRoute => ({ ...RAPID, claudeAccount: 'b', account, source: 'project', mismatch: account !== 'b' })
@@ -116,6 +121,12 @@ export const ROUTE_VECTORS: readonly RouteVector[] = [
     files: { [`${SHOP}/.claude/browser.json`]: PROJECT_B, [DEFAULTS]: SHIPPED, [REGISTRY]: WORK_REGISTRY },
     expected: { ...RAPID, claudeAccount: null, account: null, source: 'project', mismatch: false },
   },
+  ...['~', '~/', '~/.claude', '~/.claude/'].flatMap(folder => [
+    plain(`a registry account with configDir ${folder} is the default account`, undefined, { [REGISTRY]: MAIN_DIR_REGISTRY(folder), [DEFAULTS]: MAIN_DEFAULTS }, onMain),
+    plain(`a registry account with configDir ${folder} is the default account for ~/.claude/`, '~/.claude/', { [REGISTRY]: MAIN_DIR_REGISTRY(folder), [DEFAULTS]: MAIN_DEFAULTS }, onMain),
+  ]),
+  plain('the other account beside a default written as a folder', `${HOME}/.claude-work`, { [REGISTRY]: MAIN_DIR_REGISTRY('~/.claude'), [DEFAULTS]: MAIN_DEFAULTS },
+    { ...RAPID, claudeAccount: 'e', account: 'e', source: 'account', mismatch: false }),
   plain('a broken registry falls back to the built-in accounts', `${HOME}/.claude-max2`, { [REGISTRY]: '{ "accounts": ', [DEFAULTS]: SHIPPED }, onDefault('b')),
   plain('a registry with no valid account falls back to the built-in accounts', `${HOME}/.claude-max2`,
     { [REGISTRY]: JSON.stringify({ accounts: { B: { launcher: 'claude-omer' }, e: { launcher: 'work' } } }), [DEFAULTS]: SHIPPED }, onDefault('b')),

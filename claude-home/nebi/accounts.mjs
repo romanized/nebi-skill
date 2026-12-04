@@ -22,7 +22,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { ACCOUNT_ID, BUILTIN_ACCOUNTS, LAUNCHER_NAME, folderOf } from './account-registry.mjs'
+import { ACCOUNT_ID, BUILTIN_ACCOUNTS, LAUNCHER_NAME, folderOf, namesDefault } from './account-registry.mjs'
 
 const HOME = os.homedir()
 const REGISTRY = path.join(HOME, '.agents/nebi/accounts.json')
@@ -48,7 +48,8 @@ const die = (message) => { console.error(`claude-accounts: ${message}`); process
 const expandHome = (dir) => dir.replace(/^~(?=\/|$)/, HOME)
 
 function toAccount (id, entry) {
-  const dir = entry.configDir ? expandHome(entry.configDir) : null
+  // A configDir naming ~/.claude is the default account's: no CLAUDE_CONFIG_DIR, no shared links.
+  const dir = entry.configDir && !namesDefault(entry.configDir, HOME) ? path.resolve(expandHome(entry.configDir)) : null
   const env = { ...process.env }
   delete env.CLAUDE_CONFIG_DIR
   delete env.CLAUDE_CODE_PROJECT_DIR_NAME
@@ -287,7 +288,7 @@ function add (args) {
   if (!LAUNCHER_NAME.test(launcher)) die(`launcher "${launcher}" must look like claude-<name> (lowercase letters, digits, dashes)`)
 
   const dir = path.resolve(expandHome(configDir))
-  if (dir === MAIN || dir === HOME) die(`${configDir} is the default account's folder; give the new account its own, such as ~/.claude-${id}`)
+  if (namesDefault(dir, HOME)) die(`${configDir} is the default account's folder; give the new account its own, such as ~/.claude-${id}`)
   // Accounts are told apart by folder name (route.mjs, peers.mjs), so it must be new as well.
   const entry = { launcher, label: option('--label') || id, configDir: dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir)}` : dir, mcpSkip: [] }
 
@@ -301,18 +302,20 @@ function add (args) {
   for (const [key, other] of Object.entries(registry.accounts)) {
     if (key === id) die(`account ${id} is already in the registry`)
     if (other.launcher === launcher) die(`${launcher} already starts account ${key}`)
-    if (folderOf(other) === folderOf(entry)) die(`account ${key} already runs from a folder named ${folderOf(entry)}`)
+    if (folderOf(other, HOME) === folderOf(entry, HOME)) die(`account ${key} already runs from a folder named ${folderOf(entry)}`)
   }
   if (!fs.existsSync(PROFILE)) die(`${PROFILE} is missing; every launcher is a link to it`)
+  // Any launcher already in ~/.local/bin is taken: an alias such as claude-a is a link to
+  // claude-profile too, but claude-profile maps it to its own account by name.
   const link = path.join(BIN, launcher)
-  let isLinked = false
+  let isTaken = true
   try {
-    isLinked = path.resolve(BIN, fs.readlinkSync(link)) === PROFILE
-    if (!isLinked) die(`${link} already exists and is not a link to claude-profile`)
+    fs.lstatSync(link)
   } catch (error) {
-    if (error.code === 'EINVAL') die(`${link} already exists and is not a link to claude-profile`)
     if (error.code !== 'ENOENT') throw error
+    isTaken = false
   }
+  if (isTaken) die(`${link} already exists; pick a launcher name that is not in ${BIN}`)
   if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) die(`${dir} exists and is not a folder`)
 
   const note = dryRun ? ' (dry run)' : ''
@@ -326,8 +329,8 @@ function add (args) {
   }
   console.log(`${id}: config folder ${dir}${fs.existsSync(dir) ? ' (already there)' : note}`)
   if (!dryRun) fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  console.log(`${id}: launcher ${link} -> ${PROFILE}${isLinked ? ' (already there)' : note}`)
-  if (!dryRun && !isLinked) fs.symlinkSync(PROFILE, link)
+  console.log(`${id}: launcher ${link} -> ${PROFILE}${note}`)
+  if (!dryRun) fs.symlinkSync(PROFILE, link)
 
   const failures = sync(dryRun, { accounts: Object.entries(next.accounts).map(([key, value]) => toAccount(key, value)), only: id })
   // claude-profile picks the account from the name it was started as; an older copy has its own fixed table.

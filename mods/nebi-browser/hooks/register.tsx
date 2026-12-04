@@ -70,7 +70,7 @@ async function readObject($: EngineInterface, path: string): Promise<Record<stri
 /** route.mjs resolveRoute, step for step: the project file at the git root wins; else the account default; else none. */
 async function resolveRoute($: EngineInterface, cwd: string, home: string | undefined): Promise<BrowserRoute | null> {
   try {
-    const accounts = accountsFrom(home ? await readObject($, joinPath(home, REGISTRY)) : null)
+    const accounts = accountsFrom(home ? await readObject($, joinPath(home, REGISTRY)) : null, home)
     const account = currentAccount(await $.env.get('CLAUDE_CONFIG_DIR'), home, cwd || '/', accounts)
     const root = cwd ? await gitRootOf($, cwd) : null
     const project = root === null ? null : await readObject($, joinPath(root, '.claude/browser.json'))

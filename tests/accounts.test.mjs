@@ -482,16 +482,23 @@ test('add refuses what would clash, before it writes anything', SYMLINKS, () => 
   const dir = addFixture();
   const before = fs.readFileSync(regOf(dir), 'utf8');
   fs.writeFileSync(path.join(dir, '.local', 'bin', 'claude-taken'), '#!/bin/sh\n');
+  // An alias claude-profile maps to its own account by name, and a dangling link.
+  fs.symlinkSync(path.join(dir, '.local', 'bin', 'claude-profile'), path.join(dir, '.local', 'bin', 'claude-a'));
+  fs.symlinkSync(path.join(dir, 'gone'), path.join(dir, '.local', 'bin', 'claude-gone'));
   const cases = [
     [['add'], /usage: claude-accounts add <id>/],
     [['add', 'work', '--launcher', 'claude-work'], /usage: claude-accounts add <id>/],
     [['add', 'Work', '--launcher', 'claude-work', '--config-dir', '~/.claude-work'], /account id "Work" must be/],
     [['add', 'work', '--launcher', 'work', '--config-dir', '~/.claude-work'], /launcher "work" must look like claude-<name>/],
     [['add', 'work', '--launcher', 'claude-work', '--config-dir', '~/.claude'], /is the default account's folder/],
+    [['add', 'work', '--launcher', 'claude-work', '--config-dir', '~/.claude/'], /is the default account's folder/],
+    [['add', 'work', '--launcher', 'claude-work', '--config-dir', '~'], /is the default account's folder/],
     [['add', 'b', '--launcher', 'claude-work', '--config-dir', '~/.claude-work'], /account b is already in the registry/],
     [['add', 'work', '--launcher', 'claude-b', '--config-dir', '~/.claude-work'], /claude-b already starts account b/],
     [['add', 'work', '--launcher', 'claude-work', '--config-dir', '/Volumes/x/.claude-b'], /account b already runs from a folder named \.claude-b/],
-    [['add', 'work', '--launcher', 'claude-taken', '--config-dir', '~/.claude-work'], /claude-taken already exists and is not a link to claude-profile/],
+    [['add', 'work', '--launcher', 'claude-taken', '--config-dir', '~/.claude-work'], /claude-taken already exists; pick a launcher name/],
+    [['add', 'work', '--launcher', 'claude-a', '--config-dir', '~/.claude-work'], /claude-a already exists; pick a launcher name/],
+    [['add', 'work', '--launcher', 'claude-gone', '--config-dir', '~/.claude-work'], /claude-gone already exists; pick a launcher name/],
   ];
   for (const [args, message] of cases) {
     const r = run(dir, args);
