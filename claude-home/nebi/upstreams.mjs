@@ -55,7 +55,7 @@
 // monthly diet. Eligible means all of: zero loads in the window (skill-usage.mjs: logged loads plus
 // Read loads scanned from transcripts; default 60 days); not a nebi-* skill; not named as a route in
 // CLAUDE.md, rules/ or any other installed skill's text; not a handoff target of a skill used in the
-// window; and no register date (any YYYY-MM-DD in its entry) in the last 30 days, or, when the register
+// window; and an oldest register date (its install or naming) older than 30 days, or, when the register
 // has no date for it, a folder older than 30 days. Each candidate prints why, and the exact commands
 // to park it. It never moves anything itself. The scan reads every transcript touched in the window.
 import { execFileSync } from 'node:child_process';
@@ -506,7 +506,14 @@ export function routeMention(name, text) {
   return new RegExp(`\`/?${n}\`|(?<![\\w/-])/${n}(?![\\w-])|\\b(?:see|use|load|loads|try)\\s+(?:the\\s+)?${n}(?![\\w-])|(?<![\\w-])${n}\\s+skill\\b`, 'i').test(text);
 }
 
-/** Newest register date for a skill: any YYYY-MM-DD in the entries (source or skill item) that name it. */
+/**
+ * When a skill was installed or named, from its register entries (source or skill item): the newest
+ * date next to an install word (installed, named, added, integrated, adopted), else the oldest date
+ * that is not an update sweep, else null (the caller falls back to the folder's date). Sweep dates
+ * ("2026-11-21 update sweep", "re-pinned") never count: sweeps would keep every skill recent forever.
+ */
+const INSTALL_WORD = /\b(?:installed|install|named|added|integrated|adopted)\b/i;
+const SWEEP_WORD = /\b(?:update sweep|updated?|re-?pinn?ed|re-?installed|re-?registered)\b/i;
 export function registerDate(register, name) {
   const texts = [];
   for (const source of register.sources ?? []) {
@@ -514,8 +521,18 @@ export function registerDate(register, name) {
     if (item) texts.push(JSON.stringify(item), source.decision, source.why, source.notes, source.use_when);
     else if (source.name === name) texts.push(JSON.stringify(source));
   }
-  const dates = texts.filter((t) => typeof t === 'string').flatMap((t) => [...t.matchAll(DATE)].map((m) => m[1])).sort();
-  return dates.at(-1) ?? null;
+  const events = [];
+  const plain = [];
+  for (const text of texts.filter((t) => typeof t === 'string')) {
+    for (const m of text.matchAll(DATE)) {
+      const at = m.index + m[0].indexOf(m[1]);
+      const before = text.slice(0, at).split(/[;.,]/).at(-1);
+      const after = text.slice(at + m[1].length).split(/[;.,]|\d{4}-\d{2}-\d{2}/)[0];
+      if (SWEEP_WORD.test(after)) continue;
+      (INSTALL_WORD.test(`${before} ${after}`) ? events : plain).push(m[1]);
+    }
+  }
+  return events.sort().at(-1) ?? plain.sort()[0] ?? null;
 }
 
 /** Shell-quote a path for a printed command, keeping a leading ~/ expandable. */
@@ -553,7 +570,7 @@ export function parkCandidates({ register, installed, usage, routes, days, now =
       reasons: [
         `0 loads in ${days} days (logged ${u.logged}, scanned Read ${u.read})`,
         'not routed from CLAUDE.md, rules or another installed skill; not a handoff target of a used skill',
-        dated ? `register last dated ${dated} (${age} days ago)` : `not dated in the register; folder ${age} days old`,
+        dated ? `installed or named ${dated} (${age} days ago)` : `not dated in the register; folder ${age} days old`,
       ],
       commands: [...commands, `then in claude-home/nebi/upstreams.json give ${name} "parked": "~/.agents/skills-project-packs/${name}" and a one-line "use_when"`],
       symlink: Boolean(skill.linkTarget),

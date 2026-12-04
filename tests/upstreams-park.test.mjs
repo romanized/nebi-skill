@@ -50,8 +50,8 @@ test('routeMention: hyphenated names by whole token, one-word names only in a ro
   assert.ok(routeMention('schema', 'the schema skill'));
 });
 
-test('registerDate takes the newest date from the entry that names the skill', () => {
-  assert.equal(registerDate(register, 'old-tool'), '2026-04-10');
+test('registerDate takes the newest install or naming date and ignores update sweeps', () => {
+  assert.equal(registerDate(register, 'old-tool'), '2026-03-01');
   assert.equal(registerDate(register, 'fresh-tool'), '2026-11-25');
   assert.equal(registerDate(register, 'undated-old'), null);
 });
@@ -64,7 +64,7 @@ test('parkCandidates applies every keep rule and prints why and how for the rest
   assert.deepEqual(skipped, { used: 2, nebi: 1, routed: 4, handoff: 1, recent: 2 });
   const old = candidates.find((c) => c.name === 'old-tool');
   assert.match(old.reasons[0], /^0 loads in 60 days \(logged 0, scanned Read 0\)$/);
-  assert.match(old.reasons[2], /register last dated 2026-04-10 \(238 days ago\)/);
+  assert.match(old.reasons[2], /installed or named 2026-03-01 \(278 days ago\)/);
   assert.equal(old.commands[0], 'mv ~/.claude/skills/old-tool ~/.agents/skills-project-packs/old-tool');
   assert.match(old.commands[1], /"parked": "~\/\.agents\/skills-project-packs\/old-tool"/);
   assert.match(candidates.find((c) => c.name === 'undated-old').reasons[2], /not dated in the register; folder 200 days old/);
@@ -93,4 +93,11 @@ test('--park-candidates runs end to end on a fixture home and register and moves
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('a register entry dated only by an update sweep falls back to the folder date', () => {
+  const sweepOnly = { sources: [{ name: 'p/q', repo: 'p/q', decision: 'installed, global. 2026-11-21 update sweep: the lead reinstalled it at a new pin.', skills: [{ name: 'swept' }] }] };
+  assert.equal(registerDate(sweepOnly, 'swept'), null);
+  const named = { sources: [{ name: 'r/s', repo: 'r/s', decision: '2026-12-04 Nebi named it: v1.2.1, MIT. 2026-12-20 re-pinned.' }] };
+  assert.equal(registerDate(named, 'r/s'), '2026-12-04');
 });
