@@ -21,12 +21,19 @@ const TAIL_BYTES = 256 * 1024;              // transcript tail the cache meter r
 const CACHE_1H_MS = 60 * 60 * 1000;
 const CACHE_5M_MS = 5 * 60 * 1000;
 const CACHE_WARN_MS = 10 * 60 * 1000;       // under this the cache meter turns yellow
+const AGENT_LIVE_MS = 90_000;               // a sub-agent transcript this fresh counts as working
 const HIT_SHOWN_BELOW = 0.8;                // a normal turn's hit rate stays hidden
 const NAME_MAX = 24;
 // The launcher's account list (claude-profile, claude-accounts): config folder and name per account.
 const ACCOUNTS_FILE = path.join(".agents", "nebi", "accounts.json");
-// Without that list: account a is the default ~/.claude, account b is ~/.claude-max2.
-const FALLBACK_ACCOUNTS = { a: { configDir: null, label: "A" }, b: { configDir: "~/.claude-max2", label: "B" } };
+// Without that list: the four built-ins of account-registry.mjs, shown by letter. Kept here, not
+// imported, because a lone copy of this file must still run (tests: "a copy run alone").
+const FALLBACK_ACCOUNTS = {
+  a: { configDir: null, label: "A" },
+  b: { configDir: "~/.claude-max2", label: "B" },
+  c: { configDir: "~/.claude-team", label: "C" },
+  d: { configDir: "~/.claude-team2", label: "D" },
+};
 
 const RESET = "\x1b[0m";
 
@@ -164,22 +171,53 @@ function cacheClock(lines) {
   return at === undefined ? null : { at, ttlMs: CACHE_1H_MS };
 }
 
+// The nebi-keepwarm mod's file for this session, or null: when it last renewed
+// the main thread's cache (`warmAt`) and whether another ping will come (`armed`).
+function keepwarm(home, sessionId, now) {
+  if (!sessionId || /[\\/]/.test(sessionId)) return null;
+  const data = readJson(path.join(home, ".claude", "nebi", "keepwarm", `${sessionId}.json`));
+  if (!data || data.version !== 1 || data.sessionId !== sessionId) return null;
+  const warmAt = num(data.warmAt);
+  return { warmAt: warmAt !== undefined && warmAt <= now ? warmAt : undefined, armed: data.armed === true };
+}
+
+// Sub-agents writing right now: transcripts under <session>/subagents/ touched
+// in the last AGENT_LIVE_MS. Their requests never renew the main thread's cache.
+function liveAgents(transcript, now) {
+  let files;
+  const dir = path.join(transcript.replace(/\.jsonl$/, ""), "subagents");
+  try { files = fs.readdirSync(dir); } catch { return 0; }
+  let live = 0;
+  for (const file of files) {
+    if (!file.endsWith(".jsonl")) continue;
+    try { if (now - fs.statSync(path.join(dir, file)).mtimeMs <= AGENT_LIVE_MS) live++; } catch { /* gone */ }
+  }
+  return live;
+}
+
 // "cache 47m" green, yellow under 10 min, dim "cache cold" once expired; the last
 // request's hit rate joins only when it fell under 80%, so a rebuild stands out.
-function cacheSegment(d, now) {
+// A nebi-keepwarm ping counts as a request and "↻" says another will come;
+// "· 2 agents" says sub-agents are working while this clock runs down.
+function cacheSegment(d, now, home) {
   const file = d?.transcript_path;
   if (typeof file !== "string" || !file) return null;
   const clock = cacheClock(readTail(file, TAIL_BYTES));
   if (!clock) return null;
-  const left = clock.at + clock.ttlMs - now;
-  if (left <= 0) return `\x1b[2mcache cold${RESET}`;
+  const warm = keepwarm(home, typeof d?.session_id === "string" ? d.session_id : "", now);
+  const at = Math.max(clock.at, warm?.warmAt ?? 0);
+  const agents = liveAgents(file, now);
+  const busy = agents ? ` · ${agents} agent${agents === 1 ? "" : "s"}` : "";
+  const left = at + clock.ttlMs - now;
+  if (left <= 0) return `\x1b[2mcache cold${RESET}${busy}`;
   const color = left >= CACHE_WARN_MS ? "\x1b[32m" : "\x1b[1;33m"; // bold: Latte's yellow is pale
   const usage = d?.context_window?.current_usage;
   const hits = num(usage?.cache_read_input_tokens) ?? 0;
   const total = hits + (num(usage?.cache_creation_input_tokens) ?? 0) + (num(usage?.input_tokens) ?? 0);
   const rate = total > 0 ? hits / total : 1;
   const hit = rate < HIT_SHOWN_BELOW ? ` · ${Math.floor(rate * 100)}% hit` : "";
-  return `${color}cache ${age(left)}${hit}${RESET}`;
+  const armed = warm?.armed && clock.ttlMs === CACHE_1H_MS ? " ↻" : "";
+  return `${color}cache ${age(left)}${armed}${hit}${RESET}${busy}`;
 }
 
 // This session's config folder. The status-line child may not inherit
@@ -233,8 +271,8 @@ function main() {
     return `${color}ctx ${p}%${RESET}`;
   });
 
-  // Prompt cache: how long this session stays cheap to continue
-  step(() => cacheSegment(d, now));
+  // Prompt cache: how long this session stays cheap to continue (nebi-keepwarm pings included)
+  step(() => cacheSegment(d, now, home));
 
   // Reasoning effort (ultracode reports as xhigh)
   step(() => d?.effort?.level);

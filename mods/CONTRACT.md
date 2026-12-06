@@ -25,7 +25,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 
 - `$.ui.status` (the engine draws it as `⚠ <plugin>:` in warning colour).
 - `$.audio.speak` and `$.audio.play`: no speech and no sounds, not even behind a setting.
-- Buttons, hotkeys or prompt fills that offer Nebi answers; `$.model.fork` to write UI text.
+- Buttons, hotkeys or prompt fills that offer Nebi answers; `$.model.fork` to write UI text. The one allowed fork is `nebi-keepwarm`'s cache keepalive, which draws nothing.
 - `prompt.compose` system-prompt sections and `$.tool.register` model tools (the session-start hook carries per-project context instead).
 - Panes or bands opened unasked; features reachable only through a command.
 - Hooking a site this table gives to another mod.
@@ -57,7 +57,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
   "sessionId": "a409cdf5-…",
   "project": "nebi-skill",
   "cwd": "/Users/nebi/Documents/GitHub/nebi-skill",
-  "account": "a | b | null",
+  "account": "a | b | c | d | … (any id in ~/.agents/nebi/accounts.json) | null",
   "browser": { "deviceId": "aaaaaaaa-…", "label": "Main Chrome" },
   "kind": "idle | working | done | need | background | stopped | error | missing",
   "text": "the status line's words, or the prompt while working",
@@ -79,12 +79,16 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 
 - Project file, wins: `<git root>/.claude/browser.json` = `{ "version": 1, "label": "RapidSneakers Chrome", "chromeProfile": "Profile 3", "deviceId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "codexBrowserId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "claudeAccount": "b" }`. `codexBrowserId` is the ChatGPT extension instance in that profile, which the codex-browser skill selects; it is optional.
 - Account defaults: `~/.claude/nebi/browsers.json` = `{ "version": 1, "accounts": { "a": { "label", "chromeProfile", "deviceId", "codexBrowserId" }, "b": { … } } }`.
-- Current account: `CLAUDE_CONFIG_DIR` unset or `~/.claude` → `"a"`; a path containing `.claude-max2` → `"b"`; anything else → `null`.
-- The Team account (`claude-team`) has no browser route on purpose: its account is `null`, so it gets no account default, and browser work there falls back to the default agent Chrome (the chrome-devtools MCP; codex-browser is parked).
+- Current account: from the account registry `~/.agents/nebi/accounts.json` (the four built-ins a, b, c, d when it is missing). `CLAUDE_CONFIG_DIR` unset or `~/.claude` → the default account (`"a"`); any other folder is matched by its name against each account's `configDir` (`.claude-max2` → `"b"`, `.claude-team` → `"c"`, `.claude-team2` → `"d"`); a folder no account names → `null`. Node code reads it through `claude-home/nebi/account-registry.mjs`; mods through their `hooks/accounts.ts` copy.
+- Team (`c`) and Team 2 (`d`) resolve to their own ids, but `browsers.json` has no entry for them, so they get no account default and browser work there falls back to the default agent Chrome (the chrome-devtools MCP; codex-browser is parked).
 - Resolution: the project file if present, else the current account's default, else no route (everything passes). `mismatch` is true when the project file names a `claudeAccount` other than the current account.
 - Mods follow `route.mjs` step for step (same git-root walk, same validity checks, same fallback to the account default when the project file is missing or invalid, no `<cwd>/.claude/browser.json` lookup outside a repo).
 - Node consumers import `claude-home/nebi/route.mjs` (deployed to `~/.claude/nebi/route.mjs`): `resolveRoute({ cwd, env = process.env, home = os.homedir() })` returns `{ label, chromeProfile, deviceId, codexBrowserId?, claudeAccount, account, source: 'project' | 'account', mismatch }` or `null`; `codexBrowserId` is present only when the file names one. Mods cannot import it; they implement the same steps with `$.fs` and `$.env`.
 - Known devices: account a = Default profile `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa` ("Main Chrome"); account b = Profile 3 `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb` ("RapidSneakers Chrome").
+
+## Keepwarm files
+
+`nebi-keepwarm` writes `<HOME>/.claude/nebi/keepwarm/<sessionId>.json` (`version: 1`, `sessionId`, `warmAt`, `pings`, `maxPings`, `armed`, `updatedAt`) after every main-loop request and every ping; `statusline.mjs` only reads it. `warmAt` is the newest moment the main thread's prompt cache was read or written. Like a beacon it is written whole, not atomically. `armed` is false while the main thread is big enough for Claude Code's idle compaction (200k tokens, `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, unless `idleCompaction` or auto-compact is off) and after any main-thread compaction, until the next request: a fork is no main-thread request, so a ping cannot hold that compaction off.
 
 ## Shared events
 

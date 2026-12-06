@@ -43,6 +43,10 @@
     {
       "name": "nebi-wispr",
       "source": "./nebi-wispr"
+    },
+    {
+      "name": "nebi-keepwarm",
+      "source": "./nebi-keepwarm"
     }
   ]
 }

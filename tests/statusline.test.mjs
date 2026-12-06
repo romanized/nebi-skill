@@ -428,11 +428,13 @@ test('a hostile account label is sanitized: SGR/OSC/control stripped, truncated 
   assert.equal(plain(on(path.join(dir, '.claude-e'))), 'e');
 });
 
-test('an accounts list over 64 KB falls back to the built-in A/B pair', () => {
+test('an accounts list over 64 KB falls back to the four built-ins', () => {
   const dir = home();
   write(path.join(dir, '.agents/nebi/accounts.json'), JSON.stringify({ accounts: { a: { label: 'Real' } }, pad: 'x'.repeat(70 * 1024) }));
   assert.equal(plain(run(dir, {})), 'A');
   assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: '~/.claude-max2' } })), 'B');
+  assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: '~/.claude-team' } })), 'C');
+  assert.equal(plain(run(dir, {}, { env: { CLAUDE_CONFIG_DIR: '~/.claude-team2' } })), 'D');
 });
 
 test('ctx colour thresholds: green under 55, yellow 55-74, red from 75, after rounding', () => {
@@ -477,4 +479,40 @@ test('spawned alone with no stdin at all: still exit 0 and the plain account', (
     assert.equal(result.status, 0, result.stderr);
     assert.equal(plain(result.stdout), 'A');
   }
+});
+
+// The nebi-keepwarm mod's file for a session (mods/CONTRACT.md, "Keepwarm files").
+function keepwarmFile(dir, id, fields) {
+  write(path.join(dir, '.claude/nebi/keepwarm', `${id}.json`), { version: 1, sessionId: id, pings: 1, maxPings: 4, updatedAt: Date.now(), ...fields });
+}
+
+test('a keepwarm ping restarts the cache clock and ↻ says another will come', () => {
+  const dir = home();
+  // The last real response is 70 minutes old, but a ping renewed the cache 13 minutes ago.
+  const file = transcript(reply(70 * MIN, { h1: 500 }));
+  keepwarmFile(dir, OWN, { warmAt: Date.now() - 13 * MIN + HALF, armed: true });
+  assert.equal(run(dir, { transcript_path: file }), `${A} · ${WARM}cache 47m ↻\x1b[0m`);
+  // Spent: no ↻; a file for another session, a future warmAt or junk changes nothing.
+  keepwarmFile(dir, OWN, { warmAt: Date.now() - 13 * MIN + HALF, armed: false });
+  assert.equal(plain(run(dir, { transcript_path: file })), 'A · cache 47m');
+  keepwarmFile(dir, OWN, { sessionId: 'someone-else', warmAt: Date.now(), armed: true });
+  assert.equal(plain(run(dir, { transcript_path: file })), 'A · cache cold');
+  keepwarmFile(dir, OWN, { warmAt: Date.now() + 30 * MIN, armed: true });
+  assert.equal(plain(run(dir, { transcript_path: file })), 'A · cache cold');
+  write(path.join(dir, '.claude/nebi/keepwarm', `${OWN}.json`), '{"version": 1, "sessi');
+  assert.equal(plain(run(dir, { transcript_path: file })), 'A · cache cold');
+});
+
+test('live sub-agents show next to the main cache clock, which they do not renew', () => {
+  const dir = home();
+  const file = transcript(reply(20 * MIN - HALF, { h1: 500 }));
+  const agents = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  write(path.join(agents, 'agent-a1.jsonl'), '{}\n');
+  write(path.join(agents, 'agent-a2.jsonl'), '{}\n');
+  write(path.join(agents, 'agent-old.jsonl'), '{}\n');
+  const old = (Date.now() - 10 * MIN) / 1000;
+  fs.utimesSync(path.join(agents, 'agent-old.jsonl'), old, old);
+  assert.equal(plain(run(dir, { transcript_path: file })), 'A · cache 40m · 2 agents');
+  fs.utimesSync(path.join(agents, 'agent-a2.jsonl'), old, old);
+  assert.equal(plain(run(dir, { transcript_path: file })), 'A · cache 40m · 1 agent');
 });

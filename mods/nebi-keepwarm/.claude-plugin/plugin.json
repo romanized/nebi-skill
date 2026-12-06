@@ -1,0 +1,9 @@
+{
+  "name": "nebi-keepwarm",
+  "version": "0.2.0",
+  "description": "Keeps the main thread's prompt cache warm while the session waits (on sub-agents, a long command or Nebi), so the next turn reads the cache instead of rebuilding it.",
+  "author": {
+    "name": "nebi"
+  },
+  "types": "./types/index.d.ts"
+}

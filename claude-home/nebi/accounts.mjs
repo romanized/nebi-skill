@@ -6,6 +6,7 @@
 //   claude-accounts sync [--dry-run]
 //                                 give every account the same user-scope MCP servers and shared links
 //   claude-accounts probe         measure startup context per account (local /context, no model call)
+//   claude-accounts refresh       renew the login token of any account whose token runs out within 90 min
 //   claude-accounts mcp add|add-json|remove ...
 //                                 run one `claude mcp` command on every account
 //   claude-accounts add <id> --launcher claude-<name> --config-dir <dir> [--label <text>] [--dry-run]
@@ -21,6 +22,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { ACCOUNT_ID, BUILTIN_ACCOUNTS, LAUNCHER_NAME, folderOf, namesDefault } from './account-registry.mjs'
 
@@ -255,6 +257,52 @@ function probe () {
   fs.writeFileSync(PROBES, JSON.stringify(probes, null, 2) + '\n')
 }
 
+// Claude Code keeps each account's OAuth login in the keychain item "Claude Code-credentials", suffixed
+// for a non-default config folder with the first 8 hex chars of SHA-256 of the folder's path.
+const keychainService = (account) => account.dir === MAIN
+  ? 'Claude Code-credentials'
+  : `Claude Code-credentials-${createHash('sha256').update(account.dir).digest('hex').slice(0, 8)}`
+
+// When the account's access token runs out (ms since epoch), or null when it has no login.
+// Reads the expiry only; the token itself never leaves this function.
+function tokenExpiry (account) {
+  try {
+    const raw = execFileSync('security', ['find-generic-password', '-a', os.userInfo().username, '-s', keychainService(account), '-w'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    return JSON.parse(raw).claudeAiOauth?.expiresAt ?? null
+  } catch { return null }
+}
+
+// An account with no open session never renews its access token (about 8 h), so dashboards that only
+// read the keychain, such as Headroom, show it as broken. Claude Code renews the token itself at the
+// start of any session, and the local /context probe costs no plan usage. The hourly updater job runs
+// this; the window is longer than its interval, so an idle token never lapses while the Mac is awake.
+const REFRESH_WINDOW_MS = 90 * 60 * 1000
+function refresh () {
+  const clock = (ms) => new Date(ms).toTimeString().slice(0, 5)
+  let failures = 0
+  fs.mkdirSync(PROBE_CWD, { recursive: true })
+  for (const account of loadAccounts()) {
+    const before = tokenExpiry(account)
+    if (!before) { console.log(`${account.id}: no login in the keychain, skipped`); continue }
+    if (before - Date.now() > REFRESH_WINDOW_MS) { console.log(`${account.id}: token good until ${clock(before)}`); continue }
+    spawnSync(account.launcher, ['-p', '/context', '--output-format', 'json'], {
+      cwd: PROBE_CWD,
+      encoding: 'utf8',
+      timeout: 180000,
+      env: { ...process.env, NEBI_FEEDBACK_CAPTURE: 'off' }
+    })
+    const after = tokenExpiry(account)
+    if (after && after - Date.now() > REFRESH_WINDOW_MS) {
+      console.log(`${account.id}: token renewed, good until ${clock(after)}`)
+    } else {
+      failures++
+      console.log(`${account.id}: renewal FAILED, token ${after && after > Date.now() ? `runs out at ${clock(after)}` : 'expired'}; run ${account.launcher} auth login`)
+    }
+  }
+  return failures
+}
+
 function mcpEverywhere (args) {
   const verb = args[0]
   if (!['add', 'add-json', 'remove'].includes(verb)) die('mcp supports add, add-json and remove; use claude-<account> mcp ... for login, list and get')
@@ -348,8 +396,9 @@ const commands = {
   diff: () => (diff() ? 1 : 0),
   sync: () => (sync(rest.includes('--dry-run')) ? 1 : 0),
   probe: () => { probe(); return 0 },
+  refresh: () => (refresh() ? 1 : 0),
   mcp: () => (mcpEverywhere(rest) ? 1 : 0),
   add: () => (add(rest) ? 1 : 0)
 }
-if (!commands[command]) die('usage: claude-accounts [status|diff|sync [--dry-run]|probe|mcp add|add-json|remove ...|add <id> ...]')
+if (!commands[command]) die('usage: claude-accounts [status|diff|sync [--dry-run]|probe|refresh|mcp add|add-json|remove ...|add <id> ...]')
 process.exit(commands[command]())

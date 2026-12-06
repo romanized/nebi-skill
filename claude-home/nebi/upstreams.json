@@ -4324,6 +4324,1041 @@
       "kind": "reference",
       "status": "declined",
       "decision": "2026-12-04 lane-hunt2: 0 stars, last July."
+    },
+    {
+      "name": "addyosmani/web-quality-skills (seo)",
+      "repo": "addyosmani/web-quality-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "saved",
+      "pin": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): SAVE, not installed. Read skills/seo/SKILL.md at the same pin as the four installed web-quality skills (MIT). Evidence-led and Lighthouse-anchored, with good per-crawler AI controls and an honest llms.txt section, but seo-audit already covers crawl, hreflang, multilingual canonicals and CWV in more depth; a second SEO trigger would split routing.",
+      "use_when": "Fixing failures in Lighthouse's SEO or Agentic Browsing categories on a rendered page, when seo-audit's ranking-diagnosis framing is too broad."
+    },
+    {
+      "name": "dgreenheck/webgpu-claude-skill",
+      "repo": "dgreenheck/webgpu-claude-skill",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "declined",
+      "pin": "af2319bd01bb7cc881267a9ef42cafdaf5e9029d",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): DECLINED. webgpu-threejs-tsl (about 1.9k installs, 1.3k stars, last push 2026-04-10) reads well, but the repo has no license file, and the portfolio hero renders with WebGLRenderer, not WebGPU. The installed threejs-* skills already cover TSL.",
+      "use_when": "Only as a read-only reference if a project moves to WebGPURenderer and TSL compute; check for a license first."
+    },
+    {
+      "name": "mengto/skills (game-development)",
+      "repo": "mengto/skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "declined",
+      "pin": "2f8cb46167bec49ee3c4a6ca37972fc065b6b47e",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): DECLINED. Read optimize-threejs-games, build-mobile-threejs-games, test-playable-web-games, ship-web-games and build-game-audio-feedback (MIT): 20-26 line generic checklists that the model already follows; threejs-performance, playwright-best-practices and build-threejs-scroll-worlds' QA say more.",
+      "use_when": "Not worth loading; use threejs-performance and playwright-best-practices instead."
+    },
+    {
+      "name": "kostja94/marketing-skills (open-graph)",
+      "repo": "kostja94/marketing-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "declined",
+      "pin": "ac823a127782355339f21aef6c87f1ccff751c84",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): DECLINED. Read skills/seo/on-page/open-graph/SKILL.md (MIT, 1.2k stars): correct but textbook OG tag list; the model knows it and seo-audit covers social previews.",
+      "use_when": "Not needed; plain OG tags plus a deployed-URL check in the platforms' debuggers."
+    },
+    {
+      "name": "jezweb/claude-skills (favicon-gen)",
+      "repo": "jezweb/claude-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "saved",
+      "pin": "1260fa7439b36b18dbf16648ccc7fb44783f6c23",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): SAVE, not installed. Read plugins/design-assets/skills/favicon-gen/SKILL.md (MIT, about 1.1k installs): a sound full favicon set (SVG, ICO, 180 px apple-touch with a solid background, 192/512, manifest) via ImageMagick. A one-off job the model can do; not worth a listing slot.",
+      "use_when": "Generating a complete favicon and manifest set from a logo or monogram for a new site."
+    },
+    {
+      "name": "samber/cc-skills (site-launch-checklist)",
+      "repo": "samber/cc-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "saved",
+      "pin": "e5d716ee487337a59875121469094e8fa0e84fbe",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): SAVE, not installed. Read SKILL.md (MIT, 838 lines, about 5.6k installs): mostly a SaaS growth launch (Product Hunt, G2, directories, French CNIL), with useful Phase 6-8 sections on OG, favicons and quality gates. Too broad and SaaS-shaped for a portfolio; its copy step conflicts with Nebi's own copywriting chain.",
+      "use_when": "Pre-launch sweep for a SaaS or marketing site; read only Phases 6-8 for OG, favicon and quality gates."
+    },
+    {
+      "name": "sanity-io/agent-toolkit (seo-aeo-best-practices)",
+      "repo": "sanity-io/agent-toolkit",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "declined",
+      "pin": "c4ab758a3aaff34052a8d50efd064127a6c3cc1e",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): DECLINED. Read SKILL.md (MIT): a 37-line router to four references; seo-audit, schema and ai-seo already cover the same ground in more depth.",
+      "use_when": "Not needed; use seo-audit, schema and ai-seo."
+    },
+    {
+      "name": "cesartevisual/threejs-skills",
+      "repo": "cesartevisual/threejs-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "declined",
+      "pin": "84f9bcb4bea1f7a28d57fe7f0af78f7f9c3dc467",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): DECLINED. Read threejs-testing (MIT, 31 stars): sound principles (seeded fixtures, semantic readiness, tolerant pixel compares, headless is not a mobile benchmark) in 24 lines; too thin and little used to beat build-threejs-scroll-worlds QA plus playwright-best-practices.",
+      "use_when": "Not needed; its principles are summarised in this decision."
+    },
+    {
+      "name": "kunitoki/sonic-skills (webaudio)",
+      "repo": "kunitoki/sonic-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "saved",
+      "pin": "8b6dcfe89030d7de9ba9d6afcc2d927fb11fe7fa",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): SAVE, not installed. Read webaudio-guide and webaudio-review (Unlicense, 27 stars): AudioWorklet and WebMIDI realtime-safety rules. The portfolio's audio is a buffered bus graph with no worklet, so it does not apply there.",
+      "use_when": "Writing or reviewing an AudioWorkletProcessor, or chasing Web Audio crackle and dropouts."
+    },
+    {
+      "name": "raphaelsalaja/userinterface-wiki",
+      "repo": "raphaelsalaja/userinterface-wiki",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "saved",
+      "pin": "256a954080c8bcf1b1ceb1e2a4079d1f24cf593a",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): SAVE, not installed. Read skills/SKILL.md (MIT, 969 stars, about 5k installs): rule catalogue for UI motion, typography and product UI sound (single AudioContext, resume, cleanup, sound toggles). Its 'no decorative sound' rules fit product UI, not an immersive horror room; emil-design-eng and the animation skills already cover motion.",
+      "use_when": "Reviewing UI feedback sounds or procedural UI sound synthesis in a product app."
+    },
+    {
+      "name": "tech-leads-club/agent-skills (perf-lighthouse)",
+      "repo": "tech-leads-club/agent-skills",
+      "kind": "skills",
+      "projects": [
+        "2025-portfolio"
+      ],
+      "status": "declined",
+      "pin": "dfcc75e2e0da06c9696be0a515ebb143c78db598",
+      "decision": "2026-12-05 (2025-portfolio polish skills hunt): DECLINED. Read perf-lighthouse: generic Lighthouse CLI flags and budget.json; license NOASSERTION. chrome-devtools-mcp lighthouse_audit with web-quality-audit and core-web-vitals already covers it.",
+      "use_when": "Not needed; use web-quality-audit and core-web-vitals."
+    },
+    {
+      "name": "jtydhr88/screenwriting-skills",
+      "repo": "jtydhr88/screenwriting-skills",
+      "kind": "skills",
+      "projects": [
+        "CS_Momentum_Web"
+      ],
+      "skills": [
+        {
+          "name": "sw-dialogue",
+          "path": "plugins/screenwriting/skills/sw-dialogue",
+          "tree": "c1b5c7ac67f0e2be14667b7adf5dac1db8e5d383",
+          "installed": [
+            "~/.claude/skills/sw-dialogue"
+          ]
+        },
+        {
+          "name": "sw-story-structure",
+          "path": "plugins/screenwriting/skills/sw-story-structure",
+          "tree": "19e2763f2499bffb7d5fa2f0d27acbedf9c8f445",
+          "installed": [
+            "~/.claude/skills/sw-story-structure"
+          ]
+        },
+        {
+          "name": "sw-scene-craft",
+          "path": "plugins/screenwriting/skills/sw-scene-craft",
+          "tree": "adf7838b891fb5f955d6c3c9a6725de13aa1e8a3",
+          "installed": [
+            "~/.claude/skills/sw-scene-craft"
+          ]
+        },
+        {
+          "name": "sw-premise-theme",
+          "path": "plugins/screenwriting/skills/sw-premise-theme",
+          "tree": "6d3a7365debaa64772600d599a445b1f8e70d54f",
+          "installed": [
+            "~/.claude/skills/sw-premise-theme"
+          ]
+        },
+        {
+          "name": "sw-genre-anatomy",
+          "path": "plugins/screenwriting/skills/sw-genre-anatomy",
+          "tree": "69b676322cd5bfb2074bfa83afba69d3192dedd2",
+          "installed": [
+            "~/.claude/skills/sw-genre-anatomy"
+          ]
+        }
+      ],
+      "pin": "81110874ee98d4415f86efb8310e06b0e778e2d9",
+      "decision": "installed 2026-12-06 (jam story lane): 5 core skills only (dialogue, structure, scene, premise, genre); opera/sitcom/series skills out of scope. MIT, markdown only. Skill bodies are Chinese, answers follow the asker's language.",
+      "use_when": "Story structure, premise/logline, scene turns and dialogue subtext for game or film scripts.",
+      "update": "npx skills@1.10.1 add jtydhr88/screenwriting-skills#<SHA> --skill sw-dialogue sw-story-structure sw-scene-craft sw-premise-theme sw-genre-anatomy -g -a claude-code -y"
+    },
+    {
+      "name": "calesthio/generative-media-skills",
+      "repo": "calesthio/generative-media-skills",
+      "kind": "skills",
+      "projects": [
+        "CS_Momentum_Web"
+      ],
+      "skills": [
+        {
+          "name": "cinematic-shot-direction",
+          "path": "skills/production/creative-direction/cinematic-shot-direction",
+          "tree": "ef4d06d0e769a07c73456d59a48c8fb28de52b42",
+          "installed": [
+            "~/.claude/skills/cinematic-shot-direction"
+          ]
+        },
+        {
+          "name": "performance-direction",
+          "path": "skills/production/creative-direction/performance-direction",
+          "tree": "15342121c8980077e7e15c673a4e2d188cbe0ae6",
+          "installed": [
+            "~/.claude/skills/performance-direction"
+          ]
+        }
+      ],
+      "pin": "8c85352d5d75d4dcbe58480bd138e37b9742bab1",
+      "decision": "installed 2026-12-06 (jam story lane): cinematic-shot-direction + performance-direction only. MIT, markdown only.",
+      "use_when": "Shot lists and coverage for generated or coded cinematics; acting/voice direction for generated video and ElevenLabs lines.",
+      "update": "npx skills@1.10.1 add calesthio/generative-media-skills#<SHA> --skill cinematic-shot-direction performance-direction -g -a claude-code -y"
+    },
+    {
+      "name": "sinfiny/AutoWriter",
+      "repo": "sinfiny/AutoWriter",
+      "kind": "skills",
+      "projects": [
+        "CS_Momentum_Web"
+      ],
+      "pin": "a7ec2fd69ffc45f6fc3fc5d705c1e10a10fd4b8e",
+      "skills": [
+        {
+          "name": "mystery-payoff-and-fairness-judge",
+          "installed": []
+        }
+      ],
+      "decision": "saved 2026-12-06: twist fairness audit (clues before reveal, causal integrity); on target but 5 stars / 12 installs, written for web serials.",
+      "use_when": "Auditing a story twist for fairness: promises, visible vs hidden clues, causal integrity."
+    },
+    {
+      "name": "danjdewhurst/story-skills",
+      "repo": "danjdewhurst/story-skills",
+      "kind": "skills",
+      "projects": [
+        "CS_Momentum_Web"
+      ],
+      "status": "declined",
+      "decision": "declined 2026-12-06: interactive-fiction and plot-structure need its own story CLI and project layout; too heavy for a 12-day jam.",
+      "use_when": "Long-form fiction projects willing to adopt its story CLI."
+    },
+    {
+      "name": "jwynia dialogue skill",
+      "repo": "jwynia/agent-skills",
+      "kind": "skills",
+      "projects": [
+        "CS_Momentum_Web"
+      ],
+      "status": "declined",
+      "decision": "declined 2026-12-06: decent but idle since Feb 2026; sw-dialogue covers it better.",
+      "use_when": "Fallback dialogue craft skill if sw-dialogue is unavailable."
+    },
+    {
+      "name": "opengamehq/opengame (jam craft and platform skills)",
+      "repo": "opengamehq/opengame",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "opengame-quality-bar",
+          "path": "skills/opengame-quality-bar",
+          "tree": "7249897bbacf297d5a603259d3647f552c76489e",
+          "installed": [
+            "~/.claude/skills/opengame-quality-bar"
+          ]
+        },
+        {
+          "name": "opengame-depth",
+          "path": "skills/opengame-depth",
+          "tree": "2286e9451d29775c85108dad895cfccfb1e5f0dc",
+          "installed": [
+            "~/.claude/skills/opengame-depth"
+          ]
+        },
+        {
+          "name": "opengame-performance",
+          "path": "skills/opengame-performance",
+          "tree": "3514eb01c591a0012e3e09f3893840189b34f859",
+          "installed": [
+            "~/.claude/skills/opengame-performance"
+          ]
+        },
+        {
+          "name": "opengame-loading",
+          "path": "skills/opengame-loading",
+          "tree": "7e9b2c1af9c6b57243fb596f1fec07f0f4dfcd7d",
+          "installed": [
+            "~/.claude/skills/opengame-loading"
+          ]
+        },
+        {
+          "name": "opengame-stability",
+          "path": "skills/opengame-stability",
+          "tree": "8dc23fedf11c3c9f08127a0dac41a346089dadb4",
+          "installed": [
+            "~/.claude/skills/opengame-stability"
+          ]
+        },
+        {
+          "name": "opengame-verification",
+          "path": "skills/opengame-verification",
+          "tree": "f8d52f876f2a85bb7826944432b1362ff2b950d2",
+          "installed": [
+            "~/.claude/skills/opengame-verification"
+          ]
+        },
+        {
+          "name": "opengame-scene-audit",
+          "path": "skills/opengame-scene-audit",
+          "tree": "f46874cbfaa0febc35f66b7d1c70ec575065bde5",
+          "installed": [
+            "~/.claude/skills/opengame-scene-audit"
+          ]
+        },
+        {
+          "name": "opengame-world-physics",
+          "path": "skills/opengame-world-physics",
+          "tree": "917c6a14fe2ccb84efbe73a43e33418c317dca2f",
+          "installed": [
+            "~/.claude/skills/opengame-world-physics"
+          ]
+        },
+        {
+          "name": "opengame-characters",
+          "path": "skills/opengame-characters",
+          "tree": "16b14e191ff5c2b7704d41666bc195f1faf2cb34",
+          "installed": [
+            "~/.claude/skills/opengame-characters"
+          ]
+        },
+        {
+          "name": "opengame-maps",
+          "path": "skills/opengame-maps",
+          "tree": "78c3ba07d65dddf231ddcad80d223eb06c110781",
+          "installed": [
+            "~/.claude/skills/opengame-maps"
+          ]
+        },
+        {
+          "name": "opengame-enemies",
+          "path": "skills/opengame-enemies",
+          "tree": "8fc641477f930e69adb73d533f31ad090c2eb406",
+          "installed": [
+            "~/.claude/skills/opengame-enemies"
+          ]
+        },
+        {
+          "name": "opengame-weapons",
+          "path": "skills/opengame-weapons",
+          "tree": "bc6e6eed031dbcefaf1d8e408b9d92ea98abdc05",
+          "installed": [
+            "~/.claude/skills/opengame-weapons"
+          ]
+        },
+        {
+          "name": "opengame-audio",
+          "path": "skills/opengame-audio",
+          "tree": "7b092c8fb7717e3d3537e2bfe5767e2f8b296fc7",
+          "installed": [
+            "~/.claude/skills/opengame-audio"
+          ]
+        },
+        {
+          "name": "opengame-look",
+          "path": "skills/opengame-look",
+          "tree": "db3c31f9d66a49bde600aa36d7e501718f9e7e51",
+          "installed": [
+            "~/.claude/skills/opengame-look"
+          ]
+        },
+        {
+          "name": "opengame-lighting",
+          "path": "skills/opengame-lighting",
+          "tree": "ae0818a992069ec84b00e1fdd852b098f61c4b5d",
+          "installed": [
+            "~/.claude/skills/opengame-lighting"
+          ]
+        },
+        {
+          "name": "opengame-front-end",
+          "path": "skills/opengame-front-end",
+          "tree": "51ac2d5363603f112c4fbdce4ead599d68e4c2e6",
+          "installed": [
+            "~/.claude/skills/opengame-front-end"
+          ]
+        },
+        {
+          "name": "opengame-assets",
+          "path": "skills/opengame-assets",
+          "tree": "cfbda3bbb53e547e87f9ecc41e4ea737467f2ecc",
+          "installed": [
+            "~/.claude/skills/opengame-assets"
+          ]
+        },
+        {
+          "name": "opengame-capture",
+          "path": "skills/opengame-capture",
+          "tree": "5baf7272152028b982fe49655ecad4da8dff2bd3",
+          "installed": [
+            "~/.claude/skills/opengame-capture"
+          ]
+        },
+        {
+          "name": "opengame-game-feel",
+          "path": "skills/opengame-game-feel",
+          "tree": "39a0e0f448553ff24c7119f6a540c6e7ba16bbd1",
+          "installed": [
+            "~/.claude/skills/opengame-game-feel"
+          ]
+        },
+        {
+          "name": "opengame-production",
+          "path": "skills/opengame-production",
+          "tree": "4a1f32be0b29a3a00c9992443b8feef9b92df579",
+          "installed": [
+            "~/.claude/skills/opengame-production"
+          ]
+        },
+        {
+          "name": "opengame-jam",
+          "path": "skills/opengame-jam",
+          "tree": "508655f64972c9af923aea6cfa4cdb9bc3683707",
+          "installed": [
+            "~/.claude/skills/opengame-jam"
+          ]
+        },
+        {
+          "name": "opengame-deploy",
+          "path": "skills/opengame-deploy",
+          "tree": "a3626fd58438445d8a967e558682afb230f9eb14",
+          "installed": [
+            "~/.claude/skills/opengame-deploy"
+          ]
+        },
+        {
+          "name": "opengame-router",
+          "path": "skills/opengame-router",
+          "tree": "9fb23ae030e24861a91ebce7f4208d4fb58e722f",
+          "installed": [
+            "~/.claude/skills/opengame-router"
+          ]
+        },
+        {
+          "name": "opengame-sdk",
+          "path": "skills/opengame-sdk",
+          "tree": "41a4c8404cb06f45561accb2eddb3dabee1e606c",
+          "installed": [
+            "~/.claude/skills/opengame-sdk"
+          ]
+        }
+      ],
+      "pin": "ceb2ea0e7ed3aa7d579f4c2df7b908cd3d438c54",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add opengamehq/opengame#<SHA> --skill opengame-quality-bar opengame-depth opengame-performance opengame-loading opengame-stability opengame-verification opengame-scene-audit opengame-world-physics opengame-characters opengame-maps opengame-enemies opengame-weapons opengame-audio opengame-look opengame-lighting opengame-front-end opengame-assets opengame-capture opengame-game-feel opengame-production opengame-jam opengame-deploy opengame-router opengame-sdk -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. 24 of the 38 skills from the jam organiser's own pack (@opengamehq/skills 1.8.2, Apache-2.0, repo pushed 2026-12-02, 2 stars because it is new). Read at the pin: the router, quality-bar, performance and jam SKILL.md, every skill's description and section list, and all helper scripts. Helpers are local only: browser-evidence.mjs launches the project's own Playwright headless, the rest are browser-side modules (audio-chain.js, light-pool.js, spring.js, scene-audit.js) and a loading counter; no network calls, hooks or allowed-tools. Installed from the rendered root skills/ folder, not packages/skills/skills, whose sources still carry {{...}} placeholders. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "The judges' own bar as pass/fail rules with measured reference numbers from shipped OpenGame titles: quality, depth, performance on an ordinary laptop, loading, stability, verification, maps, physics, characters, audio, look, lighting, menus, assets with spend caps, capture, the jam rules and the deploy path.",
+      "use_when": "Any build, review or submission step of an OpenGame entry; start from opengame-router or opengame-quality-bar.",
+      "notes": "Caution: `opengame setup`, and the first run of any `opengame` command after a CLI install or update, copies every skill into each agent's global skills folder and refreshes them, which would replace these pinned copies and add the 13 left out. Run `opengame setup --no-skills` once (or OPENGAME_SKILLS_AUTO=0 per run). The skills name `opengame deploy`/`publish`; both stay behind an explicit owner yes. Helper code copied into a game ships under Apache-2.0 and needs a credit. Jam-scoped: park after 18 Dec 2026 if no other OpenGame entry is planned."
+    },
+    {
+      "name": "opengamehq/opengame (skills left out)",
+      "repo": "opengamehq/opengame",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "ceb2ea0e7ed3aa7d579f4c2df7b908cd3d438c54",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Not installed from the same pack at ceb2ea0: opengame-accessibility (subtitles, controller reach, reduced motion), opengame-cli and opengame-api (command and API reference), opengame-trailer-plan/-make/-review-and-improve and opengame-montage-plan/-make/-review-and-improve (filming the game), opengame-brush-stroke-shader-style (painted look with a 1,800-line shader kit), opengame-mobile, opengame-multiplayer, opengame-rhythm. opengame-all-in-one is DECLINED: it repeats every other skill under references/ (2.9 MB).",
+      "use_when": "A trailer or montage for the jam page, a subtitles/accessibility pass, a painterly realm, or a CLI/API detail the deploy skill does not cover."
+    },
+    {
+      "name": "gamedev-skills/awesome-gamedev-agent-skills (level-design, dialogue-systems)",
+      "repo": "gamedev-skills/awesome-gamedev-agent-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "level-design",
+          "path": "skills/disciplines/level-design",
+          "tree": "993ae4ca63639c208604679c6c51cefdbd823fe0",
+          "installed": [
+            "~/.claude/skills/level-design"
+          ]
+        },
+        {
+          "name": "dialogue-systems",
+          "path": "skills/disciplines/dialogue-systems",
+          "tree": "8570777ebc2c7ddd5c4a785b0df5e1e1e5b29fc5",
+          "installed": [
+            "~/.claude/skills/dialogue-systems"
+          ]
+        }
+      ],
+      "pin": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill level-design dialogue-systems -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Same upstream as the installed game-feel/game-ai set (Apache-2.0, 13.5k stars, pushed 2026-12-04). Read dialogue-systems in full and level-design's workflow: markdown plus references, no scripts or hooks. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "dialogue-systems: Ink vs Yarn vs a small JSON runner, a node contract, a variable store outside the UI and line IDs from day one, which map onto ElevenLabs clip files; names inkjs for the web. level-design: blockout from measured player metrics, a room/gate graph with a soft-lock check, pacing beats as data.",
+      "use_when": "Building the voiced NPC dialogue runtime, or laying out the hub and realm levels and gating pre-quests.",
+      "notes": "Check code is GDScript/Python for Godot: port validate_graph and the jump measurement to TypeScript. The folder name level-design is also used by a parked pluginagentmarketplace skill in ~/.agents/skills-project-packs; park this one before restoring that one."
+    },
+    {
+      "name": "gamedev-skills/awesome-gamedev-agent-skills (camera-systems, save-systems, game-jam, puzzle)",
+      "repo": "gamedev-skills/awesome-gamedev-agent-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Same pack, read by outline only. camera-systems: frame-rate-independent follow and third-person orbit with collision push-in. save-systems: versioned saves with migration and a round-trip test. game-jam: scope and cut list against a deadline (opengame-production and opengame-jam cover this entry). puzzle: grid puzzles only (match-3, Sokoban). Godot code samples.",
+      "use_when": "A third-person camera that clips or jitters, the save format and its migration once chapters are added, or a grid puzzle realm."
+    },
+    {
+      "name": "majidmanzarpour/threejs-game-skills (threejs-aaa-vfx-builder)",
+      "repo": "majidmanzarpour/threejs-game-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "threejs-aaa-vfx-builder",
+          "path": "skills/threejs-aaa-vfx-builder",
+          "tree": "2588f3b694f705964e28594facb6b1c8695ba317",
+          "installed": [
+            "~/.claude/skills/threejs-aaa-vfx-builder"
+          ]
+        }
+      ],
+      "pin": "8cbda8bbfeb9b47b4c683bc32edb9bf04e3e16e2",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add majidmanzarpour/threejs-game-skills#<SHA> --skill threejs-aaa-vfx-builder -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Same upstream as the installed threejs-game-ui-designer (MIT, 3.4k stars, pushed 2026-11-27). Read SKILL.md in full; the vfx-kit TypeScript imports only three and its own modules. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "Authored three.js VFX: a 5-beat timing grammar, distinct 3D silhouettes per effect, depth-softened particles, NaN-safe shaders, trails and lightning, an impact post pass, budgets, and a drop-in strict-TypeScript vfx-kit.",
+      "use_when": "Building realm-swap transitions, combat and ability effects, portals, explosions or any effect that should not read as a glowing torus.",
+      "notes": "Kept pristine, so agents/openai.yaml (Codex UI metadata) is still inside and SKILL.md still names siblings that are not installed: read threejs-gameplay-systems as game-feel/opengame-game-feel, threejs-audio-generator as sound-effects, threejs-qa-release as opengame-verification plus frame-capture, threejs-aaa-graphics-builder budgets as opengame-performance. WebGL EffectComposer only; needs porting on WebGPU/TSL. Never run the repo's install.sh."
+    },
+    {
+      "name": "majidmanzarpour/threejs-game-skills (siblings reviewed for the jam)",
+      "repo": "majidmanzarpour/threejs-game-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "8cbda8bbfeb9b47b4c683bc32edb9bf04e3e16e2",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. SAVED: threejs-gameplay-systems for references/physics-engine-selection.md (custom vs Rapier vs cannon-es vs Jolt, Rapier with a clamped fixed timestep, collider proxies), the best Rapier guidance found; threejs-aaa-graphics-builder (visual scorecard, technical art); threejs-qa-release and threejs-debug-profiler (canvas-pixel inspector, bot playtest template), which overlap opengame-verification, so pick one harness. DECLINED: threejs-game-director (credentials probe that sources shell profiles), threejs-audio-generator, threejs-3d-generator and threejs-image-generator (their scripts call ElevenLabs, Tripo and Gemini; the jam routes through the vendors' own skills).",
+      "use_when": "Choosing a physics engine for the three.js kernel, or wanting a second canvas-inspection harness."
+    },
+    {
+      "name": "rondorkerin/gamestack (open-world-design, pacing-and-the-player-journey)",
+      "repo": "rondorkerin/gamestack",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "open-world-design",
+          "path": "plugins/gamestack/skills/open-world-design",
+          "tree": "2929fda7cf64fb9b39228a4470f6be0db7030557",
+          "installed": [
+            "~/.claude/skills/open-world-design"
+          ]
+        },
+        {
+          "name": "pacing-and-the-player-journey",
+          "path": "plugins/gamestack/skills/pacing-and-the-player-journey",
+          "tree": "08b638c4976e49928a45a177c6738c23cf251c29",
+          "installed": [
+            "~/.claude/skills/pacing-and-the-player-journey"
+          ]
+        }
+      ],
+      "pin": "0419358df31455e63820bdd89f3c5b446665f604",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add rondorkerin/gamestack#<SHA> --skill open-world-design pacing-and-the-player-journey -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. MIT (Arcos Labs), 35 stars, last commit on main 2026-06-30: low adoption, taken on content. Read both SKILL.md files, the open-world checklist and guide sections 1-3, and the pacing guide sections A, E and its caveats: sourced rules with exemplars, test-for criteria and honest verification tags. Three markdown files each, no scripts. Only these two folders were copied; the plugin itself (shared preamble that creates a ./.gamestack/bible/ folder) is not enabled. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "open-world-design: landmarks at three scales, lowered and curved paths, real shortcuts, diegetic wayfinding, with a Do/Don't/Test-for checklist. pacing: the interest curve at encounter, level, session and playthrough scale, rest beats, novelty schedule, first-hour arcs by genre.",
+      "use_when": "Designing or auditing the open-world hub, or pacing seven genre realms and the first minute.",
+      "notes": "SAVED from the same pack: narrative-and-quest-design (quests and reactivity on one fact store); its own SKILL.md says only guide sections 1-2 are verified. The SKILL.md files point at sibling gamestack skills that are not installed."
+    },
+    {
+      "name": "ericrisco/rsc-harness (game-storytelling)",
+      "repo": "ericrisco/rsc-harness",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "game-storytelling",
+          "path": "skills/game-storytelling",
+          "tree": "ec02db47030ba8516452869dc803447f2b32fd8f",
+          "installed": [
+            "~/.claude/skills/game-storytelling"
+          ]
+        }
+      ],
+      "pin": "6984b2e26670e66862d01bc7b7466b35b163d171",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add ericrisco/rsc-harness#<SHA> --skill game-storytelling -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. MIT, 708 stars, pushed 2026-12-02. Read SKILL.md in full: markdown with three references and an evals/ folder of test cases; no scripts. Only this skill folder was taken; the repo is a large harness with its own installer, which was not run. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "Narrative design for players rather than film: premise and pillars expressed through verbs, ludonarrative harmony, foldback branching with flags, quest state machines with fail-forward, environmental storytelling, VO written for the ear with stable line IDs.",
+      "use_when": "Turning the story bible into quests, choices, flags and voiced lines the game can honour; pairs with the sw-* screenwriting set.",
+      "notes": "Kept pristine, so evals/ (cases.yaml, README.md) is still inside; harmless. Frontmatter carries harness-only fields (tags, recommends, profiles, origin). It names sibling skills game-design and level-design; the installed level-design is the gamedev-skills one."
+    },
+    {
+      "name": "elevenlabs/skills (text-to-speech)",
+      "repo": "elevenlabs/skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "text-to-speech",
+          "path": "text-to-speech",
+          "tree": "ad6562e4ae788c798a7a777c4a426c5bdb32c6c7",
+          "installed": [
+            "~/.claude/skills/text-to-speech"
+          ]
+        }
+      ],
+      "pin": "2a0bc1b03965fc70e6ae1990ccb877da4e2187fe",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add elevenlabs/skills#<SHA> --skill text-to-speech -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Official vendor skill, MIT, 612 stars, pushed 2026-12-04; same upstream as the installed sound-effects, music and setup-api-key (those stay on 97478d1; music and sound-effects folder trees are unchanged at 2a0bc1b). Read SKILL.md: markdown plus three references, no scripts. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "Current TTS method: eleven_v4 with inline audio tags, the model table, voice settings, request stitching, streaming and cost tracking.",
+      "use_when": "Generating any voiced NPC or narrator line with ElevenLabs.",
+      "notes": "Caution: with no key set the skill tells the agent to run unpinned `npx -y @elevenlabs/cli@latest onboard init`; do not run it, the key lives in the shared tools env file. eleven_v4 has no style or speed setting and no SSML. No official voice-design or text-to-dialogue skill exists; that gap stays open. SAVED from the same repo: voice-changer (scratch performance to character voice) and voice-isolator."
+    },
+    {
+      "name": "meshy-dev/meshy-3d-agent (meshy-3d-generation)",
+      "repo": "meshy-dev/meshy-3d-agent",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "meshy-3d-generation",
+          "path": "skills/meshy-3d-generation",
+          "tree": "56f9fc935b7347df78122d3ed6eafd0f7d18df25",
+          "installed": [
+            "~/.claude/skills/meshy-3d-generation"
+          ]
+        }
+      ],
+      "pin": "7f8e33196db4e9e26cbaa0da4fcc14104ccda81d",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add meshy-dev/meshy-3d-agent#<SHA> --skill meshy-3d-generation -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Official vendor skill, MIT, 142 stars, pushed 2026-11-18 (plugin 0.9.8, meshy-cli 0.8.x). Read SKILL.md in full and grepped setup.md and pipelines.md: markdown only. Only the skill folder was copied; the plugin is not installed. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "Text or image to 3D with smart topology at a face budget, texturing, remesh and LODs, rigging and animation through the Meshy CLI, with submit-once and wait rules and a propose-before-spending boundary.",
+      "use_when": "Generating, rigging or converting a 3D model with Meshy for the game.",
+      "notes": "Caution: on first use the skill installs the CLI itself (`npm install -g meshy-cli@0.8`) when it is missing, which it is on this Mac. Auth is a device login in the owner's browser or MESHY_API_KEY in the environment. The plugin manifest says Pro or above. Generation runs only in the leader session and is logged. meshy-3d-printing was left out."
+    },
+    {
+      "name": "fal-ai-community/skills (genmedia, game-asset-production; global)",
+      "repo": "fal-ai-community/skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "genmedia",
+          "path": "skills/genmedia",
+          "tree": "13ba1169cef5e33040a1c9e1c2e91bfbd5ed962f",
+          "installed": [
+            "~/.claude/skills/genmedia"
+          ]
+        },
+        {
+          "name": "game-asset-production",
+          "path": "skills/game-asset-production",
+          "tree": "4e3899116b482df7b0e4689ee51424d0ced488c1",
+          "installed": [
+            "~/.claude/skills/game-asset-production"
+          ]
+        }
+      ],
+      "pin": "e3419a0ee8942cdd178dcb3aebee9b24e5f34a3f",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add fal-ai-community/skills#<SHA> --skill genmedia game-asset-production -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. MIT, 291 stars, pushed 2026-12-03; the same upstream is installed per-project elsewhere at ca79376. Read both SKILL.md files and genmedia/scripts/run_plan.py, which only shells out to the local `genmedia` CLI. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "genmedia: the operating rules for the fal CLI already on this Mac (never invent endpoint IDs, schema before custom params, pricing before a call, async and request recovery). game-asset-production: an engine-ready 2D sprite pack with measured frame geometry and acceptance checks.",
+      "use_when": "Any fal call from a terminal, and the pixel realm's sprites, sheets and atlas.",
+      "notes": "genmedia/SKILL.md shows a `curl https://genmedia.sh/install | bash` line; the CLI is already installed, do not run it. game-asset-production points at fal-media (MCP) for model lookup; use genmedia instead. Nothing enforces the owner's fal budget: check `genmedia pricing` and log every call."
+    },
+    {
+      "name": "fal-ai-community/skills (jam review: 3D, video and character skills)",
+      "repo": "fal-ai-community/skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "e3419a0ee8942cdd178dcb3aebee9b24e5f34a3f",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Reviewed at e3419a0, not installed. fal-regenerate-3d: a worked three.js recipe (image to Meshy v6 on fal to rigged GLB, PATINA material extraction, gltf-transform compression) worth reading before the 3D pipeline is fixed, with dated endpoints. fal-gamedev: pixel-art recipes with dated endpoints. character-sheet and character-design: turnaround sheets. fal-video-generation, fal-shot-craft, cinematography, storytelling: thin wrappers over production guides. model-routing: its endpoint lists are stale, query live. storyboard-to-short-film asks for an initial look test, which conflicts with the no-test-shots rule.",
+      "use_when": "Fixing the fal 3D route, building character reference sheets, or writing fal video prompts once the model is picked."
+    },
+    {
+      "name": "smixs/visual-skills (video)",
+      "repo": "smixs/visual-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "skills": [
+        {
+          "name": "video",
+          "path": "video",
+          "tree": "649ea513d690d31e05099e234d0d061cfca8b54d",
+          "installed": [
+            "~/.claude/skills/video"
+          ]
+        }
+      ],
+      "pin": "61a60d317f0fa0c3dc98902e58a7cb178838ae3f",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add smixs/visual-skills#<SHA> --skill video -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. CC-BY-4.0 (Serge Shima; attribution required if its text is reused or shipped), 829 stars, last push 2026-11-06. Read SKILL.md in full and the reference list: markdown only, 12 references, no scripts. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "A forced reading order and a dramaturgy plus three-detail check before any video prompt is written, a 14-field shot card, then one model file (Seedance 2.5, Kling 3.0, Veo 3.1) and a fixes file for known failure modes.",
+      "use_when": "Writing or auditing any generated-video prompt before its one and only take.",
+      "notes": "No Runway, Kling 4, Veo 3.2 or WAN 3 file: use steps 1-2 (dramaturgy, universal rules) for those and the model's own guide. The folder name video is also used by a parked marketingskills skill; park this one before restoring that one. SAVED: the sibling image skill (keyframes, character sheets)."
+    },
+    {
+      "name": "calesthio/generative-media-skills (audio-craft, character continuity, runway-video)",
+      "repo": "calesthio/generative-media-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Same upstream as the installed cinematic-shot-direction (MIT, 269 stars, last push 2026-07-14). Descriptions and outlines read. sound-design-foley, music-supervision-scoring, dialogue-editing-adr and audio-mixing-mastering are 290-370 line film-side methods; character-design-continuity is a character bible and continuity QA; runway-video covers the Runway Developer API (Gen-4.5, Aleph 2, Act-Two) with a research cutoff of 2026-07-10, while the jam generates through the Runway connector.",
+      "use_when": "Writing the sound bible, keeping a recurring character consistent across generated shots, or needing Gen-4.5 API parameters."
+    },
+    {
+      "name": "scottstts/Threejs-Awesome-Graphics-Agent-Skills",
+      "repo": "scottstts/Threejs-Awesome-Graphics-Agent-Skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "9384ecd3073733427b21748eb07d10b288142392",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. 1,080 stars, pushed 2026-12-04, 27 skills and a router. Read threejs-terrain-and-landscapes and threejs-camera-direction in full, descriptions of the rest. Strong showcase-grade method: terrain with continuous distance tiers and resolved building-to-ground contact, growth-hierarchy trees and GPU grass with example code, authored camera rigs and handoffs, temporal stability, measured visual validation. Not installed until the hub's setting is locked. Licence trap: package.json says MIT AND GPL-3.0-only; the GPL files sit in threejs-precipitation-surfaces and threejs-procedural-materials, so never copy code from those two. Skip the repo's own npm installer.",
+      "use_when": "The hub is outdoors (terrain, vegetation, horizon), or an in-engine cinematic camera needs rigs and handoffs; pull terrain-and-landscapes, procedural-vegetation and camera-direction first."
+    },
+    {
+      "name": "wolffe/three.js-skills (character-walking, character-camera, character-input, character-kit)",
+      "repo": "wolffe/three.js-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "ce0611bba33ca68d0967bb24682953a2df28eab3",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 8 stars, pushed 2026-12-01, one author. Descriptions read; the shipped scripts were not read line by line. A capsule walker on Jolt CharacterVirtual (stairs, slopes, moving platforms, crouch) and first/third-person cameras for three 0.187 WebGPU.",
+      "use_when": "Reference code when writing the character controller; read the scripts before copying anything."
+    },
+    {
+      "name": "jammyfu/open-game-skills (cutscene-handoff, quest-graph, level-teach)",
+      "repo": "jammyfu/open-game-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "cdd133e8fd71b45fb519c49cd3532b1bed3ec83c",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 27 stars, last commit 2026-11-12. Read all three in full: 25-40 line contracts with acceptance tests, not methods. cutscene-handoff (snapshot inputs, camera owner and timescale before takeover; idempotent skip/complete; queue a request to the next safe boundary) is folded into the jam's SKILLS.md as a technique. The repo's tools/install.py was not read; copy folders by hand.",
+      "use_when": "Wiring video or in-engine cinematics into gameplay, or checking quest nodes use stable IDs."
+    },
+    {
+      "name": "logicober/worldview-skills (worldview-game-chase-route-architecture)",
+      "repo": "logicober/worldview-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "227b560cd6f8e32be452ae7c2a6e74c1ee47f6be",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Apache-2.0, 2 stars, last commit 2026-09-25. Read the first 70 lines of a 384-line SKILL.md with a contract template, a failure reference and a filled example: a learnable horror chase as a building graph with layer locks, branch rejection, recovery pockets and checkpoints. Near-zero adoption, strong content. The sibling horror-chase entry skill routes into video generation; skip it.",
+      "use_when": "Building the horror chase realm."
+    },
+    {
+      "name": "fcsouza/agent-skills (quest-narrative-coherence)",
+      "repo": "fcsouza/agent-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "3be5f767294e76b05676cbc6a78d86d9f6fda93c",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 29 stars, pushed 2026-12-05. Taken from the design lane's read: a five-step check of each quest against docs/world-lore.md and docs/quest-registry.md. The repo also ships nine hook mods; take the skill folder only.",
+      "use_when": "Several agents write quests in parallel and lore or NPC availability starts to drift."
+    },
+    {
+      "name": "meshy-dev/meshy-cookbook (meshy-image-prompt, meshy-text-to-3d-prompt, meshy-texture-prompt)",
+      "repo": "meshy-dev/meshy-cookbook",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Vendor's own, MIT, 3 stars. Description of meshy-image-prompt read: prompts and parameters for images that feed Image to 3D, including A-pose and T-pose characters for rigging.",
+      "use_when": "Writing the reference-image or texture prompt for a Meshy model that must rig cleanly."
+    },
+    {
+      "name": "meshy-dev/meshy-mcp-server",
+      "repo": "meshy-dev/meshy-mcp-server",
+      "kind": "mcp",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 100 stars, pushed 2026-12-03; README read by the media lane. Hosted OAuth server or a local one with 29 tools; every create takes a request_id so a retry never bills twice. The hosted tool list has no rigging or animation. The CLI skill is installed instead; use one, not both.",
+      "use_when": "The Meshy CLI route fails or an idempotent create is needed."
+    },
+    {
+      "name": "Square-Zero-Labs/video-prompting-skill",
+      "repo": "Square-Zero-Labs/video-prompting-skill",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Apache-2.0, 201 stars, pushed 2026-11-12; read by the media lane, not re-read here. Seedance 2.5 and Veo 3/3.1 guides and a 205-line character-sheet workflow; WAN stops at 2.2. smixs video is installed instead.",
+      "use_when": "An Apache-licensed alternative to smixs video, or a character-sheet workflow for video."
+    },
+    {
+      "name": "liyue-aigc/seedance-2-5-video-director",
+      "repo": "liyue-aigc/seedance-2-5-video-director",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 895 stars, last push 2026-08-26. Description read: turns a shot spec into a Seedance 2.5 prompt and never submits or spends. Written for the Dreamina/Jimeng UI with Chinese onboarding text, so syntax may differ on fal. A readable source for the saved sd25-pe slot.",
+      "use_when": "Seedance 2.5 becomes a hero-clip model and smixs seedance-25.md is not enough."
+    },
+    {
+      "name": "vargHQ/skills (kling-4-prompting)",
+      "repo": "vargHQ/skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 67 stars, pushed 2026-12-06; read by the media lane. The only Kling 4 method found: compose each shot as a still, pass 2-4 keyframes and a 1-4 sentence prompt. Built around the varg gateway with allowed-tools Bash(curl:*): read it for the method, never install the call path.",
+      "use_when": "Kling 4 is picked for a shot."
+    },
+    {
+      "name": "pexoai/pexo-skills (veo-3.2-prompter)",
+      "repo": "pexoai/pexo-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. 76 lines, 578 installs; only the frontmatter was read. The one Veo 3.2 lead.",
+      "use_when": "Veo 3.2 is picked for a shot; review the source first."
+    },
+    {
+      "name": "abagames/agentic-gamedev-skills (building-era-authentic-game-audio)",
+      "repo": "abagames/agentic-gamedev-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 52 stars, pushed 2026-12-05. Description read: a procedural late-70s to mid-80s chip audio system with BGM loops, adaptive cues, SFX arbitration and audio-contract tests. Synthesised, so it adds nothing to the ElevenLabs track.",
+      "use_when": "The pixel realm should sound like its era with zero audio bytes to download."
+    },
+    {
+      "name": "upstash/context7",
+      "repo": "upstash/context7",
+      "kind": "mcp",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "pin": "a62040300196a8b07b3533a3fe6bdce906451c61",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, about 66k stars; source not read. The obvious MCP for current three.js and Rapier docs. three.js also ships llms.txt and docs/llms-full.txt, which need no server.",
+      "use_when": "An agent keeps writing stale three.js or Rapier API calls."
+    },
+    {
+      "name": "LearnPrompt/awesome-seedance",
+      "repo": "LearnPrompt/awesome-seedance",
+      "kind": "reference",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "saved",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 2.8k stars, pushed 2026-12-05; a library of Seedance 2.5/2.0 prompt cases, not a skill. Source not read.",
+      "use_when": "A Seedance shot type has no template."
+    },
+    {
+      "name": "mengto/skills (game-development, jam re-check)",
+      "repo": "mengto/skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "pin": "2f8cb46167bec49ee3c4a6ca37972fc065b6b47e",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. The 2026-12-05 decline stands for the 20-60 line skills (test-playable-web-games, optimize-threejs-games, build-game-camera-controls, author-game-foley, design-game-encounters); author-game-levels bans stairs, ramps and all vertical traversal, which breaks the parkour realm. build-rigged-game-assets (110 lines, a manifest per rigged actor with a validator) has real depth but overlaps opengame-characters and the blender-* suite; its validator script was not read.",
+      "use_when": "Only build-rigged-game-assets, if many generated characters drift apart and a per-actor manifest is wanted."
+    },
+    {
+      "name": "Donchitos/Claude-Code-Game-Studios (jam cherry-pick)",
+      "repo": "Donchitos/Claude-Code-Game-Studios",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. MIT, 42k stars. scope-check, playtest-report and team-* read by frontmatter: each pins its own model (haiku or sonnet), which would override the owner's model choices, runs hooks/yaml-helper.sh through bash and spawns agents. A practitioner reported the generic versions only helped once rewritten around their own files. playtest-report stays parked in the library.",
+      "use_when": "Not for this stack; borrow the idea of a scope check, not the framework."
+    },
+    {
+      "name": "stanestane/narrative-design-skills",
+      "repo": "stanestane/narrative-design-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "pin": "ca3c0f7f2854b59e9ffac6dc5674ca15f166aa57",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. 1 star, last commit 2026-09-01, no licence file. Foldback branching and a promise ledger are covered by the installed game-storytelling.",
+      "use_when": "Never copy; readable only."
+    },
+    {
+      "name": "stanestane/game-design-skills-bundle",
+      "repo": "stanestane/game-design-skills-bundle",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "pin": "1868c5635d1937f599ebc918904533e69a194039",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. 113 stars. PolyForm Noncommercial 1.0.0 with a separate commercial licence; a prize jam may count as commercial use.",
+      "use_when": "Never for a prize entry."
+    },
+    {
+      "name": "drawcall-ai/game-skills",
+      "repo": "drawcall-ai/game-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "pin": "fbd8ab99de342bf33f2693162b2abee3b6f9f72b",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. 0 stars, no licence on the skills repo, last commit 2026-06-23. Documents @pmndrs/viverse's BVH character controller and camera; other skills assume drawcall's own ECS and asset market.",
+      "use_when": "Only as a pointer to @pmndrs/viverse if a no-WASM controller is wanted; read that package's licence first."
+    },
+    {
+      "name": "openai/plugins (game-studio: three-webgl-game, game-playtest)",
+      "repo": "openai/plugins",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "pin": "981b02c0c44058b595f3b4180002c3ae3c806d40",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. Built as a Codex plugin (Codex parked), no LICENSE at repo root, and the skill calls itself 2D-first. Adds little beyond the installed threejs-* and opengame-* sets.",
+      "use_when": "None current."
+    },
+    {
+      "name": "jnMetaCode/ai-shortfilm-prompts (shortfilm-prompt)",
+      "repo": "jnMetaCode/ai-shortfilm-prompts",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. MIT, 593 stars. Targets Seedance 2.0 and calls AskUserQuestion, which stalls an unattended run. smixs video covers the ground.",
+      "use_when": "None current."
+    },
+    {
+      "name": "PlayableIntelligence/game-creator",
+      "repo": "PlayableIntelligence/game-creator",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. 398 stars, no licence file; SKILL.md bodies not read. Recorded so it is not re-found.",
+      "use_when": "None unless a licence appears."
+    },
+    {
+      "name": "fal-ai/fal-mcp",
+      "repo": "fal-ai/fal-mcp",
+      "kind": "mcp",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. Official hosted MCP (OAuth). Redundant with the genmedia CLI; the advertised curl-to-bash installer edits every agent's config; browser sign-in needs the owner; it spends from the whole balance with nothing enforcing the jam cap.",
+      "use_when": "Only if an MCP-only host must call fal."
+    },
+    {
+      "name": "elevenlabs/plugin and elevenlabs/elevenlabs-mcp",
+      "repo": "elevenlabs/plugin",
+      "kind": "plugin",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. Per the media lane's read: the plugin's creative-studio skill defaults to 4 variations per generation and to eleven_multilingual_v2 and brings about 35 voice-agent skills; the older local elevenlabs-mcp has not been pushed since 2026-08. The official skills cover the jam.",
+      "use_when": "None current."
+    },
+    {
+      "name": "Adaptive music skills (jeremylongworth-source/AgentSkills, SebastianLuser/claude-code-arcane)",
+      "repo": "jeremylongworth-source/AgentSkills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. A 65-line and a 171-line skill with 1-3 stars; fine as a one-off read on vertical layers, horizontal resequencing and stingers, not worth a listing slot. jtydhr88/music-composition-skills (257 stars, MIT) was only skimmed.",
+      "use_when": "A one-off read when the adaptive score is designed."
+    },
+    {
+      "name": "Lane rejects not proposed (opengame-jam hunt)",
+      "repo": "various",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): DECLINED. Recorded from the four hunt lanes so they are not re-found: jwynia/agent-skills interactive-fiction (idle since 2026-02, no licence); bladecoder/narrative-skills (0 stars); zenstory-ai/novel-to-game (Chinese novel-adaptation pipeline); thedivergentai/game-dev-agentic-skills (Godot and Bevy only); bbeierle12/skill-mcp-claude and enzed/r3f-skills (React Three Fiber); impertio-studio/three.js-claude-skill-package (three r160 physics table); shipshitgames/skills (tied to one game's layout); patternsdev/skills vite-bundle-optimization (React apps); avnehsbhatia/ultraui, firzus/agent-skills, bullish0x/gamestudio (0-30 stars); runwayml/skills (building apps on the Dev API, not prompting); willibrandon/pixel-plugin (needs Aseprite, idle); layerai/skills and scenario-labs (each needs its own paid account); awesome-genmedia/skills (routes through a third-party gateway); openmontageinc/openmontage (AGPL-3.0). dgreenheck/webgpu-claude-skill and cesartevisual/threejs-skills keep their earlier declines.",
+      "use_when": "Before proposing any of these again; a new reason is needed."
     }
   ],
   "docs": [

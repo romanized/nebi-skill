@@ -267,7 +267,7 @@ test('unknown commands and bad mcp verbs die with usage, exit 2', () => {
   mainConfig(dir, cfgOk());
   const unknown = run(dir, ['frobnicate']);
   assert.equal(unknown.status, 2);
-  assert.match(unknown.stderr, /^claude-accounts: usage: claude-accounts \[status\|diff\|sync \[--dry-run\]\|probe\|mcp add\|add-json\|remove \.\.\.\|add <id> \.\.\.\]\n$/);
+  assert.match(unknown.stderr, /^claude-accounts: usage: claude-accounts \[status\|diff\|sync \[--dry-run\]\|probe\|refresh\|mcp add\|add-json\|remove \.\.\.\|add <id> \.\.\.\]\n$/);
   for (const args of [['mcp'], ['mcp', 'list'], ['mcp', 'get', 'x']]) {
     const r = run(dir, args);
     assert.equal(r.status, 2, args.join(' '));
