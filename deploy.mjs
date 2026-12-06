@@ -125,6 +125,8 @@ const NON_SKILL_FILES = [
   'hooks/actions-guard.mjs',
   // Carries ids, commits, background jobs and promises across a compaction (Claude only).
   'hooks/compact-guard.mjs',
+  // Advises when a workflow's agent() calls set no agentType or effort (Claude Workflow only).
+  'hooks/workflow-lint.mjs',
   // hookc gate triggers: each entry is a superset of its hook's own first test (hookc, pinned in upstreams.json).
   'hookc.toml',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
@@ -735,6 +737,12 @@ function mergeHooks(existingHooks) {
     hooks.PreToolUse,
     'hooks/actions-guard.mjs',
     buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'actions-guard' }),
+  );
+  // Workflow lint reads only the Workflow call's own script and never blocks it.
+  hooks.PreToolUse = mergeHookEvent(
+    hooks.PreToolUse,
+    'hooks/workflow-lint.mjs',
+    buildNodeHookGroup('hooks/workflow-lint.mjs', 5, 'Workflow'),
   );
   // Ledger only cares about commands and file writes — matcher keeps the
   // per-call overhead off read-only tools.

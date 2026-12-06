@@ -488,6 +488,17 @@ test('legacy bash and PowerShell sweep hooks are removed, unrelated ones stay', 
   assert.equal(readJson(settingsPath).hooks.SessionStart.filter((group) => group.matcher === 'compact').length, 1);
 });
 
+test('workflow lint is wired to Claude PreToolUse on Workflow, once after a second deploy', () => {
+  const home = tempDir();
+  for (let i = 0; i < 2; i += 1) assert.equal(run(home).status, 0);
+  const settings = readJson(path.join(home, '.claude', 'settings.json'));
+  const lint = nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'workflow-lint.mjs'));
+  const groups = settings.hooks.PreToolUse.filter((group) => group.hooks.some((hook) => hook.command === lint));
+  assert.deepEqual(groups.map((group) => [group.matcher, group.hooks.length, group.hooks[0].timeout]), [['Workflow', 1, 5]]);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'hooks', 'workflow-lint.mjs')), true);
+  assert.equal(JSON.stringify(readJson(path.join(home, '.codex', 'hooks.json'))).includes('workflow-lint'), false);
+});
+
 test('a non-object env or enabledPlugins fails preflight', () => {
   for (const settings of [{ env: ['DISABLE_AUTOUPDATER=1'] }, { enabledPlugins: 'all' }]) {
     const home = tempDir();
