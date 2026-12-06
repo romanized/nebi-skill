@@ -149,10 +149,12 @@ const NON_SKILL_FILES = [
   'nebi/launchd/com.nebi.reaper.plist',
   // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
   'nebi/cache_gap_check.py',
-  // Hygiene reports (Mythos review 2026-12-06): the effort trial's before/after table and the
-  // deploy stamp (written here, read by session start in the nebi-skill repo).
+  // Hygiene reports (Mythos review 2026-12-06): the effort trial's before/after table, the
+  // deploy stamp (written here, read by session start in the nebi-skill repo) and the
+  // failure-log class lint (session start in nebi-skill names recurring classes).
   'nebi/effort-trial.mjs',
   'nebi/deploy-stamp.mjs',
+  'nebi/failure-lint.mjs',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
   'agents/nebi-checker.md',

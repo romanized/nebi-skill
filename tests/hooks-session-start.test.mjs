@@ -384,3 +384,19 @@ test('session start names deploy drift in one line, only in the nebi-skill repo'
   stamp(second);
   assert.doesNotMatch(context(home, { cwd: dir, session_id: 'd4' }), /Deploy (drift|stamp)/);
 });
+
+test('session start names recurring failure-log classes in one line, only in the nebi-skill repo', () => {
+  const home = bareHome('recur');
+  const nebi = path.join(home, '.claude', 'nebi');
+  mkdirSync(nebi, { recursive: true });
+  const { dir, second } = harnessRepo('recur-repo');
+  writeFileSync(path.join(nebi, 'DEPLOYED'), JSON.stringify({ commit: second, branch: 'master', dirty: false }));
+  const day = new Date().toISOString().slice(0, 10);
+  const log = path.join(nebi, 'failure-log.md');
+  writeFileSync(log, ['# Failure log', ...[1, 2, 3].map(n => `- ${day} lane ${n}: workflow agent dispatched with model opus ran as claude-fable-5-2`)].join('\n') + '\n');
+  const lines = context(home, { cwd: dir, session_id: 'r1' }).split('\n').filter(line => line.startsWith('Failure log,'));
+  assert.deepEqual(lines, [`Failure log, last 30 days: model-mismatch 3 (3+ each). A class that keeps coming back needs a guard, not another sentence; node ${path.join(nebi, 'failure-lint.mjs')} --list shows the entries.`]);
+  assert.doesNotMatch(context(home, { cwd: makeRepo('recur-other'), session_id: 'r2' }), /Failure log,/);
+  writeFileSync(log, `- ${day} one entry only [tag:collision]\n`);
+  assert.doesNotMatch(context(home, { cwd: dir, session_id: 'r3' }), /Failure log,/);
+});
