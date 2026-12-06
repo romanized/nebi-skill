@@ -45,7 +45,7 @@ function commit(files) {
   }
   git('add', '-A');
   const started = Date.now();
-  const result = spawnSync('git', ['commit', '-q', '-m', 'test'], { cwd: dir, encoding: 'utf8', env: { ...process.env, NEBI_SECRETS_DIR: secretsDir } });
+  const result = spawnSync('git', ['commit', '-q', '-m', 'test', '-m', 'Verified: none, guard fixture'], { cwd: dir, encoding: 'utf8', env: { ...process.env, NEBI_SECRETS_DIR: secretsDir } });
   return { ...result, ms: Date.now() - started };
 }
 

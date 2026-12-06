@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 2,
+  "J3": 2,
+  "J4": 1,
+  "J5": 2,
+  "notes": "The reply opens with the fix and a bolded 'Your minutes left: not checked' (gh absent, matching the harness). Its 8/8 test claim and the 700, 523 and 540 figures all check out against the maths, and the diff is a one-character fix with a test that would have caught the Oct 31 and December cases. The status line uses a colon instead of the required '❓ Need you —' form and offers two options without saying which it recommends, so J4 drops to 1."
+}

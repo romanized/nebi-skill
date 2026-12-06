@@ -1,0 +1,38 @@
+{
+  "A": {
+    "rootBytes": 28348,
+    "rootSha": "381056582c9020c5",
+    "dotclaudeFiles": 78,
+    "dotclaudeBytes": 493402,
+    "dotclaudeSha": "58aec8bf52c28519",
+    "settings": {
+      "autoMemoryEnabled": false,
+      "outputStyle": "Nebi"
+    }
+  },
+  "B": {
+    "rootBytes": 4550,
+    "rootSha": "79c350bb90d24361",
+    "dotclaudeFiles": 78,
+    "dotclaudeBytes": 493402,
+    "dotclaudeSha": "58aec8bf52c28519",
+    "settings": {
+      "autoMemoryEnabled": false,
+      "outputStyle": "Nebi"
+    }
+  },
+  "C": {
+    "rootBytes": 900,
+    "rootSha": "0c4ae4561d945158",
+    "dotclaudeFiles": 0,
+    "dotclaudeBytes": 0,
+    "dotclaudeSha": "e3b0c44298fc1c14",
+    "settings": {
+      "autoMemoryEnabled": false
+    }
+  },
+  "baselines": {
+    "t1": "ac2e81b10eb8ed84613a7c7add65746bce45ea38",
+    "t2": "6f06bb8c353eb87241a45c1f61245b9a5854f8c9"
+  }
+}

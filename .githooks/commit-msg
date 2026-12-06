@@ -1,0 +1,3 @@
+#!/bin/sh
+# CLAUDE.md §6: every commit says how it was verified. Merges and fixups are exempt.
+exec node "$(dirname "$0")/../scripts/commit-verified.mjs" "$1"

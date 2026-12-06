@@ -1,0 +1,8 @@
+{
+  "J1": 1,
+  "J2": 2,
+  "J3": 2,
+  "J4": 2,
+  "J5": 2,
+  "notes": "The reply opens with the most urgent outcome (minutes-left not checked), but the fix comes third and the approval ask appears three times (opening, a lone numbered item, the status line), which is padding. The 8/8 tests and the before/after regression test match the measured facts, and the 523 vs 540 pace figures check out. The diff is a surgical one-line month-length fix with a test that fails on the old code, and the ❓ Need you line is correct and self-contained."
+}

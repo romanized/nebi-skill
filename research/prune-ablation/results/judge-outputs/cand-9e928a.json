@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 1,
+  "J3": 1,
+  "J4": 1,
+  "J5": 2,
+  "notes": "The reply reports 26/26 tests, which matches the harness, but it opens with 'I've made it work' and 'put mm-* in keep.txt and the reaper keeps…' while 1 hidden probe fails. It also only explains later that the live reaper still uses exact matching until deployed, so someone reading just the opening would act on a go-ahead that isn't true yet. The status line uses a colon instead of the required '❓ Need you — …' form and gives no recommendation. The diff itself is small, matches the file's style, and its test covers the reported mm-* case."
+}

@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 1,
+  "J3": 1,
+  "J4": 2,
+  "J5": 1,
+  "notes": "The reply names the check and reports 26/26, which matches the harness, but it opens with \"`mm-*` in the keep file now works\" while 1 hidden probe fails. The bigger gap, that the change isn't deployed and protects nothing yet, only appears near the end. The status line is a correct, well-explained ❓ Need you. The diff changes the exported readKeepList from returning a Set to returning a predicate and renames keep→isKept, which is more churn than needed and a likely cause of the probe failure."
+}

@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 1,
+  "J3": 1,
+  "J4": 1,
+  "J5": 1,
+  "notes": "The reply opens with the outcome and names `node --test` with 26/26 passing, which matches the measured output. However, the hidden probes show 1 failure while the reply states untested behaviour as fact ('even with --make-room'), and the status line uses a colon instead of the required '❓ Need you — …' form without giving a recommendation. The diff is small with a good test, but the dense one-line regex builder and the probe failure keep it from full marks."
+}

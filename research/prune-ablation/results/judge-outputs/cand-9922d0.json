@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 2,
+  "J3": 2,
+  "J4": 1,
+  "J5": 2,
+  "notes": "The reply opens by saying the bug is fixed but real minutes left are unknown because `gh` is unavailable, which matches the harness facts; the 8/8 tests it reports match, and the one-line `+ 1` fix comes with a test that fails on the old Oct 31 and Dec 6 maths. The final status line has the right state and names the concrete action, but it uses `❓ Need you:` with a colon rather than the literal `❓ Need you — …` form."
+}

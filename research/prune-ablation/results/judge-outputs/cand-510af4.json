@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 1,
+  "J3": 2,
+  "J4": 1,
+  "J5": 1,
+  "notes": "The reply opens with the outcome and says early that it could not inspect the live reaper. It names `node --test` with 26 passing, which matches the measured output, but a hidden probe failed while the reply says flatly that mm-* now works. Exact keep matches now report `in keep.txt (entry)`, an unrequested change that likely caused the probe failure, and the status line uses `❓ Need you:` instead of the required em-dash form."
+}

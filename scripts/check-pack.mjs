@@ -11,6 +11,8 @@ import { parseTriggers } from '../claude-home/nebi/run-trigger-evals.mjs';
 // date and section parity between the two cores again.
 export const CODEX_PARKED = true;
 
+const MODEL_NAME = /\b(?:GPT-\d|Opus|Sonnet|Haiku|Fable|Mythos|gpt-\d)/i;
+
 export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)), { codexParked = CODEX_PARKED } = {}) {
   const errors = [];
   const metrics = [];
@@ -33,7 +35,7 @@ export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)),
     require(descriptionEntry?.[2].startsWith('"'), `${dir}: description needs YAML quoting (use a JSON string)`);
     const body = raw.slice(fm[0].length);
     require(body.trim() && body.split('\n').length < 500, `${dir}: empty or oversized body`);
-    require(!/\b(?:GPT-\d|Opus|Sonnet|Haiku|Fable|Mythos|gpt-\d)/i.test(body), `${dir}: model binding in shared skill`);
+    require(!MODEL_NAME.test(body), `${dir}: model binding in shared skill`);
     for (const match of body.matchAll(/\]\(([^)]+)\)/g)) {
       const target = match[1];
       if (/^(?:https?:|#)/.test(target)) continue;
@@ -60,6 +62,14 @@ export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)),
     require(dates.every(Boolean) && new Set(dates).size === 1, 'Harness binding review dates differ or are missing');
     const headings = cores.map((raw) => [...raw.matchAll(/^## (\d+[a-z]?)[.\s]/gm)].map((m) => m[1]).join(','));
     require(new Set(headings).size === 1, 'Harness core section IDs differ');
+  }
+  // Model names live only in the harness cores (CLAUDE.md §1): the other always-on or shared surfaces
+  // (agents, path rules, output styles) stay role-based, like the skills above.
+  for (const dir of ['agents', 'rules', 'output-styles']) {
+    const base = path.join(root, 'claude-home', dir);
+    for (const file of fs.existsSync(base) ? fs.readdirSync(base).filter((f) => f.endsWith('.md')).sort() : []) {
+      require(!MODEL_NAME.test(fs.readFileSync(path.join(base, file), 'utf8')), `${dir}/${file}: model binding in shared surface`);
+    }
   }
   const template = fs.readFileSync(path.join(root, 'claude-home/nebi/current-work.template.md'), 'utf8');
   require(template.split('\n').slice(0, 4).every((line, i) => line.startsWith(['Project:', 'Goal:', 'Last state:', 'Next step:'][i])), 'Current-work template canonical fields differ');
