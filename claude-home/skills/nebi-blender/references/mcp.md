@@ -19,10 +19,11 @@ Result: add-on module `bl_ext.user_default.mcp`, server at `~/.agents/nebi/blend
 ## Register with Claude Code
 
 ```
-claude-accounts mcp add -s user blender -e BLENDER_PATH=/Applications/Blender.app/Contents/MacOS/Blender -- $HOME/.agents/nebi/blender-mcp/mcp/.venv/bin/blender-mcp
+cd <project that uses Blender>
+claude-accounts mcp add -s local blender -e BLENDER_PATH=/Applications/Blender.app/Contents/MacOS/Blender -- $HOME/.agents/nebi/blender-mcp/mcp/.venv/bin/blender-mcp
 ```
 
-Put the name before `-e`: `-e` takes several values and would swallow a name written after it. `claude-accounts` adds it to every account; plain `claude mcp add` with the same arguments adds it to one. `claude mcp get blender` should show it connected. Undo: `claude-accounts mcp remove blender -s user`.
+Register it per project (`-s local`, run from that project; its worktrees inherit it), not with `-s user`: a user-scope server loads its tools and instructions into every session in every project. Since 2026-12-06 it is registered for MeiMei-Roblox only. Put the name before `-e`: `-e` takes several values and would swallow a name written after it. `claude-accounts` adds it to every account; plain `claude mcp add` with the same arguments adds it to one. `claude mcp get blender` should show it connected. Undo: `claude-accounts mcp remove blender -s local` from the same folder.
 
 Environment the server reads: `BLENDER_MCP_HOST` and `BLENDER_MCP_PORT` (default `localhost:9876`) pick the live Blender; `BLENDER_PATH` is the binary the `*_for_cli` tools start.
 
