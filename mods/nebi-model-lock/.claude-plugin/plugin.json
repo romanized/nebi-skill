@@ -1,7 +1,7 @@
 {
   "name": "nebi-model-lock",
-  "version": "0.3.0",
-  "description": "Holds sub-agents to the models you named for a role in a prompt (\"sonnet scouts, fable checkers\") by setting the Agent call's model parameter on every spawn; one agent for one job is no lock. Shows the lock as one footer label, and lets the lead clear or narrow it only with your own words, with a toast.",
+  "version": "0.3.1",
+  "description": "Holds sub-agents to the models you named for a role in a prompt (\"sonnet scouts, fable checkers\") by setting the Agent call's model parameter on every spawn; one agent for one job is no lock. Shows the lock as one footer label, toasts you and tells the lead when your words set it, and lets the lead clear or narrow it only with your own words, with a toast.",
   "author": {
     "name": "nebi"
   },

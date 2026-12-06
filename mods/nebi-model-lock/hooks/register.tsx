@@ -9,12 +9,17 @@
 // label says so (`🔒 sonnet scouts`); /lock prints it in full, /lock <phrase>
 // replaces it and /lock off clears it.
 //
+// A prompt that sets or changes the lock says so at once: one toast to Nebi and
+// one note to the lead, both quoting the words it was read from, so the lead
+// checks the reading before its first spawn, not after a wave ran on it.
+//
 // The lead can act on Nebi's later words without him typing a command: the
 // deferred tool `mcp__nebi-model-lock__model_lock` shows, clears or replaces the
 // lock, only from the main loop and only with a quote of a prompt Nebi typed
-// this session; every change raises a toast and /lock names it. The first time
-// the lock overrides a model the lead passed, or a type's default, after each
-// change of the lock, the lead gets one note saying so.
+// this session (for a replacement, words that name each model it adds); every
+// change raises a toast and /lock names it. The first time the lock overrides a
+// model the lead passed, or a type's default, after each change of the lock,
+// the lead gets one note saying so.
 //
 // No-mod fallback: CLAUDE.md §0, which tells the lead to pass the named model
 // on every dispatch's own `model` parameter (with NEBI_MODS_OFF naming this
@@ -23,7 +28,7 @@ import { atom, read, update } from 'claude-code'
 import type { AgentSpawnInput, EngineInterface, Register } from 'claude-code'
 
 import type { Lock, LockModel, LockWords } from '../types'
-import { describeLock, hasLock, isQuoted, lockAfter, lockLabel, parseLock, readLock, roleOf, wordsAfter } from './parse'
+import { describeLock, hasLock, isQuoted, lockAfter, lockLabel, modelsAdded, namesModel, parseLock, readLock, roleOf, wordsAfter } from './parse'
 
 const NAME = 'nebi-model-lock'
 const TOOL = 'mcp__nebi-model-lock__model_lock'
@@ -78,6 +83,20 @@ async function setLock($: EngineInterface, next: Lock, from: LockWords): Promise
   await update($, words, () => from)
 }
 
+// Nebi's words just set or changed the lock (2026-12-06 review: a lock read from a prompt was
+// silent, so the first conflicting spawn already ran on it). The note rides the lead's next
+// request, the one this prompt starts, ahead of any spawn; the toast shows him the reading.
+async function announce($: EngineInterface, current: Lock, heard: LockWords): Promise<void> {
+  const clauses = Object.values(heard).filter((clause): clause is string => Boolean(clause))
+  const quoted = [...new Set(clauses)].map(clause => `“${cut(clause, 60)}”`).join(', ')
+  const text =
+    `Model Lock set from Nebi's words ${quoted}: it now holds ${describeLock(current)}. ` +
+    'Every spawn of those roles runs on that model, even one where you pass another. ' +
+    `If he did not ask for that (one agent for one job, a report or a complaint, not an order), call ${TOOL} with his exact words to clear or narrow it before you dispatch.`
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } }).catch(() => undefined)
+  $.ui.toast(`Model Lock set from your words: ${describeLock(current)}. You said ${quoted}`)
+}
+
 const USAGE = 'Name models for roles in a prompt ("sonnet scouts", "fable checkers", "all agents on haiku"), or /lock <phrase>. /lock off clears it.'
 
 const QUOTE_RULE =
@@ -90,7 +109,7 @@ const TOOL_SPEC = {
   description:
     "Shows, clears or replaces this session's sub-agent model lock (the 🔒 label). Nebi's prompts set it; while it holds it " +
     'rewrites the model of every Agent and workflow spawn of the locked roles, even a model you passed. ' +
-    "Change it only when a message Nebi typed asks for something the lock contradicts (he asked for Opus, or meant one Fable job, not every agent), and pass his exact words as nebiSaid. " +
+    "Change it only when a message Nebi typed asks for something the lock contradicts (he asked for Opus, or meant one Fable job, not every agent), and pass his exact words as nebiSaid; for set, words that name each model you add. " +
     'He is shown every change. action: show | clear | set. models (for set): the new lock as he would say it, e.g. "opus agents, fable checkers".',
   searchHint: 'model lock sub-agent model fable opus sonnet override clear',
   whenToUse: "A sub-agent ran on a model you did not pass, the 🔒 lock contradicts what Nebi asked, or he asked to change or drop it.",
@@ -101,7 +120,7 @@ const TOOL_SPEC = {
     properties: {
       action: { type: 'string', enum: ['show', 'clear', 'set'] },
       models: { type: 'string', description: 'For set: the lock as Nebi would say it ("opus agents, fable checkers").' },
-      nebiSaid: { type: 'string', description: 'For clear and set: his exact words, copied from a message he typed this session.' },
+      nebiSaid: { type: 'string', description: 'For clear and set: his exact words, copied from a message he typed this session. For set they name each model you add.' },
     },
     required: ['action'],
   },
@@ -145,10 +164,13 @@ export const register: Register = on => {
 
     const text = e.text.slice(0, SAID_CHARS)
     await update($, said, list => [...(list ?? []), text].slice(-SAID_KEPT))
-    if (hasLock(parseLock(text))) {
-      const current = await read($, lock)
-      const from = await read($, words)
-      await setLock($, lockAfter(current, text), wordsAfter(from, text))
+    const heard = readLock(text)
+    if (hasLock(heard.lock)) {
+      const before = await read($, lock)
+      const after = lockAfter(before, text)
+      await setLock($, after, wordsAfter(await read($, words), text))
+      // Said again as it already holds, the lock is no news: no second note or toast.
+      if (describeLock(after) !== describeLock(before)) await announce($, after, heard.words)
     }
 
     return next(e)
@@ -210,6 +232,12 @@ export const register: Register = on => {
     const phrase = typeof input.models === 'string' ? input.models : ''
     const named = parseLock(phrase)
     if (!hasLock(named)) return { deny: `No role and model found in "${cut(phrase, 60)}". Say it as Nebi would: "opus agents, fable checkers".` }
+    // Three words of his are proof he asked for a change, not for this model (2026-12-06 review):
+    // a model the lock adds must be named in them. Narrowing to what already holds adds none.
+    const unnamed = modelsAdded(current, named).filter(model => !namesModel(quote, model))
+    if (unnamed.length > 0) {
+      return { deny: `Not changed: the words you quoted do not name ${unnamed.join(' and ')}, which this would add. Quote words where he names it. ${QUOTE_RULE}` }
+    }
     const from = Object.fromEntries(Object.keys(named).map(role => [role, heard.toLowerCase()])) as LockWords
     await setLock($, named, from)
     await update($, note, () => `Claude set ${describeLock(named)}, from your words “${heard}”.`)

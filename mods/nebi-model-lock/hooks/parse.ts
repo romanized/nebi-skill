@@ -249,7 +249,26 @@ export function describeLock(current: Lock): string {
 
 export const hasLock = (current: Lock) => ROLES.some(role => current[role])
 
+/**
+ * The models `next` puts on a role that does not already run on them under `current`
+ * (a role with no lock of its own runs on the `all` lock). Narrowing adds none.
+ */
+export function modelsAdded(current: Lock, next: Lock): LockModel[] {
+  const added = ROLES.flatMap(role => {
+    const model = next[role]
+
+    return model && model !== (current[role] ?? current.all) ? [model] : []
+  })
+
+  return [...new Set(added)]
+}
+
+/** Whether `quote` names `model`: "Fable 5.2", "fable's" and "claude-fable-5-2" do; "fables" does not. */
+export const namesModel = (quote: string, model: LockModel) => new RegExp(String.raw`(?:^|[^a-z])${model}(?![a-z])`).test(quote.toLowerCase())
+
 const QUOTE_WORDS = 3
+// "sub-agents" and "sub agents" read as the parser keeps them ("subagents"), so a clause the
+// lead copies from a Model Lock note still matches the prompt it came from.
 const wordsOf = (text: string) =>
   text
     .toLowerCase()
@@ -257,6 +276,7 @@ const wordsOf = (text: string) =>
     .split(/[^a-z0-9']+/)
     .filter(Boolean)
     .join(' ')
+    .replace(/\bsub (agents?)\b/g, 'sub$1')
 
 /**
  * Whether `quote` is at least three words of one of `prompts`, in order and whole,

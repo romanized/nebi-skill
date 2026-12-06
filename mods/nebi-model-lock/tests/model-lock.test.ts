@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { describeLock, isQuoted, lockAfter, lockLabel, parseLock, roleOf, wordsAfter } from '../hooks/parse'
+import { describeLock, isQuoted, lockAfter, lockLabel, modelsAdded, namesModel, parseLock, roleOf, wordsAfter } from '../hooks/parse'
 
 const CASES: [string, Record<string, string>][] = [
   ['use sonnet for scouts', { scout: 'sonnet' }],
@@ -158,6 +158,8 @@ function engine(on: On, env: Record<string, string> = {}) {
   const toasts: string[] = []
   const commands: string[] = []
   const tools: string[] = []
+  // How many notes were already appended when each prompt entered the session.
+  const notesAtPrompt: number[] = []
   mock.env(on, env)
   const session = mock.session(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -170,7 +172,10 @@ function engine(on: On, env: Record<string, string> = {}) {
     return { value: { tool: `mcp__nebi-model-lock__${e.name}` } }
   })
   on('tool.offer', () => ({ isOffered: true }))
-  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('prompt.submit', (_, e) => {
+    notesAtPrompt.push(session.appended().length)
+    return { text: e.text }
+  })
   on('agent.spawn', (_, e) => {
     spawned.push(e.model)
     return { model: e.model ?? 'agent-default', agentId: `a${spawned.length}` }
@@ -188,7 +193,7 @@ function engine(on: On, env: Record<string, string> = {}) {
 
   const notes = () => session.appended().map(row => row.message.content.map(block => ('text' in block ? block.text : '')).join(''))
 
-  return { spawned, toasts, commands, tools, notes }
+  return { spawned, toasts, commands, tools, notes, notesAtPrompt }
 }
 
 describe('nebi-model-lock', () => {
@@ -210,8 +215,24 @@ describe('nebi-model-lock', () => {
     expect(isQuoted('use opus for everything', prompts)).toBe(false)
     expect(isQuoted('mindful be of', prompts)).toBe(false)
     expect(isQuoted('when it is needed', [])).toBe(false)
+    // The clause a Model Lock note quotes ("subagents", as the parser keeps it) is his words too.
+    expect(isQuoted('use opus subagents for the rest', ['Use opus sub-agents for the rest'])).toBe(true)
+    expect(isQuoted('opus sub agents for', ['use opus subagents for the rest'])).toBe(true)
     expect(wordsAfter({ scout: 'sonnet scouts' }, 'all agents on opus')).toEqual({ all: 'all agents on opus' })
     expect(wordsAfter({ scout: 'sonnet scouts' }, 'fable checkers')).toEqual({ scout: 'sonnet scouts', checker: 'fable checkers' })
+  })
+
+  test('a set must name each model it adds; narrowing to what already holds adds none', () => {
+    expect(namesModel('Use Fable 5.2 for the checkers', 'fable')).toBe(true)
+    expect(namesModel("fable's fine for reviews", 'fable')).toBe(true)
+    expect(namesModel('pass claude-fable-5-2 on every call', 'fable')).toBe(true)
+    expect(namesModel('opus5.5 everywhere', 'opus')).toBe(true)
+    expect(namesModel('read me the fables', 'fable')).toBe(false)
+    expect(namesModel('Fable only for checkers', 'opus')).toBe(false)
+    expect(modelsAdded({}, { scout: 'sonnet' })).toEqual(['sonnet'])
+    expect(modelsAdded({ all: 'fable' }, { checker: 'fable' })).toEqual([])
+    expect(modelsAdded({ all: 'fable' }, { all: 'opus', checker: 'fable' })).toEqual(['opus'])
+    expect(modelsAdded({ scout: 'sonnet' }, { scout: 'sonnet', checker: 'fable', all: 'opus' })).toEqual(['fable', 'opus'])
   })
 
   test('a lock for all agents replaces the older role locks; one for the rest adds to them (F12)', () => {
@@ -240,7 +261,7 @@ describe('nebi-model-lock', () => {
   })
 
   for (const surface of ['terminal', 'desktop'] as const) {
-    test(`a named model holds every spawn of its role, without a toast, on ${surface}`, async ($, on) => {
+    test(`a named model holds every spawn of its role, with one toast per change, on ${surface}`, async ($, on) => {
       const { spawned, toasts } = engine(on)
       await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
 
@@ -286,8 +307,11 @@ describe('nebi-model-lock', () => {
       // /lock with a phrase sets it directly.
       expect((await $.command.run({ command: 'lock', args: 'haiku scouts' } as any)).text).toBe('Model Lock: scouts→haiku')
 
-      // Setting, holding and clearing never raised a toast.
-      expect(toasts).toEqual([])
+      // Each prompt that changed the lock raised one toast; holding, /lock and /lock off raised none.
+      expect(toasts).toEqual([
+        'Model Lock set from your words: scouts→sonnet · checker→fable. You said “scouts on sonnet”, “fable checkers”',
+        'Model Lock set from your words: scouts→sonnet · checker→fable · agents→opus. You said “use opus subagents for the rest”',
+      ])
     })
 
     test(`after "scouts on sonnet", "all agents on opus" moves nebi-scout to opus, on ${surface}`, async ($, on) => {
@@ -355,15 +379,18 @@ describe('nebi-model-lock', () => {
       await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
       expect(tools).toEqual(['model_lock'])
       await $.prompt.submit(say('all agents on fable'))
+      // The lead heard of the lock when it was set (the next test covers that note).
+      expect(notes()).toHaveLength(1)
+      const toastsAtLock = toasts.length
 
       // An explicit opus is still overridden (his named model wins), and the lead is told once.
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', description: 'polish pass', model: 'opus' } as any)
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', model: 'opus' } as any)
       expect(spawned).toEqual(['fable', 'fable'])
-      expect(notes()).toHaveLength(1)
-      expect(notes()[0]).toContain('"polish pass" runs on fable, not the opus you passed')
-      expect(notes()[0]).toContain('“all agents on fable”')
-      expect(notes()[0]).toContain(TOOL)
+      expect(notes()).toHaveLength(2)
+      expect(notes()[1]).toContain('"polish pass" runs on fable, not the opus you passed')
+      expect(notes()[1]).toContain('“all agents on fable”')
+      expect(notes()[1]).toContain(TOOL)
 
       // Show answers what holds and where it came from.
       const shown = await $.tool.call({ tool: TOOL, action: 'show' } as any)
@@ -380,18 +407,18 @@ describe('nebi-model-lock', () => {
       // A spawn with no model is told too, once: its type's default lost to the lock.
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', description: 'map the hero' } as any)
       expect(spawned[2]).toBe('fable')
-      expect(notes()).toHaveLength(2)
-      expect(notes()[1]).toContain(`"map the hero" runs on fable, not its agent type's default`)
-      expect(toasts).toEqual([])
+      expect(notes()).toHaveLength(3)
+      expect(notes()[2]).toContain(`"map the hero" runs on fable, not its agent type's default`)
+      expect(toasts).toHaveLength(toastsAtLock)
 
       // Nebi's later words, which the parser cannot read as a lock, let the lead clear it.
       await $.prompt.submit(say('Use Opus by default from now on and Fable only for the hardest review.'))
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
       expect(spawned[3]).toBe('fable')
-      expect(notes()).toHaveLength(2)
+      expect(notes()).toHaveLength(3)
       const cleared = await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'use Opus by default from now on' } as any)
       expect((cleared as any).result).toMatch(/^Model Lock off/)
-      expect(toasts).toEqual(['Model Lock cleared by Claude. You said “use Opus by default from now on”'])
+      expect(toasts.slice(toastsAtLock)).toEqual(['Model Lock cleared by Claude. You said “use Opus by default from now on”'])
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
       expect(spawned[4]).toBeUndefined()
       expect((await $.command.run({ command: 'lock', args: '' } as any)).text).toBe(
@@ -414,7 +441,7 @@ describe('nebi-model-lock', () => {
       expect((await $.tool.call({ tool: TOOL, action: 'set', models: 'fable please', nebiSaid: 'Fable only for checkers' } as any)).deny).toEqual(expect.any(String))
       const set = await $.tool.call({ tool: TOOL, action: 'set', models: 'fable checkers', nebiSaid: 'Fable only for checkers' } as any)
       expect((set as any).result).toBe('Model Lock: checker→fable. Nebi was shown the change.')
-      expect(toasts).toEqual(['Model Lock set by Claude: checker→fable. You said “Fable only for checkers”'])
+      expect(toasts.at(-1)).toBe('Model Lock set by Claude: checker→fable. You said “Fable only for checkers”')
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
       await $.agent.spawn({ ...SPAWN, subagentType: 'nebi-checker' } as any)
       expect(spawned.slice(1)).toEqual([undefined, 'fable'])
@@ -433,9 +460,90 @@ describe('nebi-model-lock', () => {
       expect((await $.command.run({ command: 'lock', args: '' } as any)).text).toMatch(/^Model Lock is off\. Name models[^\n]*$/)
     })
 
+    test(`a prompt that sets or changes the lock tells the lead and Nebi once, before any spawn, on ${surface}`, async ($, on) => {
+      const { spawned, toasts, notes, notesAtPrompt } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
+
+      // A notification naming models is not Nebi speaking: no lock, no note, no toast.
+      await $.prompt.submit({ text: 'all agents on fable', origin: { kind: 'task-notification' }, wait: false } as any)
+      expect(notes()).toEqual([])
+      expect(toasts).toEqual([])
+
+      // His words set it. The note is in before his prompt enters, so the lead reads the
+      // words and the lock on the turn's first request, before any spawn; he sees one toast.
+      await $.prompt.submit(say('Sonnet scouts, go.'))
+      expect(spawned).toEqual([])
+      expect(notesAtPrompt.at(-1)).toBe(1)
+      expect(notes()).toHaveLength(1)
+      expect(notes()[0]).toContain(`Model Lock set from Nebi's words “sonnet scouts”: it now holds scouts→sonnet.`)
+      expect(notes()[0]).toContain(TOOL)
+      expect(toasts).toEqual(['Model Lock set from your words: scouts→sonnet. You said “sonnet scouts”'])
+
+      // Said again as it holds, or a prompt with no lock in it: no news, so no second note or toast.
+      await $.prompt.submit(say('sonnet scouts'))
+      await $.prompt.submit(say('now build the landing page'))
+      expect(notes()).toHaveLength(1)
+      expect(toasts).toHaveLength(1)
+
+      // A change adds one of each, naming the whole lock that now holds.
+      await $.prompt.submit(say('fable checkers'))
+      expect(notes()[1]).toContain(`Model Lock set from Nebi's words “fable checkers”: it now holds scouts→sonnet · checker→fable.`)
+      await $.prompt.submit(say('ok, all agents on opus'))
+      expect(notes()).toHaveLength(3)
+      expect(toasts.slice(1)).toEqual([
+        'Model Lock set from your words: scouts→sonnet · checker→fable. You said “fable checkers”',
+        'Model Lock set from your words: agents→opus. You said “all agents on opus”',
+      ])
+
+      // /lock is Nebi's own command, answered in its text: no note, no toast.
+      expect((await $.command.run({ command: 'lock', args: 'fable checker' } as any)).text).toBe('Model Lock: checker→fable')
+      expect(notes()).toHaveLength(3)
+      expect(toasts).toHaveLength(3)
+    })
+
+    test(`set needs Nebi's words to name each model it adds; clear and narrowing do not, on ${surface}`, async ($, on) => {
+      const { spawned, toasts } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
+      await $.prompt.submit(say('all agents on fable'))
+      await $.prompt.submit(say('Use Opus by default from now on and Fable only for the hardest review.'))
+      const toastsBefore = toasts.length
+
+      // Three of his words that never name opus cannot put the agents on opus.
+      const refused = await $.tool.call({ tool: TOOL, action: 'set', models: 'opus agents', nebiSaid: 'only for the hardest review' } as any)
+      expect((refused as any).deny).toContain('do not name opus')
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned).toEqual(['fable'])
+
+      // Words that name it can.
+      const set = await $.tool.call({ tool: TOOL, action: 'set', models: 'opus agents', nebiSaid: 'Use Opus by default' } as any)
+      expect((set as any).result).toBe('Model Lock: agents→opus. Nebi was shown the change.')
+
+      // Each model the set adds must be named; one that already holds need not be named again.
+      const noFable = await $.tool.call({ tool: TOOL, action: 'set', models: 'opus agents, fable checkers', nebiSaid: 'Use Opus by default' } as any)
+      expect((noFable as any).deny).toContain('do not name fable')
+      const both = await $.tool.call({ tool: TOOL, action: 'set', models: 'opus agents, fable checkers', nebiSaid: 'by default from now on and Fable only' } as any)
+      expect((both as any).result).toBe('Model Lock: checker→fable · agents→opus. Nebi was shown the change.')
+
+      // Narrowing to what already holds adds no model, so any three of his words do, as for clear.
+      const narrowed = await $.tool.call({ tool: TOOL, action: 'set', models: 'fable checkers', nebiSaid: 'only for the hardest review' } as any)
+      expect((narrowed as any).result).toBe('Model Lock: checker→fable. Nebi was shown the change.')
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned[1]).toBeUndefined()
+      const cleared = await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'from now on and' } as any)
+      expect((cleared as any).result).toMatch(/^Model Lock off/)
+
+      // The refused calls changed nothing and showed him nothing.
+      expect(toasts.slice(toastsBefore)).toEqual([
+        'Model Lock set by Claude: agents→opus. You said “Use Opus by default”',
+        'Model Lock set by Claude: checker→fable · agents→opus. You said “by default from now on and Fable only”',
+        'Model Lock set by Claude: checker→fable. You said “only for the hardest review”',
+        'Model Lock cleared by Claude. You said “from now on and”',
+      ])
+    })
+
     for (const value of ['nebi-model-lock', 'all', 'nebi-wispr, nebi-model-lock'] as const) {
       test(`NEBI_MODS_OFF=${value} leaves every spawn and the footer alone on ${surface}`, async ($, on) => {
-        const { spawned, toasts, commands } = engine(on, { NEBI_MODS_OFF: value })
+        const { spawned, toasts, commands, notes } = engine(on, { NEBI_MODS_OFF: value })
         await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
         expect(commands).toEqual([])
 
@@ -448,6 +556,7 @@ describe('nebi-model-lock', () => {
         expect(await footer.find({ type: 'Text', text: /^plan$/ })).toBeDefined()
         await footer.unmount()
         expect(toasts).toEqual([])
+        expect(notes()).toEqual([])
       })
     }
 
