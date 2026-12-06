@@ -779,11 +779,14 @@ function mergeHooks(existingHooks) {
 // from ancestors of a project without CLAUDE.md, which would hand Claude the
 // Codex core and model bindings. Project AGENTS.md files still load.
 const HOME_AGENTS_MD = path.join(HOME, 'AGENTS.md');
-const SKILL_LISTING_BUDGET_FRACTION = 0.02;
+// The master doctrine in this repo is the same file as ~/.claude/CLAUDE.md. Without
+// this entry, reading any file under claude-home/ loads it a second time (~6k tokens).
+const MASTER_CLAUDE_MD = path.join(SOURCE_DIR, 'CLAUDE.md');
+const SKILL_LISTING_BUDGET_FRACTION = 0.01;
 
 function mergeClaudeMdExcludes(existing) {
   const list = Array.isArray(existing) ? existing : [];
-  return list.includes(HOME_AGENTS_MD) ? list : [...list, HOME_AGENTS_MD];
+  return [...list, ...[HOME_AGENTS_MD, MASTER_CLAUDE_MD].filter((entry) => !list.includes(entry))];
 }
 
 // Values the doctrine owns: deploy sets them on every run, whatever the file held.

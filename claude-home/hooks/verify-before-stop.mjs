@@ -275,9 +275,9 @@ async function main() {
   if (tasks?.length === 0 && !scheduled && status !== '✅' && status !== '❓') {
     emit(
       'Soft check (§3): this reply ends without ✅ Done or ❓ Need you, and no background task ' +
-        'is still running. If the work is finished and verified, end with ✅ Done. If the next step ' +
-        'needs nothing from the user, take it now; otherwise ' +
-        'end with ❓ Need you and the one thing you need.',
+        'is still running. If the next step needs nothing from the user, take it now. Otherwise ' +
+        'reply with only the missing status line (✅ Done if finished and verified, or ❓ Need you ' +
+        'and the one thing you need); do not repeat or summarize the reply above.',
     );
     return;
   }

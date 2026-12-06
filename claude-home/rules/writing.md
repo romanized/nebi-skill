@@ -1,7 +1,7 @@
 ---
 paths:
-  - "**/*.{md,mdx,html,htm,txt}"
-  - "**/{content,copy,marketing,landing}/**"
+  - "**/*.{mdx,html,htm}"
+  - "**/{content,copy,marketing,landing,blog,posts}/**"
 ---
 
 §0 in `~/.claude/CLAUDE.md` always wins over this file — default posture, not a rule to cite back at me.

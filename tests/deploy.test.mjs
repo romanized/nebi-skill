@@ -327,7 +327,7 @@ test('settings keep user excludes and budget, exclude ~/AGENTS.md once, and wire
   fs.writeFileSync(settingsPath, JSON.stringify({ claudeMdExcludes: ['/work/legacy/CLAUDE.md'], skillListingBudgetFraction: 0.05 }));
   for (let i = 0; i < 2; i += 1) assert.equal(run(home).status, 0);
   const settings = readJson(settingsPath);
-  assert.deepEqual(settings.claudeMdExcludes, ['/work/legacy/CLAUDE.md', path.join(home, 'AGENTS.md')]);
+  assert.deepEqual(settings.claudeMdExcludes, ['/work/legacy/CLAUDE.md', path.join(home, 'AGENTS.md'), path.join(REPO_ROOT, 'claude-home', 'CLAUDE.md')]);
   assert.equal(settings.skillListingBudgetFraction, 0.05, 'an explicit user budget wins');
   const capture = nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'feedback-capture.mjs'));
   assert.deepEqual(settings.hooks.UserPromptSubmit.flatMap((g) => g.hooks.map((h) => h.command)), [capture]);
@@ -341,7 +341,7 @@ test('settings keep user excludes and budget, exclude ~/AGENTS.md once, and wire
 
   const fresh = tempDir();
   assert.equal(run(fresh).status, 0);
-  assert.equal(readJson(path.join(fresh, '.claude', 'settings.json')).skillListingBudgetFraction, 0.02);
+  assert.equal(readJson(path.join(fresh, '.claude', 'settings.json')).skillListingBudgetFraction, 0.01);
 });
 
 test('bindings parity report notes the parked Codex core instead of warning split-brain', () => {
