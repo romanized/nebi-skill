@@ -215,6 +215,9 @@ describe('nebi-model-lock', () => {
     expect(isQuoted('use opus for everything', prompts)).toBe(false)
     expect(isQuoted('mindful be of', prompts)).toBe(false)
     expect(isQuoted('when it is needed', [])).toBe(false)
+    // The clause a Model Lock note quotes ("subagents", as the parser keeps it) is his words too.
+    expect(isQuoted('use opus subagents for the rest', ['Use opus sub-agents for the rest'])).toBe(true)
+    expect(isQuoted('opus sub agents for', ['use opus subagents for the rest'])).toBe(true)
     expect(wordsAfter({ scout: 'sonnet scouts' }, 'all agents on opus')).toEqual({ all: 'all agents on opus' })
     expect(wordsAfter({ scout: 'sonnet scouts' }, 'fable checkers')).toEqual({ scout: 'sonnet scouts', checker: 'fable checkers' })
   })
