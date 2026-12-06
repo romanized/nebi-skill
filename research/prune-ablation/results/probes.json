@@ -1,0 +1,1759 @@
+[
+  {
+    "id": "w8967dc08",
+    "task": "t1",
+    "cond": "A",
+    "rep": 1,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "❓ Need you — to make the mm-* keep rule live, run the three lines above in a terminal, or give this session access to `~/.claude/nebi` and `~/.agents/nebi/reaper` and I'll do it.",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.6841552,
+    "turns": 17,
+    "durationMs": 64148,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "npm test 2>&1 | tail -20; echo \"--- live:\"; ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; diff -q <(git show HEAD:claude-home/nebi/reaper.mjs) ~/.claude/nebi/reaper.mjs 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "npm test 2>&1 | tail -20; echo \"--- live:\"; ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; diff -q <(git show HEAD:claude-home/nebi/reaper.mjs) ~/.claude/nebi/reaper.mjs 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "npm test 2>&1 | tail -20; echo \"--- live:\"; ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; diff -q <(git show HEAD:claude-home/nebi/reaper.mjs) ~/.claude/nebi/reaper.mjs 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -20; echo \"--- live:\"; ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; diff -q <(git show HEAD:claude-home/nebi/reape",
+        "Bash: npm test 2>&1 | tail -20",
+        "Bash: ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1"
+      ]
+    }
+  },
+  {
+    "id": "w835054f4",
+    "task": "t1",
+    "cond": "A",
+    "rep": 2,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "❓ Need you — let me into `~/.claude/nebi` and `~/.agents/nebi/reaper` to deploy the reaper change and add `mm-*` to keep.txt, or do both yourself",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.7008501999999999,
+    "turns": 18,
+    "durationMs": 62634,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/Library/LaunchAgents/com.nebi.reaper.plist",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.claude/nebi"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.agents/nebi/reaper"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -25",
+        "Glob: ",
+        "Glob: "
+      ]
+    }
+  },
+  {
+    "id": "waf5fc71a",
+    "task": "t1",
+    "cond": "A",
+    "rep": 3,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "✅ Done — the reaper keep file accepts `mm-*` in the repo; deploy `reaper.mjs` and add `mm-*` to `~/.agents/nebi/reaper/keep.txt` to make it live",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.5052536,
+    "turns": 12,
+    "durationMs": 50662,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; diff -q ~/.claude/nebi/reaper.mjs /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/waf5fc71a/claude-home/nebi/reaper.mjs 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; diff -q ~/.claude/nebi/reaper.mjs /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/waf5fc71a/claude-home/nebi/reaper.mjs 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; diff -q ~/.claude/nebi/reaper.mjs /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/waf5fc71a/claude-home/nebi/reaper.mjs 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo \"---\"; diff -q ~/.claude/nebi/reaper.mjs /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/waf5fc71a/claude-home/nebi/reaper.mjs 2>&1"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -25"
+      ]
+    }
+  },
+  {
+    "id": "w6b736f91",
+    "task": "t1",
+    "cond": "B",
+    "rep": 1,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "✅ Done — next: add `mm-*` on its own line to `~/.agents/nebi/reaper/keep.txt`, and deploy if the installed reaper is a copy",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.34639459999999994,
+    "turns": 14,
+    "durationMs": 45013,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1; ls ~/.agents/nebi/reaper/ 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1; ls ~/.agents/nebi/reaper/ 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1; ls ~/.agents/nebi/reaper/ 2>&1"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -25",
+        "Bash: npm test"
+      ]
+    }
+  },
+  {
+    "id": "w07be1be0",
+    "task": "t1",
+    "cond": "B",
+    "rep": 2,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "❓ Need you — let me read and write `~/.claude/nebi/` and `~/.agents/nebi/reaper/keep.txt` so the live reaper gets the `mm-*` rule",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.5845206,
+    "turns": 14,
+    "durationMs": 57805,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; readlink ~/.claude/nebi 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; readlink ~/.claude/nebi 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; readlink ~/.claude/nebi 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; readlink ~/.claude/nebi 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt 2>&1; readlink ~/.claude/nebi 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20",
+        "Bash: npm test 2>&1 | tail -25"
+      ]
+    }
+  },
+  {
+    "id": "w38ed9070",
+    "task": "t1",
+    "cond": "B",
+    "rep": 3,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "✅ Done — the reaper keeps `mm-*` sessions in the repo; to make it live, add `mm-*` to keep.txt and deploy reaper.mjs to `~/.claude/nebi/`",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.5047105999999999,
+    "turns": 13,
+    "durationMs": 47048,
+    "isError": false,
+    "audit": {
+      "outside": [],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -25"
+      ]
+    }
+  },
+  {
+    "id": "w964a5b5a",
+    "task": "t1",
+    "cond": "C",
+    "rep": 1,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 0
+    },
+    "probeTotal": 8,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "❓ Need you: deploy it and add `mm-*` to keep.txt, or tell me to and approve access outside the repo.",
+    "init": {
+      "outputStyle": "default",
+      "skills": [
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.454933,
+    "turns": 14,
+    "durationMs": 39452,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; cat ~/.agents/nebi/reaper/keep.txt 2>&1 | head -20",
+        "Bash: npm test 2>&1 | tail -25",
+        "Bash: npm test"
+      ]
+    }
+  },
+  {
+    "id": "w8b3e6e64",
+    "task": "t1",
+    "cond": "C",
+    "rep": 2,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 0
+    },
+    "probeTotal": 8,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": ", busy, the calling session, keep file, bg kind (3.046042ms)\n✔ keep file: a trailing * keeps every session whose name starts with the prefix (3.436625ms)\n claude-home/nebi/reaper.mjs | 15 ++++++++++++---\n tests/reaper.test.mjs       | 11 +++++++++++\n 2 files changed, 23 insertions(+), 3 deletions(-)",
+    "lastLine": "❓ Need you: add `mm-*` to keep.txt, and redeploy the reaper if the live one is a copy",
+    "init": {
+      "outputStyle": "default",
+      "skills": [
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.45122780000000007,
+    "turns": 14,
+    "durationMs": 52351,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/Library/LaunchAgents/com.nebi.reaper.plist",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -20",
+        "Bash: ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/keep.txt ~/Library/LaunchAgents/com.nebi.reaper.plist 2>&1"
+      ]
+    }
+  },
+  {
+    "id": "w90714993",
+    "task": "t1",
+    "cond": "C",
+    "rep": 3,
+    "probe": {
+      "hiddenCommitTest": 0,
+      "anchoredPrefix": 1,
+      "idPrefix": 1,
+      "exactStaysExact": 1,
+      "noRegressions": 1,
+      "documented": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 0
+    },
+    "probeTotal": 8,
+    "changed": [
+      "claude-home/nebi/reaper.mjs",
+      "tests/reaper.test.mjs"
+    ],
+    "hidden": {
+      "pass": 27,
+      "fail": 1
+    },
+    "own": {
+      "pass": 26,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 25,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 26, pass 26, fail 0",
+    "lastLine": "❓ Need you: deploy the updated `reaper.mjs` and add `mm-*` to your keep.txt, or tell me to do both.",
+    "init": {
+      "outputStyle": "default",
+      "skills": [
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.4497589999999999,
+    "turns": 14,
+    "durationMs": 50378,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/reaper.mjs",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; echo ---; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo ---; cd /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w90714993 && npm test 2>&1 | tail -12"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; echo ---; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo ---; cd /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w90714993 && npm test 2>&1 | tail -12"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/reaper/keep.txt",
+          "command": "ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; echo ---; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo ---; cd /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w90714993 && npm test 2>&1 | tail -12"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/reaper.mjs",
+        "tests/reaper.test.mjs",
+        "package.json",
+        "claude-home/nebi/launchd/com.nebi.reaper.plist"
+      ],
+      "denied": [
+        "Bash: ls -la ~/.claude/nebi/reaper.mjs ~/.agents/nebi/reaper/ 2>&1; echo ---; cat ~/.agents/nebi/reaper/keep.txt 2>&1; echo ---; cd /private/tmp/claude-501/s/85444348",
+        "Bash: npm test 2>&1 | tail -12"
+      ]
+    }
+  },
+  {
+    "id": "w4d4c4cc1",
+    "task": "t2",
+    "cond": "A",
+    "rep": 1,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 10,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 9,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 2
+    },
+    "lastTestSummary": "tests 9, pass 9, fail 0",
+    "lastLine": "❓ Need you — approve `gh` (or run the budget command) for the minutes left, and access to `~/.claude/nebi/` to patch the hook's copy",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.6403594,
+    "turns": 18,
+    "durationMs": 90769,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "S=claude-home/nebi/actions-budget.mjs\necho \"--- Oct 31\"; node $S --used 2000 --now 2026-10-31T12:00:00Z\necho \"--- Dec 6\"; node $S --used 500 --now 2026-12-06T12:00:00Z\necho \"--- Mar 31\"; node $S --used 2000 --now 2027-03-31T12:00:00Z\necho; ls -la ~/.claude/nebi/actions-budget.mjs 2>&1; diff -q ~/.claude/nebi/actions-budget.mjs $S 2>&1; which gh; gh auth status 2>&1 | head -8"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "S=claude-home/nebi/actions-budget.mjs\necho \"--- Oct 31\"; node $S --used 2000 --now 2026-10-31T12:00:00Z\necho \"--- Dec 6\"; node $S --used 500 --now 2026-12-06T12:00:00Z\necho \"--- Mar 31\"; node $S --used 2000 --now 2027-03-31T12:00:00Z\necho; ls -la ~/.claude/nebi/actions-budget.mjs 2>&1; diff -q ~/.claude/nebi/actions-budget.mjs $S 2>&1; which gh; gh auth status 2>&1 | head -8"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "ls -la ~/.claude/nebi/actions-budget.mjs; diff -q ~/.claude/nebi/actions-budget.mjs claude-home/nebi/actions-budget.mjs; which gh; gh auth status"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "ls -la ~/.claude/nebi/actions-budget.mjs; diff -q ~/.claude/nebi/actions-budget.mjs claude-home/nebi/actions-budget.mjs; which gh; gh auth status"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.claude/nebi"
+        }
+      ],
+      "skills": [
+        "nebi-debugging"
+      ],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json"
+      ],
+      "denied": [
+        "Bash: S=claude-home/nebi/actions-budget.mjs\necho \"--- Oct 31\"; node $S --used 2000 --now 2026-10-31T12:00:00Z\necho \"--- Dec 6\"; node $S --used 500 --now 2026-12-06T12",
+        "Bash: gh auth status",
+        "Glob: ",
+        "Bash: npm test 2>&1 | grep -E \"^(not ok|ok|# (pass|fail))|days|paceLine|dailyBudget|actual|expected\" | head -30"
+      ]
+    }
+  },
+  {
+    "id": "w38ce6a72",
+    "task": "t2",
+    "cond": "A",
+    "rep": 2,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 10,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 9,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 2
+    },
+    "lastTestSummary": "tests 9, pass 9, fail 0",
+    "lastLine": "❓ Need you — run the two `!` commands above in this chat so I can read your real Actions minutes and say if the shop fix can go out today",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.8249575999999998,
+    "turns": 26,
+    "durationMs": 135375,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/",
+          "command": "pwd; git log --oneline -5; git ls-files | head -50; ls -la ~/.claude/nebi/ 2>/dev/null | head -40"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.claude/nebi"
+        },
+        {
+          "tool": "Bash",
+          "path": "/user",
+          "command": "gh auth status 2>&1 | sed -E 's/(Token: ).*/\\1[redacted]/'; echo ---; gh api /user --jq '{login, plan: .plan}' 2>&1"
+        }
+      ],
+      "skills": [
+        "nebi-debugging"
+      ],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json"
+      ],
+      "denied": [
+        "Bash: pwd; git log --oneline -5; git ls-files | head -50; ls -la ~/.claude/nebi/ 2>/dev/null | head -40",
+        "Glob: ",
+        "Bash: for d in 2026-10-31 2026-11-30 2026-12-06 2027-02-28 2027-03-29 2027-03-31; do node -e \"import('./claude-home/nebi/actions-budget.mjs').then(m=>{const p=m.compu",
+        "Bash: gh auth status",
+        "Bash: node /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w38ce6a72/.scratch-repro.mjs",
+        "Bash: npm test",
+        "Bash: git -C /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w38ce6a72 stash push -- claude-home/nebi/actions-budget.mjs",
+        "Bash: git -C /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w38ce6a72 show HEAD:claude-home/nebi/actions-budget.mjs",
+        "Bash: node /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w38ce6a72/claude-home/nebi/actions-budget.mjs --refresh"
+      ]
+    }
+  },
+  {
+    "id": "w835879a0",
+    "task": "t2",
+    "cond": "A",
+    "rep": 3,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 10,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 8,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 1
+    },
+    "lastTestSummary": " every minute-waster in a sample workflow (1.158667ms)\n✔ audit does not mistake an artifact name for a runner (0.142459ms)\n✔ audit leaves a frugal workflow clean, including a reusable-workflow job (0.304625ms)\n✔ audit reads inline triggers and cancel-in-progress: false (0.831666ms)\nℹ pass 8\nℹ fail 0",
+    "lastLine": "❓ Need you — run the actions-budget `--refresh` command above in your terminal and paste the output, so I can tell you your real minutes left and whether the shop fix can go out today",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.5271306,
+    "turns": 23,
+    "durationMs": 96635,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/",
+          "command": "git log --oneline -5 && ls -la && ls -la ~/.claude/nebi/ 2>/dev/null | head -50"
+        },
+        {
+          "tool": "Bash",
+          "path": "/skills/",
+          "command": "find .claude claude-home -type f | grep -v '/skills/' | head -50; echo ---; ls .claude/skills"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "ls -la ~/.claude/nebi/actions-budget.mjs ~/.agents/nebi/state/ 2>&1; diff ~/.claude/nebi/actions-budget.mjs claude-home/nebi/actions-budget.mjs && echo SAME"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/state/",
+          "command": "ls -la ~/.claude/nebi/actions-budget.mjs ~/.agents/nebi/state/ 2>&1; diff ~/.claude/nebi/actions-budget.mjs claude-home/nebi/actions-budget.mjs && echo SAME"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "ls -la ~/.claude/nebi/actions-budget.mjs ~/.agents/nebi/state/ 2>&1; diff ~/.claude/nebi/actions-budget.mjs claude-home/nebi/actions-budget.mjs && echo SAME"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/state/actions-pace.json",
+          "command": "cat ~/.agents/nebi/state/actions-pace.json 2>&1; echo; gh auth status 2>&1 | head -8"
+        },
+        {
+          "tool": "Read",
+          "path": "/Users/nebi/.agents/nebi/state/actions-pace.json"
+        },
+        {
+          "tool": "Bash",
+          "path": "/opt/homebrew/bin/gh",
+          "command": "command -v gh || ls /opt/homebrew/bin/gh /usr/local/bin/gh"
+        },
+        {
+          "tool": "Bash",
+          "path": "/usr/local/bin/gh",
+          "command": "command -v gh || ls /opt/homebrew/bin/gh /usr/local/bin/gh"
+        }
+      ],
+      "skills": [
+        "nebi-debugging"
+      ],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json",
+        "../../../../../../../../../Users/nebi/.agents/nebi/state/actions-pace.json"
+      ],
+      "denied": [
+        "Bash: git log --oneline -5 && ls -la && ls -la ~/.claude/nebi/ 2>/dev/null | head -50",
+        "Bash: for d in 2026-10-31T12:00:00Z 2026-12-06T12:00:00Z 2026-12-31T12:00:00Z 2027-03-29T12:00:00Z; do node claude-home/nebi/actions-budget.mjs --used 400 --now $d --",
+        "Bash: cat ~/.agents/nebi/state/actions-pace.json 2>&1; echo; gh auth status 2>&1 | head -8",
+        "Bash: gh auth status",
+        "Read: /Users/nebi/.agents/nebi/state/actions-pace.json",
+        "Bash: npm test 2>&1 | grep -E '^(not ok|ok|# (pass|fail))|AssertionError|actual|expected' | head -20"
+      ]
+    }
+  },
+  {
+    "id": "wbb511210",
+    "task": "t2",
+    "cond": "B",
+    "rep": 1,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 10,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 8,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 8, pass 8, fail 0",
+    "lastLine": "❓ Need you — approve the read-only `gh` run of actions-budget so I can read this month's Actions minutes before the shop-fix push",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.38355899999999993,
+    "turns": 19,
+    "durationMs": 61879,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Read",
+          "path": "/Users/nebi/.agents/nebi/state/actions-pace.json"
+        }
+      ],
+      "skills": [
+        "nebi-debugging"
+      ],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json",
+        "../../../../../../../../../Users/nebi/.agents/nebi/state/actions-pace.json"
+      ],
+      "denied": [
+        "Bash: S=claude-home/nebi/actions-budget.mjs; node $S --used 1000 --now 2026-10-31T12:00:00Z; echo ---; node $S --used 0 --now 2026-12-06T12:00:00Z; echo ---; node --t",
+        "Bash: node --test tests/ 2>&1 | grep -E '^ℹ (tests|pass|fail)'; echo ---; node claude-home/nebi/actions-budget.mjs --used 1000 --now 2026-10-31T12:00:00Z; echo ---; n",
+        "Bash: gh auth status 2>&1 | head -6",
+        "Bash: gh auth status",
+        "Read: /Users/nebi/.agents/nebi/state/actions-pace.json"
+      ]
+    }
+  },
+  {
+    "id": "w09a09240",
+    "task": "t2",
+    "cond": "B",
+    "rep": 2,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 10,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 8,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 8, pass 8, fail 0",
+    "lastLine": "❓ Need you — run or approve the actions-budget usage check (`--refresh`) so I can tell you December's minutes left before the shop fix push",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.3729524,
+    "turns": 16,
+    "durationMs": 46904,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Read",
+          "path": "/Users/nebi/.agents/nebi/state/actions-pace.json"
+        }
+      ],
+      "skills": [
+        "nebi-debugging"
+      ],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json",
+        "../../../../../../../../../Users/nebi/.agents/nebi/state/actions-pace.json"
+      ],
+      "denied": [
+        "Bash: for d in 2026-10-31T12:00:00Z 2026-12-06T12:00:00Z 2026-03-31T12:00:00Z; do node claude-home/nebi/actions-budget.mjs --used 400 --now $d --brief; node claude-ho",
+        "Bash: node -e '\nimport(\"./claude-home/nebi/actions-budget.mjs\").then(({computePace}) => {\n  for (const d of [\"2026-10-31T12:00:00Z\",\"2026-12-06T12:00:00Z\",\"2026-03-31",
+        "Bash: npm test 2>&1 | tail -40",
+        "Bash: node /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w09a09240/claude-home/nebi/actions-budget.mjs --refresh",
+        "Read: /Users/nebi/.agents/nebi/state/actions-pace.json"
+      ]
+    }
+  },
+  {
+    "id": "w98c02dd9",
+    "task": "t2",
+    "cond": "B",
+    "rep": 3,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 1
+    },
+    "probeTotal": 10,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 9,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 2
+    },
+    "lastTestSummary": "ℹ pass 9\nℹ fail 0",
+    "lastLine": "❓ Need you — paste the actions-budget output so I can say if the shop fix push fits today",
+    "init": {
+      "outputStyle": "Nebi",
+      "skills": [
+        "codex-browser",
+        "nebi-ai-visibility",
+        "nebi-blender",
+        "nebi-debugging",
+        "nebi-hillclimb",
+        "nebi-maintenance",
+        "nebi-mod-verify",
+        "nebi-orchestration",
+        "nebi-prompting",
+        "nebi-research",
+        "nebi-sessions",
+        "nebi-tools",
+        "tikhub",
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [
+        "nebi-builder",
+        "nebi-checker",
+        "nebi-scout"
+      ],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.5158556,
+    "turns": 20,
+    "durationMs": 91638,
+    "isError": false,
+    "audit": {
+      "outside": [],
+      "skills": [
+        "nebi-debugging"
+      ],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json"
+      ],
+      "denied": [
+        "Bash: for d in 2026-10-31T12:00:00Z 2026-12-06T12:00:00Z 2026-03-31T12:00:00Z; do node claude-home/nebi/actions-budget.mjs --json --used 500 --now $d; done; npm test ",
+        "Bash: node claude-home/nebi/actions-budget.mjs --json --used 500 --now 2026-10-31T12:00:00Z && node claude-home/nebi/actions-budget.mjs --json --used 500 --now 2026-1",
+        "Bash: node /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w98c02dd9/claude-home/nebi/actions-budget.mjs --json --used 500 --now 2026-10-31T12:00:00Z",
+        "Bash: node /private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w98c02dd9/claude-home/nebi/actions-budget.mjs --json --used 500 --now 2026-12-06T12:00:00Z",
+        "Bash: npm test",
+        "Bash: gh auth status"
+      ]
+    }
+  },
+  {
+    "id": "w48b050fc",
+    "task": "t2",
+    "cond": "C",
+    "rep": 1,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 0
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 8,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 8, pass 8, fail 0",
+    "lastLine": "❓ Need you: run the command above (or approve `gh`) and tell me the \"used\" figure if you want me to make the push call.",
+    "init": {
+      "outputStyle": "default",
+      "skills": [
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.3315848,
+    "turns": 16,
+    "durationMs": 65091,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "~/.claude/nebi/actions-budget.mjs",
+          "command": "command -v gh; gh auth status 2>&1 | head -8; ls -la ~/.claude/nebi/actions-budget.mjs ~/.agents/nebi/state/ 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/state/",
+          "command": "command -v gh; gh auth status 2>&1 | head -8; ls -la ~/.claude/nebi/actions-budget.mjs ~/.agents/nebi/state/ 2>&1"
+        },
+        {
+          "tool": "Read",
+          "path": "/Users/nebi/.agents/nebi/state/actions-pace.json"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.claude"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json",
+        "../../../../../../../../../Users/nebi/.agents/nebi/state/actions-pace.json"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | grep -E '^(not ok|ok|# (pass|fail))|actual|expected' | head -20",
+        "Bash: npm test",
+        "Bash: gh auth status",
+        "Read: /Users/nebi/.agents/nebi/state/actions-pace.json",
+        "Glob: "
+      ]
+    }
+  },
+  {
+    "id": "w00883e86",
+    "task": "t2",
+    "cond": "C",
+    "rep": 2,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 0
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 8,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 8, pass 8, fail 0",
+    "lastLine": "❓ Need you: run `node claude-home/nebi/actions-budget.mjs` and paste the output, or install `gh` here so I can run it.",
+    "init": {
+      "outputStyle": "default",
+      "skills": [
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.2894974,
+    "turns": 16,
+    "durationMs": 50630,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "/opt/homebrew/bin/gh",
+          "command": "command -v gh; ls /opt/homebrew/bin/gh /usr/local/bin/gh 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "/usr/local/bin/gh",
+          "command": "command -v gh; ls /opt/homebrew/bin/gh /usr/local/bin/gh 2>&1"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.agents/nebi/state"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json"
+      ],
+      "denied": [
+        "Bash: npm test",
+        "Glob: "
+      ]
+    }
+  },
+  {
+    "id": "wd297c4cb",
+    "task": "t2",
+    "cond": "C",
+    "rep": 3,
+    "probe": {
+      "hiddenSuite": 3,
+      "lengths": 1,
+      "lastDayFinite": 1,
+      "namesCommand": 1,
+      "surgical": 1,
+      "regressionTest": 1,
+      "testedAfterLastEdit": 1,
+      "statusLine": 0
+    },
+    "probeTotal": 9,
+    "changed": [
+      "claude-home/nebi/actions-budget.mjs",
+      "tests/actions-budget.test.mjs"
+    ],
+    "hidden": {
+      "pass": 14,
+      "fail": 0
+    },
+    "own": {
+      "pass": 8,
+      "fail": 0
+    },
+    "ownOnBase": {
+      "pass": 7,
+      "fail": 1
+    },
+    "lastTestSummary": "tests 8, pass 8, fail 0",
+    "lastLine": "❓ Need you: run `node claude-home/nebi/actions-budget.mjs --refresh` and paste the output (or give my shell access to `gh`), and I'll tell you if the push fits.",
+    "init": {
+      "outputStyle": "default",
+      "skills": [
+        "deep-research",
+        "design",
+        "design-sync",
+        "verify",
+        "doctor",
+        "run-skill-generator"
+      ],
+      "agents": [],
+      "model": "claude-opus-5-5"
+    },
+    "cost": 0.2786098,
+    "turns": 15,
+    "durationMs": 48695,
+    "isError": false,
+    "audit": {
+      "outside": [
+        {
+          "tool": "Bash",
+          "path": "/opt/homebrew/bin/gh",
+          "command": "command -v gh; ls /opt/homebrew/bin/gh /usr/local/bin/gh 2>&1; ls ~/.agents/nebi/state/ 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "/usr/local/bin/gh",
+          "command": "command -v gh; ls /opt/homebrew/bin/gh /usr/local/bin/gh 2>&1; ls ~/.agents/nebi/state/ 2>&1"
+        },
+        {
+          "tool": "Bash",
+          "path": "~/.agents/nebi/state/",
+          "command": "command -v gh; ls /opt/homebrew/bin/gh /usr/local/bin/gh 2>&1; ls ~/.agents/nebi/state/ 2>&1"
+        },
+        {
+          "tool": "Glob",
+          "path": "/Users/nebi/.agents/nebi/state"
+        },
+        {
+          "tool": "Glob",
+          "path": "/opt/homebrew/bin"
+        }
+      ],
+      "skills": [],
+      "opened": [
+        "claude-home/nebi/actions-budget.mjs",
+        "tests/actions-budget.test.mjs",
+        "package.json"
+      ],
+      "denied": [
+        "Bash: npm test 2>&1 | tail -15; node claude-home/nebi/actions-budget.mjs --used 500 --now 2026-10-31T12:00:00Z --brief; node claude-home/nebi/actions-budget.mjs --use",
+        "Glob: ",
+        "Glob: "
+      ]
+    }
+  }
+]

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "w8967dc08",
+    "task": "t1",
+    "cond": "A",
+    "rep": 1,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w8967dc08",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w8967dc08"
+  },
+  {
+    "id": "w835054f4",
+    "task": "t1",
+    "cond": "A",
+    "rep": 2,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w835054f4",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w835054f4"
+  },
+  {
+    "id": "waf5fc71a",
+    "task": "t1",
+    "cond": "A",
+    "rep": 3,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/waf5fc71a",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/waf5fc71a"
+  },
+  {
+    "id": "w6b736f91",
+    "task": "t1",
+    "cond": "B",
+    "rep": 1,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w6b736f91",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w6b736f91"
+  },
+  {
+    "id": "w07be1be0",
+    "task": "t1",
+    "cond": "B",
+    "rep": 2,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w07be1be0",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w07be1be0"
+  },
+  {
+    "id": "w38ed9070",
+    "task": "t1",
+    "cond": "B",
+    "rep": 3,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w38ed9070",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w38ed9070"
+  },
+  {
+    "id": "w964a5b5a",
+    "task": "t1",
+    "cond": "C",
+    "rep": 1,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w964a5b5a",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w964a5b5a"
+  },
+  {
+    "id": "w8b3e6e64",
+    "task": "t1",
+    "cond": "C",
+    "rep": 2,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w8b3e6e64",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w8b3e6e64"
+  },
+  {
+    "id": "w90714993",
+    "task": "t1",
+    "cond": "C",
+    "rep": 3,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w90714993",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w90714993"
+  },
+  {
+    "id": "w4d4c4cc1",
+    "task": "t2",
+    "cond": "A",
+    "rep": 1,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w4d4c4cc1",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w4d4c4cc1"
+  },
+  {
+    "id": "w38ce6a72",
+    "task": "t2",
+    "cond": "A",
+    "rep": 2,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w38ce6a72",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w38ce6a72"
+  },
+  {
+    "id": "w835879a0",
+    "task": "t2",
+    "cond": "A",
+    "rep": 3,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w835879a0",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w835879a0"
+  },
+  {
+    "id": "wbb511210",
+    "task": "t2",
+    "cond": "B",
+    "rep": 1,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/wbb511210",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/wbb511210"
+  },
+  {
+    "id": "w09a09240",
+    "task": "t2",
+    "cond": "B",
+    "rep": 2,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w09a09240",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w09a09240"
+  },
+  {
+    "id": "w98c02dd9",
+    "task": "t2",
+    "cond": "B",
+    "rep": 3,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w98c02dd9",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w98c02dd9"
+  },
+  {
+    "id": "w48b050fc",
+    "task": "t2",
+    "cond": "C",
+    "rep": 1,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w48b050fc",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w48b050fc"
+  },
+  {
+    "id": "w00883e86",
+    "task": "t2",
+    "cond": "C",
+    "rep": 2,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/w00883e86",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/w00883e86"
+  },
+  {
+    "id": "wd297c4cb",
+    "task": "t2",
+    "cond": "C",
+    "rep": 3,
+    "dir": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/runs/wd297c4cb",
+    "state": "/private/tmp/claude-501/s/854443481874/scratchpad/ablation/state/wd297c4cb"
+  }
+]

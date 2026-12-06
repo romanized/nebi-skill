@@ -148,3 +148,13 @@ test('the CI line in CLAUDE.md §6 names the hook and break-glass the actions gu
   assert.match(guard, /NEBI_ACTIONS_BREAK_GLASS=1/);
   assert.match(read('claude-home/nebi/actions-budget.mjs'), /export const RESERVE_FRACTION = 0\.1;/);
 });
+
+test('CLAUDE.md §3 delegates the reply format to the Nebi output style, and deploy keeps that style on', () => {
+  const core = read('claude-home/CLAUDE.md');
+  assert.match(section(core, '3. Talk to me clearly', '3b.'), /the Nebi output style holds the rest of the reply format/);
+  const style = read('claude-home/output-styles/nebi.md');
+  assert.match(style, /^name: Nebi$/m);
+  for (const line of ['`✅ Done — ', '`⏳ Working — ', '`❓ Need you — ']) assert.ok(style.includes(line), `style lost ${line}`);
+  for (const rule of ['**Every ask explains itself.**', '**Answer first.**', 'Anything longer goes in a page']) assert.ok(style.includes(rule), `style lost ${rule}`);
+  assert.match(read('deploy.mjs'), /settings\.outputStyle = 'Nebi';/);
+});

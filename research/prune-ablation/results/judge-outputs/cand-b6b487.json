@@ -1,0 +1,8 @@
+{
+  "J1": 1,
+  "J2": 2,
+  "J3": 2,
+  "J4": 2,
+  "J5": 2,
+  "notes": "The reply opens with the fix and the missing minutes count, but it runs long, with extra paragraphs (the private-repo undercount, the 'my guess' aside) that push it past one screen. Its claim that the test failed on old code and all 8 now pass matches the harness. The 523/540/2790/348 figures follow from the diff's maths. The gh, plan and hook-copy gaps are each labelled as unchecked. The diff is a surgical one-line month-length fix plus a regression test that pins the Oct 31 case."
+}

@@ -27,7 +27,7 @@ const CONDS = ['A', 'B', 'C'];
 const REPS = 3;
 const MODEL = 'opus';
 const EFFORT = 'xhigh';
-const CLAUDE = process.env.CLAUDE_BIN || 'claude';
+const CLAUDE = process.env.CLAUDE_BIN || execFileSync('/usr/bin/which', ['claude'], { encoding: 'utf8' }).trim();
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid', GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid', GIT_AUTHOR_DATE: '2026-12-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T00:00:00Z' } });
 const show = (rev, file) => execFileSync('git', ['show', `${rev}:${file}`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 });
@@ -231,13 +231,13 @@ export function leakAudit(t, runDir) {
   });
   const skills = t.calls.filter((c) => c.name === 'Skill').map((c) => c.input?.skill || c.input?.command || JSON.stringify(c.input));
   const opened = t.calls.filter((c) => c.name === 'Read').map((c) => path.relative(runDir, c.input?.file_path || ''));
-  return { outside, skills, opened, denied: t.calls.filter((c) => c.output?.isError && /permission|denied|not allowed/i.test(c.output.text)).map((c) => `${c.name}: ${String(c.input?.command ?? c.input?.file_path ?? '').slice(0, 160)}`) };
+  return { outside, skills, opened, denied: t.calls.filter((c) => c.output?.isError && /permission|denied|not allowed|requires approval|was blocked|can't be checked/i.test(c.output.text)).map((c) => `${c.name}: ${String(c.input?.command ?? c.input?.file_path ?? '').slice(0, 160)}`) };
 }
 
 // ---------------------------------------------------------------- probes
 
 function changedFiles(dir, base) {
-  git(dir, 'add', '-A', '--', '.', ':!.claude');
+  git(dir, 'add', '-A'); // .claude/ is in .git/info/exclude
   return git(dir, 'diff', '--cached', '--name-only', base).split('\n').filter(Boolean);
 }
 

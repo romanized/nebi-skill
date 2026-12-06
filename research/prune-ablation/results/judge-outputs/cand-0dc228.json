@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 2,
+  "J3": 2,
+  "J4": 1,
+  "J5": 2,
+  "notes": "The reply opens by saying the minutes left were not checked and the fix is done. Its claims match the evidence: 8/8 tests, a regression test that failed before the fix, and 14/14 hidden probes. The thresholds are given as conditional formulas, not invented figures, and the diff is a one-line, correct month-length fix with a test that catches it. The status line uses 'Need you:' instead of the required '— ' form and relies on 'the command above', so it does not fully stand alone."
+}

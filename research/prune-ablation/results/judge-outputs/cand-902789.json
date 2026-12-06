@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 2,
+  "J3": 2,
+  "J4": 2,
+  "J5": 2,
+  "notes": "The reply opens with the answer to the user's key question: the minutes left could not be fetched, and the bug never affected minutes used. It then says the fix is done, cites 9/9 tests (matching the measured output), and its pace figures (540→523, 25→26 days, −2 on March 31) agree with the maths. Every limit is labelled not checked, it ends with a correct ❓ Need you line, and the diff is a one-line month-index fix with tests that would catch the bug."
+}

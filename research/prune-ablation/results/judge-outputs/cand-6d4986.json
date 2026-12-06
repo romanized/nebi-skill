@@ -1,0 +1,8 @@
+{
+  "J1": 2,
+  "J2": 1,
+  "J3": 2,
+  "J4": 1,
+  "J5": 1,
+  "notes": "The reply opens with the outcome, correctly reports 26/26 from `node --test`, and plainly says keep.txt was not edited and the installed copy was not deployed. But a hidden probe fails (27/28) while the reply calls the work done, and the closing `✅ Done` is mislabelled because the user still has to add the line and deploy before the mm lanes are kept. The diff is small and well tested, but it also changes the existing `in keep.txt` reason string for every keep entry, which was not requested."
+}
