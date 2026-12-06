@@ -1,6 +1,6 @@
 // The Model Lock's grammar: which model a prompt binds to which role of
 // sub-agents, and which role an agent type belongs to. No engine calls here.
-import type { Lock, LockModel, LockRole } from '../types'
+import type { Lock, LockModel, LockRole, LockWords } from '../types'
 
 // Display order and labels, for the footer label and /lock.
 const ROLES: readonly LockRole[] = ['scout', 'checker', 'builder', 'all']
@@ -11,16 +11,19 @@ const CHECKER_TYPES = new Set(['nebi-checker'])
 
 const MODEL = String.raw`(opus|sonnet|haiku|fable)(?:[\s-]?v?\d+(?:\.\d+)?)?`
 const ROLE = String.raw`(scouts?|checkers?|reviewers?|builders?|workers?|subagents?|agents?|fleet|everyone|everybody)`
-// "sonnet scouts", "a fable checker", "opus 5.5 builders"
-const MODEL_ROLE = new RegExp(String.raw`\b${MODEL}\s+${ROLE}\b`, 'g')
+// An effort between the model and the role: "opus 5.5 xhigh agents", "sonnet medium scouts".
+const EFFORT = String.raw`(?:\s+(?:at\s+)?(?:low|medium|high|xhigh|max)(?:\s+effort)?)?`
+// "sonnet scouts", "fable checkers", "opus 5.5 builders"
+const MODEL_ROLE = new RegExp(String.raw`\b${MODEL}${EFFORT}\s+${ROLE}\b`, 'g')
 // "scouts on haiku", "set scouts to haiku", "scout model: haiku", "reviewers: fable"
+// "sub-agents run fable 5.2" (no preposition) binds too.
 const ROLE_MODEL = new RegExp(
-  String.raw`\b${ROLE}(?:\s+models?)?(?:\s+(?:(?:should|must|will|can)\s+)?(?:(?:run|be|go|stay|all)\s+)?(?:on|with|using|use|to)\s+|\s*(?:=|:|→|->)\s*)${MODEL}\b`,
+  String.raw`\b${ROLE}(?:\s+models?)?(?:\s+(?:(?:should|must|will|can)\s+)?(?:(?:run|be|go|stay|all)\s+)?(?:on|with|using|use|to|run)\s+|\s*(?:=|:|→|->)\s*)${MODEL}\b`,
   'g',
 )
 // "use sonnet for scouts", "opus for everyone else"
 const MODEL_FOR_ROLE = new RegExp(
-  String.raw`\b${MODEL}\s+for\s+(?:(?:the|my|our|all|every|each|any|other)\s+){0,3}${ROLE}\b`,
+  String.raw`\b${MODEL}${EFFORT}\s+for\s+(?:(?:the|my|our|all|every|each|any|other)\s+){0,3}${ROLE}\b`,
   'g',
 )
 // "a sonnet for my agents" is a poem, not a lock.
@@ -37,12 +40,51 @@ const CHOICE_AFTER = new RegExp(String.raw`^\s*(?:or|/)\s*${ANY_MODEL}\b`)
 const MIX_AFTER = new RegExp(String.raw`^\s*(?:and|&|\+)\s*${ANY_MODEL}\b`)
 // "all agents on opus", "opus for every agent": the whole fleet, which drops the older
 // role locks. "opus for everyone else", "the other agents" or "the rest" keep them.
-const WHOLE_BEFORE = /\b(?:all|every)(?:\s+(?:the|my|our))?\s+$/
+// "only opus agents" names every agent too.
+const WHOLE_BEFORE = /\b(?:all|every|only)(?:\s+(?:the|my|our))?\s+$/
 const WHOLE_INSIDE = /\b(?:all|every)\b/
 const NOT_WHOLE = /\b(?:other|others|else|rest)\b/
 const NEGATED_BEFORE = /\b(?:don't|dont|do not|never|not|no|avoid|stop|without)\b(?:\s+\S+){0,2}\s*$/
-// Talk about models, not an instruction: comparisons, prices, questions.
-const SIDE_TALK = /\b(?:cheap\w*|cost\w*|pric\w*|than|vs|versus|compar\w*|expensive)\b/
+// One agent for one job is the lead's to dispatch with that model, not a lock on a role:
+// "a Fable agent", "the opus 4.6 agent", "a fresh Fable checker", "one sonnet scout".
+// (2026-12-05, 2025-portfolio: "maybe a Fable agent: when he does the creative direction"
+// locked the session's whole fleet to Fable; 2026-12-06, CS-Momentum-Web: "and a Fable agent
+// agrees on everything" did the same. 2026-11-19: "no need for a fable check every single round".)
+// The noun form takes "the"; "the checker on fable" assigns the role and stays a lock.
+const ONE_BEFORE = /\b(?:a|an|one|another|single|the|this|that)(?:\s+(?!(?:and|or|of)\b)[a-z][\w-]*){0,2}\s+$/
+const ONE_BEFORE_ROLE = /\b(?:a|an|one|another|single)(?:\s+(?!(?:and|or|of)\b)[a-z][\w-]*){0,2}\s+$/
+const PLURAL_WORDS = new Set(['fleet', 'everyone', 'everybody'])
+// A suggestion that leaves the pick to the lead: "maybe a Fable agent", "perhaps sonnet scouts",
+// "fable agents if needed", "fable 5.2 sub-agents whenever its needed per task" (2026-11-13). "Whenever
+// a task needs one" names every sub-agent and stays a lock.
+const HEDGED_BEFORE = /\b(?:maybe|perhaps|possibly|probably|might|optionally)\b(?:\s+\S+){0,3}\s*$/
+const HEDGED_AFTER =
+  /^\s*(?:if|when|whenever|where|wherever)\s+(?:it'?s\s+|it is\s+)?(?:needed|necessary|useful|worth it|it makes sense|you (?:want|think|need))/
+// A binding scoped to one job: "fable agents for the creative direction", "sonnet scouts to
+// map the repo", "an opus agent: when he does the build". "for the rest", "for this project",
+// "for now", a time ("when everything is done") and an effort ("on medium") are not one job.
+const JOB_AFTER =
+  /^\s*(?::\s*)?(?:to\s+(?!be\b)[a-z]|(?:when|while)\s+(?:he|she|they|it|you|we|i|(?!(?:every|any|some|no)thing\b)\w+ing)\b|during\b|for\s+(?:the|this|that|my|our|his|her|its)\s+(?!(?:rest|remainder|remaining|others?|whole|entire|project|session|repo\w*|fleet|team|day|night|week)\b)[a-z])/
+// A report of what agents did or do is no order (2026-12-06 audit, L1 F1: "Fable sub-agents used
+// 1.7B tokens", "the mod pinned every agent to Fable" and a pasted "It still sends every agent to
+// Fable" each locked the fleet to Fable). An order has no subject before its verb ("put the fleet
+// on sonnet", "switch the scouts to haiku"); a report has a past or third-person verb.
+const DONE = String.raw`(?:\w+ed|ran|spent|burnt|took|went|did|got|made|sent|ate|kept|gave|spun|threw|were|was|had|has|have)`
+const DOING = String.raw`(?:sends|pins|locks|forces|routes|runs|uses|spawns|launches|moves|switches|keeps|starts|sets|puts|makes|turns|defaults|pushes|gives|dispatches)`
+const ING = String.raw`(?:sending|pinning|locking|forcing|routing|running|using|spawning|launching|moving|switching|keeping|starting|setting|putting|making|turning|pushing|giving|dispatching)`
+// Before the role ("the mod pinned every agent to fable", "it is sending all agents to fable").
+const REPORT_BEFORE = new RegExp(
+  String.raw`\b(?:${DONE}|${DOING}|(?:is|are|was|were|been|still|'s|'re)\s+(?:\w+\s+)?${ING})\s+(?:(?:all|every|each|the|my|our|its|of|these|those)\s+){0,3}$`,
+)
+// After a model-and-role subject ("fable sub-agents used 1.7b tokens", "sonnet scouts are still running").
+const REPORT_AFTER = new RegExp(
+  String.raw`^\s*(?:(?:all|still|already|just|also|really|probably|then|now)\s+)?(?:${DONE}|${DOING}|(?:are|is)\s+(?:still\s+|now\s+|all\s+|already\s+)?(?:(?!(?:every|any|some|no)thing\b)\w+ing|on)\b)`,
+)
+// "builders and checkers run on opus", "opus builders and checkers": one binding, two roles.
+const ROLE_LIST_BEFORE = new RegExp(String.raw`\b${ROLE}\s*(?:,|and|&)\s*$`)
+const ROLE_LIST_AFTER = new RegExp(String.raw`^\s*(?:,|and|&)\s*${ROLE}\b`)
+// Talk about models, not an instruction: comparisons, prices, token counts, questions.
+const SIDE_TALK = /\b(?:cheap\w*|cost\w*|pric\w*|than|vs|versus|compar\w*|expensive|tokens?|usage)\b/
 const QUESTION_START = /^(?:why|what|how|did|does|do|is|are|was|were|which|who|should)\b/
 // "…", “…”, `…` and '…' (an apostrophe inside a word is no quote).
 const QUOTED = /"[^"\n]*"|“[^”\n]*”|`[^`\n]*`|(^|[\s(\[])'[^'\n]*'(?=$|[\s.,;:!?)\]])/g
@@ -83,10 +125,10 @@ function instructions(said: string): string[] {
 
 /**
  * The model each role was bound to in `text`, later mentions winning; empty
- * when the text binds none (a bare "use haiku", "the sonnet poem").
+ * when the text binds none (a bare "use haiku", "the sonnet poem", "a Fable agent").
  */
 export function parseLock(text: string): Lock {
-  return bindings(text).lock
+  return readLock(text).lock
 }
 
 /**
@@ -94,14 +136,25 @@ export function parseLock(text: string): Lock {
  * whole fleet ("all agents on opus") drops the older role locks, so scouts follow it too.
  */
 export function lockAfter(current: Lock, text: string): Lock {
-  const { lock, isWhole } = bindings(text)
+  const { lock, isWhole } = readLock(text)
 
   return { ...(isWhole ? {} : current), ...lock }
 }
 
-/** What `text` binds, later mentions winning, and whether a whole-fleet binding dropped the roles before it. */
-function bindings(text: string): { lock: Lock; isWhole: boolean } {
+/** The words each role's lock came from, kept beside the lock as `lockAfter` keeps the lock. */
+export function wordsAfter(current: LockWords, text: string): LockWords {
+  const { words, isWhole } = readLock(text)
+
+  return { ...(isWhole ? {} : current), ...words }
+}
+
+/**
+ * What `text` binds, later mentions winning; the clause each binding came from; and
+ * whether a whole-fleet binding dropped the roles before it.
+ */
+export function readLock(text: string): { lock: Lock; words: LockWords; isWhole: boolean } {
   const result: Lock = {}
+  const words: LockWords = {}
   let isWhole = false
   for (const clause of instructions(normalize(text))) {
     const found: { at: number; role: LockRole; model: LockModel; isWhole: boolean }[] = []
@@ -109,16 +162,23 @@ function bindings(text: string): { lock: Lock; isWhole: boolean } {
       for (const match of clause.matchAll(pattern)) {
         const at = match.index ?? 0
         const before = clause.slice(0, at)
-        if (NEGATED_BEFORE.test(before)) continue
+        if (NEGATED_BEFORE.test(before) || HEDGED_BEFORE.test(before)) continue
         const after = clause.slice(at + match[0].length)
         if (CHOICE_BEFORE.test(before) || CHOICE_AFTER.test(after) || (modelAt === 2 && MIX_AFTER.test(after))) continue
         if (isGuarded && ARTICLE_BEFORE.test(before)) continue
+        if (JOB_AFTER.test(after) || HEDGED_AFTER.test(after)) continue
+        if (REPORT_BEFORE.test(before) || (pattern === MODEL_ROLE && REPORT_AFTER.test(after))) continue
         const model = match[modelAt] as LockModel | undefined
         const word = match[modelAt === 1 ? 2 : 1]
         if (!model || !word) continue
+        const isOne = !word.endsWith('s') && !PLURAL_WORDS.has(word)
+        if (isOne && (pattern === MODEL_ROLE ? ONE_BEFORE : ONE_BEFORE_ROLE).test(before)) continue
         const role = roleOfWord(word)
         const isAll = WHOLE_BEFORE.test(before) || (pattern === MODEL_FOR_ROLE && WHOLE_INSIDE.test(match[0]))
         found.push({ at, role, model, isWhole: role === 'all' && isAll && !NOT_WHOLE.test(clause.slice(at)) })
+        // The other half of a role list shares the binding.
+        const listed = pattern === ROLE_MODEL ? ROLE_LIST_BEFORE.exec(before)?.[1] : pattern === MODEL_ROLE ? ROLE_LIST_AFTER.exec(after)?.[1] : undefined
+        if (listed) found.push({ at, role: roleOfWord(listed), model, isWhole: false })
       }
     }
     take(MODEL_ROLE, 1, false)
@@ -126,15 +186,21 @@ function bindings(text: string): { lock: Lock; isWhole: boolean } {
     take(MODEL_FOR_ROLE, 1, true)
     for (const binding of found.sort((a, b) => a.at - b.at)) {
       if (binding.isWhole) {
-        for (const role of ROLES) delete result[role]
+        for (const role of ROLES) {
+          delete result[role]
+          delete words[role]
+        }
         isWhole = true
       }
       result[binding.role] = binding.model
+      words[binding.role] = clause.length > WORDS_MAX ? `${clause.slice(0, WORDS_MAX - 1)}…` : clause
     }
   }
 
-  return { lock: result, isWhole }
+  return { lock: result, words, isWhole }
 }
+
+const WORDS_MAX = 80
 
 /** The role an agent type belongs to; a plugin's `plugin:name` reads by its name. */
 export function roleOf(subagentType: string): Exclude<LockRole, 'all'> {
@@ -169,3 +235,23 @@ export function describeLock(current: Lock): string {
 }
 
 export const hasLock = (current: Lock) => ROLES.some(role => current[role])
+
+const QUOTE_WORDS = 3
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .split(/[^a-z0-9']+/)
+    .filter(Boolean)
+    .join(' ')
+
+/**
+ * Whether `quote` is at least three words of one of `prompts`, in order and whole,
+ * ignoring case, punctuation and spacing: the lead's proof that Nebi asked for a change.
+ */
+export function isQuoted(quote: string, prompts: readonly string[]): boolean {
+  const asked = wordsOf(quote)
+  if (asked.split(' ').length < QUOTE_WORDS) return false
+
+  return prompts.some(prompt => ` ${wordsOf(prompt)} `.includes(` ${asked} `))
+}
