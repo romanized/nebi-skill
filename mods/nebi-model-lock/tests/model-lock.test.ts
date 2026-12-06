@@ -86,6 +86,27 @@ const CASES: [string, Record<string, string>][] = [
   ['- Builders and checkers run on Opus 5.5; Mythos only for the sweep.', { builder: 'opus', checker: 'opus' }],
   ['opus builders and checkers', { builder: 'opus', checker: 'opus' }],
   ['- Sub-agents run Fable 5.2: pass `model: "fable"` on every Agent call.', { all: 'fable' }],
+  // A report of what agents did or do is no order (2026-12-06 audit, L1 F1). Each of the first
+  // three locked the whole fleet to Fable; the third is a session's complaint Nebi might paste.
+  ['Fable sub-agents used 1.7B tokens', {}],
+  ['the mod pinned every agent to Fable', {}],
+  ['The Fable lock. It still sends every agent to Fable.', {}],
+  ['In the last 3 days Fable sub-agents used 938M tokens in 2025-portfolio', {}],
+  ['the lock is sending all agents to fable', {}],
+  ['all my agents are running fable', {}],
+  ['every agent this round ran on Fable', {}],
+  ['it probably launched huge fable waves on things that arent needed', {}],
+  ['why are all my agents running on fable', {}],
+  ['stop using fable agents for everything', {}],
+  // ...while an order keeps its verb up front, or none: these still lock.
+  ['keep using sonnet scouts', { scout: 'sonnet' }],
+  // Nebi's order this session: "only" names every agent, an effort may sit before the role, a
+  // time ("when everything is done") is no job, and Mythos is no model this mod locks.
+  [
+    'execute and test them with sub-agents if needed only opus 5.5 xhigh agents when everything is done mythos look at all of the changes',
+    { all: 'opus' },
+  ],
+  ['opus agents while working on the hero', {}],
 ]
 
 // The two prompts that set the Fable locks, as Nebi sent them (the model sentences and their neighbours).
@@ -342,14 +363,18 @@ describe('nebi-model-lock', () => {
       expect((await $.tool.offer({ tool: TOOL, provider: { plugin: 'nebi-model-lock', tier: 'user' }, for: 'list', agentId: 'a1' } as any)).isOffered).toBe(false)
       expect((await $.tool.offer({ tool: TOOL, provider: { plugin: 'nebi-model-lock', tier: 'user' }, for: 'list' } as any)).isOffered).toBe(true)
       expect((await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'all agents on fable', agentId: 'a1' } as any)).deny).toEqual(expect.any(String))
-      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      // A spawn with no model is told too, once: its type's default lost to the lock.
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', description: 'map the hero' } as any)
       expect(spawned[2]).toBe('fable')
+      expect(notes()).toHaveLength(2)
+      expect(notes()[1]).toContain(`"map the hero" runs on fable, not its agent type's default`)
       expect(toasts).toEqual([])
 
       // Nebi's later words, which the parser cannot read as a lock, let the lead clear it.
       await $.prompt.submit(say('Use Opus by default from now on and Fable only for the hardest review.'))
       await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
       expect(spawned[3]).toBe('fable')
+      expect(notes()).toHaveLength(2)
       const cleared = await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'use Opus by default from now on' } as any)
       expect((cleared as any).result).toMatch(/^Model Lock off/)
       expect(toasts).toEqual(['Model Lock cleared by Claude. You said “use Opus by default from now on”'])

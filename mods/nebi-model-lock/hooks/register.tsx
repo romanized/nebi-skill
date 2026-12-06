@@ -12,8 +12,9 @@
 // The lead can act on Nebi's later words without him typing a command: the
 // deferred tool `mcp__nebi-model-lock__model_lock` shows, clears or replaces the
 // lock, only from the main loop and only with a quote of a prompt Nebi typed
-// this session; every change raises a toast and /lock names it. When the lock
-// overrides a model the lead passed, the lead gets one note saying so.
+// this session; every change raises a toast and /lock names it. The first time
+// the lock overrides a model the lead passed, or a type's default, after each
+// change of the lock, the lead gets one note saying so.
 //
 // No-mod fallback: CLAUDE.md §0, which tells the lead to pass the named model
 // on every dispatch's own `model` parameter (with NEBI_MODS_OFF naming this
@@ -160,14 +161,16 @@ export const register: Register = on => {
     const asked = (e.model ?? '').toLowerCase()
     if (model === undefined || asked.includes(model)) return next(e)
 
-    // The lead passed another model on purpose: tell it once per conflict, in its own loop.
+    // Tell the lead, in its own loop, the first time each change happens after the lock last
+    // changed: a model it passed that loses ("opus→fable"), or the type's default that does ("→fable").
     const conflict = `${asked}→${model}`
-    if (asked !== '' && e.parentAgentId === undefined && !told.has(conflict)) {
+    if (e.parentAgentId === undefined && !told.has(conflict)) {
       told.add(conflict)
       const role = current[roleOf(e.subagentType)] ? roleOf(e.subagentType) : 'all'
       const from = (await read($, words))[role]
+      const instead = asked === '' ? "its agent type's default" : `the ${cut(asked, 30)} you passed`
       const text =
-        `Model Lock: "${cut(e.description, 60)}" runs on ${model}, not the ${cut(asked, 30)} you passed, ` +
+        `Model Lock: "${cut(e.description, 60)}" runs on ${model}, not ${instead}, ` +
         `because Nebi's lock holds ${describeLock(current)}${from ? `, from his words “${from}”` : ''}. ` +
         `It stands unless a message he typed asks otherwise; then call ${TOOL} with his exact words. Tell him which model ran.`
       await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } }).catch(() => undefined)

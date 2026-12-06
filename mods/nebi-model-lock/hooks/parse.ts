@@ -11,8 +11,10 @@ const CHECKER_TYPES = new Set(['nebi-checker'])
 
 const MODEL = String.raw`(opus|sonnet|haiku|fable)(?:[\s-]?v?\d+(?:\.\d+)?)?`
 const ROLE = String.raw`(scouts?|checkers?|reviewers?|builders?|workers?|subagents?|agents?|fleet|everyone|everybody)`
+// An effort between the model and the role: "opus 5.5 xhigh agents", "sonnet medium scouts".
+const EFFORT = String.raw`(?:\s+(?:at\s+)?(?:low|medium|high|xhigh|max)(?:\s+effort)?)?`
 // "sonnet scouts", "fable checkers", "opus 5.5 builders"
-const MODEL_ROLE = new RegExp(String.raw`\b${MODEL}\s+${ROLE}\b`, 'g')
+const MODEL_ROLE = new RegExp(String.raw`\b${MODEL}${EFFORT}\s+${ROLE}\b`, 'g')
 // "scouts on haiku", "set scouts to haiku", "scout model: haiku", "reviewers: fable"
 // "sub-agents run fable 5.2" (no preposition) binds too.
 const ROLE_MODEL = new RegExp(
@@ -21,7 +23,7 @@ const ROLE_MODEL = new RegExp(
 )
 // "use sonnet for scouts", "opus for everyone else"
 const MODEL_FOR_ROLE = new RegExp(
-  String.raw`\b${MODEL}\s+for\s+(?:(?:the|my|our|all|every|each|any|other)\s+){0,3}${ROLE}\b`,
+  String.raw`\b${MODEL}${EFFORT}\s+for\s+(?:(?:the|my|our|all|every|each|any|other)\s+){0,3}${ROLE}\b`,
   'g',
 )
 // "a sonnet for my agents" is a poem, not a lock.
@@ -38,7 +40,8 @@ const CHOICE_AFTER = new RegExp(String.raw`^\s*(?:or|/)\s*${ANY_MODEL}\b`)
 const MIX_AFTER = new RegExp(String.raw`^\s*(?:and|&|\+)\s*${ANY_MODEL}\b`)
 // "all agents on opus", "opus for every agent": the whole fleet, which drops the older
 // role locks. "opus for everyone else", "the other agents" or "the rest" keep them.
-const WHOLE_BEFORE = /\b(?:all|every)(?:\s+(?:the|my|our))?\s+$/
+// "only opus agents" names every agent too.
+const WHOLE_BEFORE = /\b(?:all|every|only)(?:\s+(?:the|my|our))?\s+$/
 const WHOLE_INSIDE = /\b(?:all|every)\b/
 const NOT_WHOLE = /\b(?:other|others|else|rest)\b/
 const NEGATED_BEFORE = /\b(?:don't|dont|do not|never|not|no|avoid|stop|without)\b(?:\s+\S+){0,2}\s*$/
@@ -59,14 +62,29 @@ const HEDGED_AFTER =
   /^\s*(?:if|when|whenever|where|wherever)\s+(?:it'?s\s+|it is\s+)?(?:needed|necessary|useful|worth it|it makes sense|you (?:want|think|need))/
 // A binding scoped to one job: "fable agents for the creative direction", "sonnet scouts to
 // map the repo", "an opus agent: when he does the build". "for the rest", "for this project",
-// "for now" and an effort ("on medium") are not one job.
+// "for now", a time ("when everything is done") and an effort ("on medium") are not one job.
 const JOB_AFTER =
-  /^\s*(?::\s*)?(?:to\s+(?!be\b)[a-z]|when\b|while\b|during\b|for\s+(?:the|this|that|my|our|his|her|its)\s+(?!(?:rest|remainder|remaining|others?|whole|entire|project|session|repo\w*|fleet|team|day|night|week)\b)[a-z])/
+  /^\s*(?::\s*)?(?:to\s+(?!be\b)[a-z]|(?:when|while)\s+(?:he|she|they|it|you|we|i|(?!(?:every|any|some|no)thing\b)\w+ing)\b|during\b|for\s+(?:the|this|that|my|our|his|her|its)\s+(?!(?:rest|remainder|remaining|others?|whole|entire|project|session|repo\w*|fleet|team|day|night|week)\b)[a-z])/
+// A report of what agents did or do is no order (2026-12-06 audit, L1 F1: "Fable sub-agents used
+// 1.7B tokens", "the mod pinned every agent to Fable" and a pasted "It still sends every agent to
+// Fable" each locked the fleet to Fable). An order has no subject before its verb ("put the fleet
+// on sonnet", "switch the scouts to haiku"); a report has a past or third-person verb.
+const DONE = String.raw`(?:\w+ed|ran|spent|burnt|took|went|did|got|made|sent|ate|kept|gave|spun|threw|were|was|had|has|have)`
+const DOING = String.raw`(?:sends|pins|locks|forces|routes|runs|uses|spawns|launches|moves|switches|keeps|starts|sets|puts|makes|turns|defaults|pushes|gives|dispatches)`
+const ING = String.raw`(?:sending|pinning|locking|forcing|routing|running|using|spawning|launching|moving|switching|keeping|starting|setting|putting|making|turning|pushing|giving|dispatching)`
+// Before the role ("the mod pinned every agent to fable", "it is sending all agents to fable").
+const REPORT_BEFORE = new RegExp(
+  String.raw`\b(?:${DONE}|${DOING}|(?:is|are|was|were|been|still|'s|'re)\s+(?:\w+\s+)?${ING})\s+(?:(?:all|every|each|the|my|our|its|of|these|those)\s+){0,3}$`,
+)
+// After a model-and-role subject ("fable sub-agents used 1.7b tokens", "sonnet scouts are still running").
+const REPORT_AFTER = new RegExp(
+  String.raw`^\s*(?:(?:all|still|already|just|also|really|probably|then|now)\s+)?(?:${DONE}|${DOING}|(?:are|is)\s+(?:still\s+|now\s+|all\s+|already\s+)?(?:(?!(?:every|any|some|no)thing\b)\w+ing|on)\b)`,
+)
 // "builders and checkers run on opus", "opus builders and checkers": one binding, two roles.
 const ROLE_LIST_BEFORE = new RegExp(String.raw`\b${ROLE}\s*(?:,|and|&)\s*$`)
 const ROLE_LIST_AFTER = new RegExp(String.raw`^\s*(?:,|and|&)\s*${ROLE}\b`)
-// Talk about models, not an instruction: comparisons, prices, questions.
-const SIDE_TALK = /\b(?:cheap\w*|cost\w*|pric\w*|than|vs|versus|compar\w*|expensive)\b/
+// Talk about models, not an instruction: comparisons, prices, token counts, questions.
+const SIDE_TALK = /\b(?:cheap\w*|cost\w*|pric\w*|than|vs|versus|compar\w*|expensive|tokens?|usage)\b/
 const QUESTION_START = /^(?:why|what|how|did|does|do|is|are|was|were|which|who|should)\b/
 // "…", “…”, `…` and '…' (an apostrophe inside a word is no quote).
 const QUOTED = /"[^"\n]*"|“[^”\n]*”|`[^`\n]*`|(^|[\s(\[])'[^'\n]*'(?=$|[\s.,;:!?)\]])/g
@@ -149,6 +167,7 @@ export function readLock(text: string): { lock: Lock; words: LockWords; isWhole:
         if (CHOICE_BEFORE.test(before) || CHOICE_AFTER.test(after) || (modelAt === 2 && MIX_AFTER.test(after))) continue
         if (isGuarded && ARTICLE_BEFORE.test(before)) continue
         if (JOB_AFTER.test(after) || HEDGED_AFTER.test(after)) continue
+        if (REPORT_BEFORE.test(before) || (pattern === MODEL_ROLE && REPORT_AFTER.test(after))) continue
         const model = match[modelAt] as LockModel | undefined
         const word = match[modelAt === 1 ? 2 : 1]
         if (!model || !word) continue
