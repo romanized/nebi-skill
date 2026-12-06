@@ -11,7 +11,10 @@
 // stay silent — no evidence, no nudge. It also catches early stops (§3): when
 // the payload shows nothing in flight and the reply ends on ⏳ or on no status
 // line, it nudges once to continue or ask. While real background work runs it
-// nudges only a ✅ reply; artifact watchers never count as work. Emits at most
+// nudges only a ✅ reply; artifact watchers never count as work. In interactive
+// sessions it also catches a consent inference (§3b): when this turn's text reads
+// the user's words as a yes ("taking this as your yes"), it asks for the quote or
+// a question and logs the hit as feedback kind "consent". Emits at most
 // one soft additionalContext per stop — NEVER decision:"block". On Claude it
 // also writes this session's fallback beacon (mods/CONTRACT.md, writer "hook")
 // when no fresh nebi-beacon file exists, except in a verification session
@@ -22,7 +25,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, openSync, readSync,
 import os from 'node:os';
 import path from 'node:path';
 import { EVAL_RUN, HARNESS, LEDGER_DIR, PLUGIN_SIDECALL, safeSessionId } from './runtime.mjs';
-import { recordConcession } from './feedback-capture.mjs';
+import { CONSENT, inferredConsent, recordConcession, recordConsent } from './feedback-capture.mjs';
 
 // Ledger entries that count as edits. The latest Bash entry after the last one
 // must be a known success for this heuristic to stay silent.
@@ -145,24 +148,79 @@ function readJson(file) {
   }
 }
 
-/** Origin kind of the prompt that started this turn, or null when unknown. */
-function promptOrigin(transcriptPath) {
+let tailText; // the transcript tail: unread until first asked for, null when there is none
+
+/** The transcript's last TRANSCRIPT_TAIL bytes, read at most once per run; throws when unreadable. */
+function transcriptTail(transcriptPath) {
+  if (tailText !== undefined) return tailText;
+  tailText = null;
   if (typeof transcriptPath !== 'string' || !transcriptPath) return null;
   const fd = openSync(transcriptPath, 'r');
-  let tail;
   try {
     const size = fstatSync(fd).size;
     const length = Math.min(size, TRANSCRIPT_TAIL);
-    tail = Buffer.alloc(length);
+    const tail = Buffer.alloc(length);
     readSync(fd, tail, 0, length, size - length);
+    tailText = tail.toString('utf8');
   } finally {
     closeSync(fd);
   }
-  const lines = tail.toString('utf8').split('\n');
+  return tailText;
+}
+
+/** Origin kind of the prompt that started this turn, or null when unknown. */
+function promptOrigin(transcriptPath) {
+  const tail = transcriptTail(transcriptPath);
+  if (tail === null) return null;
+  const lines = tail.split('\n');
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     let entry;
     try { entry = JSON.parse(lines[i]); } catch { continue; }
     if (entry?.type === 'user' && typeof entry.origin?.kind === 'string') return entry.origin.kind;
+  }
+  return null;
+}
+
+/** A user entry that starts a turn: a prompt or a notification, not a tool result or injected text. */
+function startsTurn(entry) {
+  if (entry?.type !== 'user' || entry.isMeta || entry.isSidechain) return false;
+  const content = entry.message?.content;
+  return typeof content === 'string' || (Array.isArray(content) && !content.some((block) => block?.type === 'tool_result'));
+}
+
+/**
+ * Assistant text written since the turn's prompt or the last Stop hook run, whichever is later,
+ * so no text is checked at two stops.
+ */
+function turnTexts(tail) {
+  const texts = [];
+  const lines = tail.split('\n');
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    let entry;
+    try { entry = JSON.parse(lines[i]); } catch { continue; }
+    if (startsTurn(entry) || (entry?.type === 'system' && entry.subtype === 'stop_hook_summary')) break;
+    if (entry?.type !== 'assistant' || entry.isSidechain || !Array.isArray(entry.message?.content)) continue;
+    for (const block of entry.message.content) {
+      if (block?.type === 'text' && typeof block.text === 'string') texts.push(block.text);
+    }
+  }
+  return texts;
+}
+
+/**
+ * The sentence in which this turn read the user's words as a yes, or null. The turn counts, not
+ * only the last message: the agent that wrote "I'm taking this as your yes" (2026-12-06) went on
+ * to open the sign-up page and replied later. Without a match in the tail, one regex test is all.
+ */
+function turnConsent(input, msg) {
+  let texts = [msg];
+  try {
+    const tail = transcriptTail(input.transcript_path);
+    if (tail !== null && CONSENT.test(tail)) texts = [...turnTexts(tail), msg];
+  } catch { /* no readable transcript: the last message alone */ }
+  for (const text of texts) {
+    const sentence = inferredConsent(text);
+    if (sentence) return sentence;
   }
   return null;
 }
@@ -249,6 +307,15 @@ async function main() {
 
   // Loop guard: we already nudged once this stop cycle — let it end.
   if (input.stop_hook_active === true) return;
+
+  // Consent (§3b) comes first: it is the costliest misread, and an agent acting on one often ends
+  // on ⏳ with work running. Interactive only: a headless run has no user to say yes.
+  const consent = HEADLESS ? null : turnConsent(input, msg);
+  if (consent) {
+    try { recordConsent(input, consent); } catch { /* capture is best effort */ }
+    emit(`Soft check (§3b): you inferred consent ("${clean(consent, 200)}"). Quote the words where the user said yes, or ask.`);
+    return;
+  }
 
   // Unknown task state (field absent) stays null; artifact watchers are not work.
   const tasks = backgroundTaskList(input.background_tasks)?.filter((t) => !isWatcher(t)) ?? null;

@@ -4,7 +4,7 @@
 // ideas they drop and repos they name for integration into
 // ~/.agents/nebi/feedback/inbox.jsonl, which nebi-maintenance triages. The Stop
 // hook adds agent concessions ("You're right", "My fault"), which follow real
-// complaints. The failure log depended on the agent remembering to write it;
+// complaints, and consent inferences ("taking this as your yes"). The failure log depended on the agent remembering to write it;
 // this capture does not. It is silent: nothing is added to the model's context
 // and a prompt is never blocked. Patterns come from the user's own transcripts
 // and stay tight so normal instructions do not turn the inbox into a message log.
@@ -55,6 +55,14 @@ const STRONG_VERB = /\b(?:install|integrate)\b/i;
 const FILE_LIKE = /\.(?:[cm]?[jt]sx?|json|md|py|liquid|css|scss|html|ya?ml|toml|lua|luau|txt|mp4|mov|webm|png|jpe?g|webp|gif|svg|mp3|wav|pdf)$/i;
 // Agent replies that concede a mistake almost always follow a real complaint.
 const CONCESSION = /^(?:you'?re (?:right|correct)|fair(?:\s*[—–.,:!-])|my (?:fault|mistake|bad)|that'?s on me|i was wrong|good catch)/i;
+// A reply that reads the user's words as a yes: "I'm taking this as your yes and starting the
+// Lizenzero sign-up" (2026-12-06, after an objection). Mythos review: 4 of 4 real hits, 0 of 3 false.
+export const CONSENT = /\b(?:taking|take|treating|treat|reading|read|counting|count)\s+(?:this|that|it|your\s+\w+(?:\s+\w+)?)\s+as\s+(?:a\s+|your\s+|the\s+)?(?:yes|go|go-ahead|go ahead|approval|confirmation|consent|green light|sign-off|okay|ok)\b/i;
+const QUOTED = /"[^"\n]+"|“[^”\n]+”|„[^“”\n]+[“”]|«[^»\n]+»/;
+// The words before the match must be the reply's own voice at a clause start. That drops a
+// negation ("I'm not taking this as a yes") and a report about others ("replies treating your
+// objection as a yes", a real false hit).
+const OWN_LEAD = /(?:^[\s>*_#\d.)-]*|[,;:(—–]\s*[*_]*|\s-\s+|\b(?:i|i'm|im|i am|i'll|i will|i'd|we|we're|we'll|so|and|then|now|ok|okay|going to|gonna)\s+)(?:(?:just|also|still|simply|therefore|\w+ly)\s+)?$/i;
 
 // Blocks the harness injects into a prompt (background task results, reminders) are not
 // the user's words. An unclosed block (cut off by truncation) runs to the end of the text.
@@ -142,6 +150,35 @@ export function recordConcession(input) {
   const message = typeof raw === 'string' ? raw.trim() : '';
   if (!CONCESSION.test(message)) return;
   append(input, 'concession', redact(message.split('\n')[0]).slice(0, 200));
+}
+
+/**
+ * The sentence in which a reply reads the user's words as a yes, or null. A question asks
+ * instead of inferring, a quoted or code mention only names the phrase, and a sentence that
+ * quotes the user's own words already shows the yes.
+ */
+export function inferredConsent(text) {
+  if (typeof text !== 'string' || !CONSENT.test(text)) return null;
+  const prose = text
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('>'))
+    .join('\n');
+  for (const sentence of prose.split(/(?<=[.!?])\s+|\n+/)) {
+    const match = sentence.match(CONSENT);
+    // A quote in the sentence is either the phrase being named or the user's own yes.
+    if (!match || QUOTED.test(sentence) || /\?[\s*_]*$/.test(sentence)) continue;
+    if (OWN_LEAD.test(sentence.slice(0, match.index).replace(/’/g, "'"))) return sentence.trim();
+  }
+  return null;
+}
+
+/** Called by the Stop hook with the sentence inferredConsent found, so consent becomes a weekly rate. */
+export function recordConsent(input, sentence) {
+  if (process.env.NEBI_FEEDBACK_CAPTURE === 'off' || PLUGIN_SIDECALL || EVAL_RUN) return;
+  if (typeof sentence !== 'string' || !sentence) return;
+  append(input, 'consent', redact(sentence).slice(0, 200));
 }
 
 const RECENT_DAYS = 7;

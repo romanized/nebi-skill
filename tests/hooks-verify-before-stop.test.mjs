@@ -55,6 +55,29 @@ const EARLY = /ends without ✅ Done or ❓ Need you/;
 const PROOF = /command-order heuristic/;
 const BARE = /leans on context the user may not have seen/;
 const RUNNING = /background task(s)? still running/;
+const CONSENT = /^Soft check \(§3b\): you inferred consent \(".*taking this as your yes.*"\)\. Quote the words where the user said yes, or ask\.$/;
+
+// The reply from 2026-12-06 that answered an objection with a sign-up.
+const LIZENZERO = "Agreed, we won't split: Lizenzero for both. I'm taking this as your yes and starting the Lizenzero sign-up now.";
+const CAPTURE = { NEBI_FEEDBACK_CAPTURE: '' };
+
+function writeTranscript(home, name, entries) {
+  mkdirSync(home, { recursive: true });
+  const file = path.join(home, `${name}.jsonl`);
+  writeFileSync(file, `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`);
+  return file;
+}
+const prompt = (text) => ({ type: 'user', origin: { kind: 'human' }, message: { role: 'user', content: text } });
+const said = (text, ...blocks) => ({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }, ...blocks] } });
+const openPage = { type: 'tool_use', id: 'p1', name: 'mcp__chrome-devtools__new_page', input: {} };
+const pageOpened = { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'p1', content: 'ok' }] } };
+const stopRan = { type: 'system', subtype: 'stop_hook_summary' };
+
+function consentLines(home) {
+  const file = path.join(home, '.agents', 'nebi', 'feedback', 'inbox.jsonl');
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).filter((entry) => entry.kind === 'consent');
+}
 
 test.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
 
@@ -66,6 +89,53 @@ test('a headless run is not nudged for a missing status line, and an early ⏳ i
   assert.match(early, /nothing is running or scheduled/);
   assert.match(early, /caller receives only your last message/);
   assert.doesNotMatch(early, /only the missing status line/);
+});
+
+test('the Lizenzero reply gets one consent nudge and one consent inbox line; a plain reply gets neither', () => {
+  const home = path.join(fixtureRoot, 'consent-final');
+  const result = runHookRaw(home, { session_id: 'liz', cwd: '/work/shop', last_assistant_message: LIZENZERO }, CAPTURE);
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trim().split('\n');
+  assert.equal(lines.length, 1, 'one nudge');
+  const output = JSON.parse(lines[0]);
+  assert.equal(output.decision, undefined, 'never a block');
+  assert.match(output.hookSpecificOutput.additionalContext, CONSENT);
+  assert.equal(runHook(home, { session_id: 'liz', cwd: '/work/shop', last_assistant_message: LIZENZERO, stop_hook_active: true }, CAPTURE), '',
+    'the stop after the nudge neither nudges nor logs again');
+  assert.deepEqual(consentLines(home).map((entry) => [entry.session, entry.text]),
+    [['liz', "I'm taking this as your yes and starting the Lizenzero sign-up now."]], 'the hit is logged once');
+
+  const plain = 'Lizenzero costs €299 per country, so about €600 a year for both.\n\n✅ Done — compared both';
+  assert.equal(runHook(home, { session_id: 'liz', cwd: '/work/shop', last_assistant_message: plain }, CAPTURE), '', 'a plain reply is not nudged');
+  assert.equal(consentLines(home).length, 1, 'and logs nothing');
+  assert.match(JSON.parse(runHook(home, { session_id: 'liz2', last_assistant_message: LIZENZERO, transcript_path: path.join(home, 'missing.jsonl') }))
+    .hookSpecificOutput.additionalContext, CONSENT, 'an unreadable transcript falls back to the last message');
+});
+
+test('a consent inference earlier in the turn is caught when the final reply is plain, and never at a later stop', () => {
+  const home = path.join(fixtureRoot, 'consent-turn');
+  const objection = 'that doesnt make sense tho, why would we take the risk of splitting';
+  const final = 'The Lizenzero sign-up page is open in the agent browser.\n\n✅ Done — page open';
+  const stop = (name, entries) => runHook(home, { session_id: name, transcript_path: writeTranscript(home, name, entries), last_assistant_message: final });
+
+  const output = stop('turn', [prompt(objection), said(LIZENZERO, openPage), pageOpened, said(final)]);
+  assert.match(JSON.parse(output).hookSpecificOutput.additionalContext, CONSENT, 'the sentence before the tool call counts');
+  assert.equal(stop('after-stop', [prompt(objection), said(LIZENZERO), stopRan, said(final)]), '',
+    'text before the last Stop hook run was already checked at that stop');
+  assert.equal(stop('next-turn', [prompt(objection), said(LIZENZERO), prompt('compare the prices first'), said(final)]), '',
+    "an earlier turn's text is not checked again");
+});
+
+test('a headless run is never nudged or logged for consent, and its early-⏳ check still runs', () => {
+  const home = path.join(fixtureRoot, 'consent-headless');
+  const transcript = writeTranscript(home, 'h', [prompt('compare the two'), said(LIZENZERO)]);
+  const input = { session_id: 'hc', transcript_path: transcript, last_assistant_message: LIZENZERO };
+  assert.match(runHook(path.join(fixtureRoot, 'consent-interactive'), input), /inferred consent/, 'the same stop nudges interactively');
+  assert.equal(runHook(home, input, { ...CAPTURE, CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }), '');
+  assert.deepEqual(consentLines(home), []);
+  const early = runHook(home, { ...input, last_assistant_message: `${LIZENZERO}\n\n⏳ Working`, background_tasks: [] }, { CLAUDE_CODE_ENTRYPOINT: 'sdk-ts' });
+  assert.match(early, /nothing is running or scheduled/);
+  assert.doesNotMatch(early, /inferred consent/);
 });
 
 test('malformed stdin never blocks the stop: exit 0 and no output', () => {
@@ -190,8 +260,10 @@ test('each stop emits at most one soft additionalContext and never decision bloc
     { session_id: 'contract', last_assistant_message: '✅ Done — build started', background_tasks: running },
     { session_id: 'contract', last_assistant_message: '❓ Need you — say go to deploy the Karpet24 app' },
     { session_id: 'contract', last_assistant_message: '✅ Done', background_tasks: [] },
+    // Consent comes first, even while the work it started is running.
+    { session_id: 'contract', last_assistant_message: `${LIZENZERO}\n\n⏳ Working — sign-up next`, background_tasks: running },
   ];
-  const expected = [EARLY, RUNNING, BARE, PROOF];
+  const expected = [EARLY, RUNNING, BARE, PROOF, CONSENT];
   scenarios.forEach((input, i) => {
     const result = runHookRaw(home, input);
     assert.equal(result.status, 0, result.stderr);
