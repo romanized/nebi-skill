@@ -115,3 +115,36 @@ test('.gitignore keeps the parked Codex skill copy out of commits but not the tr
   assert.equal(ignore('.agents/skills/local-cruft/SKILL.md').status, 0, '.agents/ must be ignored');
   assert.equal(ignore('.githooks/local-cruft').status, 1, '.githooks/ is the tracked leak-guard hooks dir');
 });
+
+/** Plain `key: value` frontmatter of an agent file. */
+function agentFrontmatter(name) {
+  const raw = read(`claude-home/agents/${name}.md`);
+  const fm = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  assert.ok(fm, `${name}: missing frontmatter`);
+  return Object.fromEntries(fm[1].split(/\r?\n/).map((line) => line.match(/^([A-Za-z]+):\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
+}
+
+test('the lean agents carry the guarantees CLAUDE.md §1 relies on: read-only scout and checker skip CLAUDE.md, all three stop at a turn cap', () => {
+  const core = read('claude-home/CLAUDE.md');
+  assert.match(core, /Scout and checker skip CLAUDE\.md/);
+  assert.match(core, /The lean agents also stop at a turn cap/);
+  for (const name of ['nebi-scout', 'nebi-checker']) {
+    const fm = agentFrontmatter(name);
+    assert.equal(fm.omitClaudeMd, 'true', `${name} must skip CLAUDE.md`);
+    const tools = fm.tools.split(/,\s*/);
+    for (const writer of ['Bash', 'Edit', 'Write', 'Agent', 'Skill']) assert.ok(!tools.includes(writer), `${name} is read-only but lists ${writer}`);
+    assert.ok(fm.effort, `${name} sets its own default effort`);
+  }
+  assert.equal(agentFrontmatter('nebi-builder').omitClaudeMd, undefined, 'the builder loads CLAUDE.md');
+  for (const name of ['nebi-scout', 'nebi-checker', 'nebi-builder']) {
+    assert.ok(Number(agentFrontmatter(name).maxTurns) > 0, `${name} needs a turn cap`);
+  }
+});
+
+test('the CI line in CLAUDE.md §6 names the hook and break-glass the actions guard actually uses', () => {
+  const core = read('claude-home/CLAUDE.md');
+  assert.match(core, /`actions-guard` hook enforces its pace; only Nebi lifts a block \(`NEBI_ACTIONS_BREAK_GLASS=1`\)/);
+  const guard = read('claude-home/hooks/actions-guard.mjs');
+  assert.match(guard, /NEBI_ACTIONS_BREAK_GLASS=1/);
+  assert.match(read('claude-home/nebi/actions-budget.mjs'), /export const RESERVE_FRACTION = 0\.1;/);
+});

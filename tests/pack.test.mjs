@@ -36,3 +36,13 @@ test('Codex core parity is skipped while Codex is parked, and comes back with th
   const errors = checkPack(temp, { codexParked: false }).errors.join('\n');
   assert.match(errors, /review dates differ/); assert.match(errors, /section IDs differ/);
 });
+test('model names stay out of agents, rules and output styles, not just skills', (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-models-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  for (const dir of ['claude-home', 'codex-home']) fs.cpSync(path.join(root, dir), path.join(temp, dir), { recursive: true });
+  fs.appendFileSync(path.join(temp, 'claude-home/agents/nebi-scout.md'), '\nRun this on Sonnet.\n');
+  fs.appendFileSync(path.join(temp, 'claude-home/rules/writing.md'), '\nAsk Opus to review copy.\n');
+  const errors = checkPack(temp).errors.join('\n');
+  assert.match(errors, /agents\/nebi-scout\.md: model binding/);
+  assert.match(errors, /rules\/writing\.md: model binding/);
+});
