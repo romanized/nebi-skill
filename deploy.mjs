@@ -125,6 +125,10 @@ const NON_SKILL_FILES = [
   'hooks/actions-guard.mjs',
   // Carries ids, commits, background jobs and promises across a compaction (Claude only).
   'hooks/compact-guard.mjs',
+  // Advises when a workflow's agent() calls set no agentType or effort (Claude Workflow only).
+  'hooks/workflow-lint.mjs',
+  // Tells the lead when a sub-agent ran on another model than it asked for (Claude only).
+  'hooks/model-receipt.mjs',
   // hookc gate triggers: each entry is a superset of its hook's own first test (hookc, pinned in upstreams.json).
   'hookc.toml',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
@@ -715,6 +719,13 @@ function mergeHooks(existingHooks) {
     'hooks/feedback-capture.mjs',
     buildNodeHookGroup('hooks/feedback-capture.mjs', 5),
   );
+  // Model receipt: Agent/Workflow launches record the model asked for; these three events
+  // compare it with each new sub-agent's first reply and stay silent while they match.
+  hooks.UserPromptSubmit = mergeHookEvent(
+    hooks.UserPromptSubmit,
+    'hooks/model-receipt.mjs',
+    buildNodeHookGroup('hooks/model-receipt.mjs', 10),
+  );
   // Steer channel must stay cheap — it runs before EVERY tool call (no matcher).
   hooks.PreToolUse = mergeHookEvent(
     hooks.PreToolUse,
@@ -736,12 +747,23 @@ function mergeHooks(existingHooks) {
     'hooks/actions-guard.mjs',
     buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'actions-guard' }),
   );
+  // Workflow lint reads only the Workflow call's own script and never blocks it.
+  hooks.PreToolUse = mergeHookEvent(
+    hooks.PreToolUse,
+    'hooks/workflow-lint.mjs',
+    buildNodeHookGroup('hooks/workflow-lint.mjs', 5, 'Workflow'),
+  );
   // Ledger only cares about commands and file writes — matcher keeps the
   // per-call overhead off read-only tools.
   hooks.PostToolUse = mergeHookEvent(
     hooks.PostToolUse,
     'hooks/tool-ledger.mjs',
     buildNodeHookGroup('hooks/tool-ledger.mjs', 10, 'Bash|Edit|Write|MultiEdit'),
+  );
+  hooks.PostToolUse = mergeHookEvent(
+    hooks.PostToolUse,
+    'hooks/model-receipt.mjs',
+    buildNodeHookGroup('hooks/model-receipt.mjs', 10, 'Agent|Task|Workflow'),
   );
   hooks.PostToolUseFailure = mergeHookEvent(
     hooks.PostToolUseFailure,
@@ -766,6 +788,11 @@ function mergeHooks(existingHooks) {
     hooks.Stop,
     'hooks/verify-before-stop.mjs',
     buildNodeHookGroup('hooks/verify-before-stop.mjs', 10),
+  );
+  hooks.Stop = mergeHookEvent(
+    hooks.Stop,
+    'hooks/model-receipt.mjs',
+    buildNodeHookGroup('hooks/model-receipt.mjs', 10),
   );
   hooks.SessionEnd = mergeHookEvent(
     hooks.SessionEnd,

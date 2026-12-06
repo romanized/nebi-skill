@@ -330,7 +330,8 @@ test('settings keep user excludes and budget, exclude ~/AGENTS.md once, and wire
   assert.deepEqual(settings.claudeMdExcludes, ['/work/legacy/CLAUDE.md', path.join(home, 'AGENTS.md'), path.join(REPO_ROOT, 'claude-home', 'CLAUDE.md')]);
   assert.equal(settings.skillListingBudgetFraction, 0.05, 'an explicit user budget wins');
   const capture = nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'feedback-capture.mjs'));
-  assert.deepEqual(settings.hooks.UserPromptSubmit.flatMap((g) => g.hooks.map((h) => h.command)), [capture]);
+  const receipt = nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'model-receipt.mjs'));
+  assert.deepEqual(settings.hooks.UserPromptSubmit.flatMap((g) => g.hooks.map((h) => h.command)), [capture, receipt]);
   const codex = readJson(path.join(home, '.codex', 'hooks.json'));
   assert.equal(JSON.stringify(codex.hooks.UserPromptSubmit).includes('feedback-capture.mjs'), true);
   for (const client of ['.claude', '.codex']) {
@@ -486,6 +487,36 @@ test('legacy bash and PowerShell sweep hooks are removed, unrelated ones stay', 
   assert.equal(run(home).status, 0, 'a second deploy replaces the guard entries instead of adding more');
   assert.equal(readJson(settingsPath).hooks.PreCompact.length, 1);
   assert.equal(readJson(settingsPath).hooks.SessionStart.filter((group) => group.matcher === 'compact').length, 1);
+});
+
+test('workflow lint is wired to Claude PreToolUse on Workflow, once after a second deploy', () => {
+  const home = tempDir();
+  for (let i = 0; i < 2; i += 1) assert.equal(run(home).status, 0);
+  const settings = readJson(path.join(home, '.claude', 'settings.json'));
+  const lint = nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'workflow-lint.mjs'));
+  const groups = settings.hooks.PreToolUse.filter((group) => group.hooks.some((hook) => hook.command === lint));
+  assert.deepEqual(groups.map((group) => [group.matcher, group.hooks.length, group.hooks[0].timeout]), [['Workflow', 1, 5]]);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'hooks', 'workflow-lint.mjs')), true);
+  assert.equal(JSON.stringify(readJson(path.join(home, '.codex', 'hooks.json'))).includes('workflow-lint'), false);
+});
+
+test('model receipt is wired to Claude Agent/Workflow PostToolUse, UserPromptSubmit and Stop, once each', () => {
+  const home = tempDir();
+  for (let i = 0; i < 2; i += 1) assert.equal(run(home).status, 0);
+  const settings = readJson(path.join(home, '.claude', 'settings.json'));
+  const receipt = nodeCommandForCurrentPlatform(path.join(home, '.claude', 'hooks', 'model-receipt.mjs'));
+  const wiring = Object.entries(settings.hooks).flatMap(([event, groups]) => groups
+    .filter((group) => group.hooks.some((hook) => hook.command === receipt))
+    .map((group) => [event, group.matcher ?? null, group.hooks.length, group.hooks[0].timeout]));
+  assert.deepEqual(wiring.sort(), [
+    ['PostToolUse', 'Agent|Task|Workflow', 1, 10],
+    ['Stop', null, 1, 10],
+    ['UserPromptSubmit', null, 1, 10],
+  ]);
+  for (const file of ['model-receipt.mjs', 'workflow-lint.mjs']) {
+    assert.equal(fs.existsSync(path.join(home, '.claude', 'hooks', file)), true, `${file} is deployed`);
+  }
+  assert.equal(JSON.stringify(readJson(path.join(home, '.codex', 'hooks.json'))).includes('model-receipt'), false);
 });
 
 test('a non-object env or enabledPlugins fails preflight', () => {
