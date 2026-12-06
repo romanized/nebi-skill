@@ -151,10 +151,12 @@ const NON_SKILL_FILES = [
   'nebi/cache_gap_check.py',
   // Hygiene reports (Mythos review 2026-12-06): the effort trial's before/after table, the
   // deploy stamp (written here, read by session start in the nebi-skill repo) and the
-  // failure-log class lint (session start in nebi-skill names recurring classes).
+  // failure-log class lint (session start in nebi-skill names recurring classes) and the
+  // read-only stale-memory lint.
   'nebi/effort-trial.mjs',
   'nebi/deploy-stamp.mjs',
   'nebi/failure-lint.mjs',
+  'nebi/memory-lint.mjs',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
   'agents/nebi-checker.md',
