@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { classify, redact } from '../claude-home/hooks/feedback-capture.mjs';
+import { classify, inferredConsent, redact } from '../claude-home/hooks/feedback-capture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-feedback-'));
@@ -357,6 +357,53 @@ test('recordConcession reads both payload spellings, masks and truncates, and ho
     const quiet = path.join(temp, `concede-${name}`);
     callCapture(quiet, `(() => { mod.recordConcession(${JSON.stringify({ session_id: 's', cwd: '/w', last_assistant_message: "You're right" })}); return 'ok'; })()`, env);
     assert.equal(fs.existsSync(inboxOf(quiet)), false, `${name} silences recordConcession too`);
+  }
+});
+
+test('inferredConsent finds the three real inferences of 4-6 Dec and skips mentions, questions, negations and quoted yeses', () => {
+  const lizenzero = "Agreed, we won't split: Lizenzero for both. It's €299 per country. I'm taking this as your yes and starting the Lizenzero sign-up in the agent browser now.";
+  assert.equal(inferredConsent(lizenzero), "I'm taking this as your yes and starting the Lizenzero sign-up in the agent browser now.");
+  assert.equal(inferredConsent("You're right: Marketplace Connect is the better route, and I'll take your message as the go. First I'm reading the setup."),
+    "You're right: Marketplace Connect is the better route, and I'll take your message as the go.");
+  assert.equal(inferredConsent("I'm treating your message as a go for the research only.\n\n⏳ Working"), "I'm treating your message as a go for the research only.");
+  for (const text of ['Taking that as the go-ahead: starting now.', '- **Treating this as approval**, deploying the theme.', 'Okay, counting it as a yes.', 'I’m reading that as your sign-off.']) {
+    assert.ok(inferredConsent(text), text);
+  }
+  for (const text of [
+    // Real false hits from the same window: the check being described, not used.
+    '- **Consent check:** catches "taking this as your yes" in a reply and logs each hit.',
+    'Its top three are a hook for model mismatches, a check that flags replies treating your objection as a yes, and a deploy warning.',
+    'Should I take this as a yes for the Lizenzero sign-up?',
+    "I'm not taking this as a yes: you asked a question, so here are the numbers.",
+    'You wrote "yes, start it", so I\'m taking that as your go-ahead.',
+    'The regex matches `taking this as your yes` and three other forms.',
+    '```\nconst msg = "I am taking this as your yes";\n```',
+    '> taking this as your yes\nThat line from the other session is what the check catches.',
+    'Agreed, Lizenzero for both. Want me to start the sign-up?',
+    'Here is the updated hero section.',
+    null,
+    42,
+  ]) assert.equal(inferredConsent(text), null, String(text));
+});
+
+test('recordConsent writes one redacted consent line per hit and honors every opt-out', () => {
+  const home = path.join(temp, 'consent-home');
+  const sentence = "I'm taking this as your yes and starting the sign-up for me@example.com now.";
+  const record = (input, value, env = {}) => callCapture(home,
+    `(() => { mod.recordConsent(${JSON.stringify(input)}, ${JSON.stringify(value)}); return 'ok'; })()`, env);
+  record({ session_id: 's1', cwd: '/w' }, sentence);
+  record({ session_id: 's1', cwd: '/w' }, sentence);
+  record({ session_id: 's1', cwd: '/w' }, null);
+  record({ session_id: 's1', cwd: '/w' }, '');
+  const lines = readInbox(home);
+  assert.equal(lines.length, 1, 'the same hit in the same session is written once; empty hits write nothing');
+  assert.deepEqual(Object.keys(lines[0]).sort(), ['cwd', 'harness', 'kind', 'session', 'text', 'ts']);
+  assert.equal(lines[0].kind, 'consent');
+  assert.equal(lines[0].text, "I'm taking this as your yes and starting the sign-up for [email] now.");
+  for (const [name, env] of [['off', { NEBI_FEEDBACK_CAPTURE: 'off' }], ['sidecall', { TE_SIDECALL: '1' }], ['eval', { NEBI_EVAL: '1' }]]) {
+    const quiet = path.join(temp, `consent-${name}`);
+    callCapture(quiet, `(() => { mod.recordConsent({ session_id: 's', cwd: '/w' }, ${JSON.stringify(sentence)}); return 'ok'; })()`, env);
+    assert.equal(fs.existsSync(inboxOf(quiet)), false, `${name} silences recordConsent too`);
   }
 });
 
