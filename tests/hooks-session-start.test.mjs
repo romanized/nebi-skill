@@ -353,3 +353,34 @@ test('under .codex the same hook speaks the codex runtime and never emits browse
   const observation = JSON.parse(readFileSync(path.join(sessions, readdirSync(sessions)[0]), 'utf8'));
   assert.equal(observation.harness, 'codex');
 });
+
+// Harness-repo lines: a session in nebi-skill (any worktree) hears about deploy drift;
+// every other project gets nothing and pays nothing.
+function harnessRepo(name) {
+  const dir = path.join(fixtureRoot, name, 'nebi-skill');
+  mkdirSync(dir, { recursive: true });
+  const sha = () => spawnSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  git(dir, 'init', '-q', '-b', 'master');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'one');
+  const first = sha();
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'two');
+  return { dir, first, second: sha() };
+}
+
+test('session start names deploy drift in one line, only in the nebi-skill repo', () => {
+  const home = bareHome('drift');
+  const nebi = path.join(home, '.claude', 'nebi');
+  mkdirSync(nebi, { recursive: true });
+  const stamp = commit => writeFileSync(path.join(nebi, 'DEPLOYED'), JSON.stringify({ commit, branch: 'master', dirty: false, changed: 0, deployedAt: '2026-12-06T12:00:00Z' }));
+  const { dir, first, second } = harnessRepo('drift-repo');
+  stamp(first);
+  const drift = context(home, { cwd: dir, session_id: 'd1' }).split('\n').filter(line => /^Deploy (drift|stamp)/.test(line));
+  assert.deepEqual(drift, [`Deploy drift: live ~/.claude runs ${first.slice(0, 7)}, 1 commit behind master (${second.slice(0, 7)}) on 2026-12-06. Check what is live before trusting it; deploy from a clean master to settle it.`]);
+  // A worktree of the same repo is still nebi-skill.
+  const worktree = path.join(fixtureRoot, 'drift-worktree');
+  git(dir, 'worktree', 'add', '-q', '-b', 'lane', worktree);
+  assert.match(context(home, { cwd: worktree, session_id: 'd2' }), /^Deploy drift: /m);
+  assert.doesNotMatch(context(home, { cwd: makeRepo('drift-other'), session_id: 'd3' }), /Deploy (drift|stamp)/);
+  stamp(second);
+  assert.doesNotMatch(context(home, { cwd: dir, session_id: 'd4' }), /Deploy (drift|stamp)/);
+});
