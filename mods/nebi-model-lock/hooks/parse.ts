@@ -249,6 +249,23 @@ export function describeLock(current: Lock): string {
 
 export const hasLock = (current: Lock) => ROLES.some(role => current[role])
 
+/**
+ * The models `next` puts on a role that does not already run on them under `current`
+ * (a role with no lock of its own runs on the `all` lock). Narrowing adds none.
+ */
+export function modelsAdded(current: Lock, next: Lock): LockModel[] {
+  const added = ROLES.flatMap(role => {
+    const model = next[role]
+
+    return model && model !== (current[role] ?? current.all) ? [model] : []
+  })
+
+  return [...new Set(added)]
+}
+
+/** Whether `quote` names `model`: "Fable 5.2", "fable's" and "claude-fable-5-2" do; "fables" does not. */
+export const namesModel = (quote: string, model: LockModel) => new RegExp(String.raw`(?:^|[^a-z])${model}(?![a-z])`).test(quote.toLowerCase())
+
 const QUOTE_WORDS = 3
 const wordsOf = (text: string) =>
   text
