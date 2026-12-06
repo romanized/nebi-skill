@@ -98,6 +98,20 @@ const CASES: [string, Record<string, string>][] = [
   ['it probably launched huge fable waves on things that arent needed', {}],
   ['why are all my agents running on fable', {}],
   ['stop using fable agents for everything', {}],
+  // Taking a model away, an opinion of it, or the mod's own words read back are no order
+  // (2026-12-06 review: each of these locked the whole fleet to fable in 0.3.0).
+  ['get rid of the fable agents', {}],
+  ['turn off fable agents', {}],
+  ['kill the fable agents', {}],
+  ['too many fable agents', {}],
+  ['fable agents are too slow', {}],
+  ['use opus agents instead of fable agents', { all: 'opus' }],
+  ['Model Lock: agents→fable', {}],
+  ['🔒 fable agents', {}],
+  ['the footer says fable agents', {}],
+  ['remove the lock on fable agents', {}],
+  ['I think the scouts on sonnet thing is broken', {}],
+  ['set the model lock to opus agents', { all: 'opus' }],
   // ...while an order keeps its verb up front, or none: these still lock.
   ['keep using sonnet scouts', { scout: 'sonnet' }],
   // Nebi's order this session: "only" names every agent, an effort may sit before the role, a

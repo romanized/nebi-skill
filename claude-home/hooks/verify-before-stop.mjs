@@ -50,8 +50,15 @@ const TEXT_MAX = 300;
 // the transcript calls it human), not on a task notification or a peer.
 const OWN_PROMPT = new Set(['human', 'composer', 'bridge']);
 const TRANSCRIPT_TAIL = 1024 * 1024;
+// A headless run (claude -p, the Agent SDK) hands its caller only the last message, so a nudge
+// answered with a short addendum would replace the real answer. (2026-12-06: 148 such sessions
+// in three days held no typed prompt, and 34 of them were nudged.)
+const HEADLESS = /^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT ?? '');
+const HEADLESS_NOTE =
+  ' This is a headless run: its caller receives only your last message, so end with the full final reply, not an addendum.';
 
-function emit(context) {
+function emit(nudge) {
+  const context = HEADLESS ? nudge + HEADLESS_NOTE : nudge;
   // Codex Stop has no Claude-style additionalContext continuation. Keep this
   // heuristic advisory through its supported UI/event-stream warning field.
   const output = HARNESS === 'codex'
@@ -273,6 +280,13 @@ async function main() {
   // task state (field absent) stays silent rather than guessing.
   const scheduled = Array.isArray(input.session_crons) && input.session_crons.length > 0;
   if (tasks?.length === 0 && !scheduled && status !== '✅' && status !== '❓') {
+    if (HEADLESS) {
+      // A program reads this reply, so a missing status line costs nothing; an early ⏳ still does.
+      if (status === '⏳') {
+        emit('Soft check (§3): this reply ends on ⏳ Working, but nothing is running or scheduled to wake this run. Do the remaining work now.');
+      }
+      return;
+    }
     emit(
       'Soft check (§3): this reply ends without ✅ Done or ❓ Need you, and no background task ' +
         'is still running. If the next step needs nothing from the user, take it now. Otherwise ' +

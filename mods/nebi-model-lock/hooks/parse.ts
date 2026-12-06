@@ -44,7 +44,20 @@ const MIX_AFTER = new RegExp(String.raw`^\s*(?:and|&|\+)\s*${ANY_MODEL}\b`)
 const WHOLE_BEFORE = /\b(?:all|every|only)(?:\s+(?:the|my|our))?\s+$/
 const WHOLE_INSIDE = /\b(?:all|every)\b/
 const NOT_WHOLE = /\b(?:other|others|else|rest)\b/
-const NEGATED_BEFORE = /\b(?:don't|dont|do not|never|not|no|avoid|stop|without)\b(?:\s+\S+){0,2}\s*$/
+// Taking a model away names no model to use: "get rid of the fable agents", "turn off fable
+// agents", "too many fable agents", "opus agents instead of fable agents" (2026-12-06 review:
+// each locked the whole fleet to Fable, so asking to end a Fable lock re-made it).
+const NEGATED_BEFORE =
+  /\b(?:don't|dont|do not|never|not|no|avoid|stop|without|kill|remove|ditch|disable|cancel|ban|fewer|less|rid of|too many|too much|instead of|rather than|(?:turn|switch|shut)(?:ed|ing|s)? (?:off|down))\b(?:\s+\S+){0,2}\s*$/
+// The mod's own words read back are a quote of the lock, not an order: "Model Lock: agents→fable",
+// the "🔒 fable agents" label, "the footer says fable agents", "the lock on fable agents".
+const ECHO_BEFORE =
+  /(?:🔒|\bmodel lock\b[^a-z]*|\b(?:the|that|this|my)\s+lock\s+(?:on|of|for|to)(?:\s+the)?|\b(?:says?|said|shows?|showed|reads|displays?|prints?|printed)\b(?:\s+\S+){0,2})\s*$/
+// "the scouts on sonnet thing is broken": the phrase names a thing.
+const NOUN_AFTER = /^\s+(?:thing|stuff|idea|rule|setting|lock|label|line|bug|issue|problem)\b/
+// "fable agents are too slow", "sonnet scouts aren't good enough": an opinion of them, no order.
+const OPINION_AFTER =
+  /^\s*(?:are|is|aren't|isn't|seem|seems|look|looks|feel|feels)\s+(?:too|so|very|really|way|not|quite|pretty|super|just|overkill|slow\w*|fast\w*|expensive|wasteful|unnecessary|useless|pointless|bad|wrong|broken|great|good|fine|better|worse)\b/
 // One agent for one job is the lead's to dispatch with that model, not a lock on a role:
 // "a Fable agent", "the opus 4.6 agent", "a fresh Fable checker", "one sonnet scout".
 // (2026-12-05, 2025-portfolio: "maybe a Fable agent: when he does the creative direction"
@@ -162,12 +175,12 @@ export function readLock(text: string): { lock: Lock; words: LockWords; isWhole:
       for (const match of clause.matchAll(pattern)) {
         const at = match.index ?? 0
         const before = clause.slice(0, at)
-        if (NEGATED_BEFORE.test(before) || HEDGED_BEFORE.test(before)) continue
+        if (NEGATED_BEFORE.test(before) || HEDGED_BEFORE.test(before) || ECHO_BEFORE.test(before)) continue
         const after = clause.slice(at + match[0].length)
         if (CHOICE_BEFORE.test(before) || CHOICE_AFTER.test(after) || (modelAt === 2 && MIX_AFTER.test(after))) continue
         if (isGuarded && ARTICLE_BEFORE.test(before)) continue
-        if (JOB_AFTER.test(after) || HEDGED_AFTER.test(after)) continue
-        if (REPORT_BEFORE.test(before) || (pattern === MODEL_ROLE && REPORT_AFTER.test(after))) continue
+        if (JOB_AFTER.test(after) || HEDGED_AFTER.test(after) || NOUN_AFTER.test(after)) continue
+        if (REPORT_BEFORE.test(before) || (pattern === MODEL_ROLE && (REPORT_AFTER.test(after) || OPINION_AFTER.test(after)))) continue
         const model = match[modelAt] as LockModel | undefined
         const word = match[modelAt === 1 ? 2 : 1]
         if (!model || !word) continue

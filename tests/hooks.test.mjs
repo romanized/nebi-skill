@@ -22,7 +22,7 @@ function runHook(relativePath, home, input, env = {}) {
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', ...env },
   });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;

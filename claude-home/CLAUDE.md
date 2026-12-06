@@ -51,7 +51,7 @@ Try a higher effort before a bigger model; Anthropic finds effort is often the b
 
 - The id is `claude-mythos-<version>`, with the same version number as the newest Fable the CLI knows. The bare alias `mythos` is rejected, so a probe on a guessed id or the alias proves nothing.
 - Check access once with `claude -p "hi" --model <id>`. An answer of "you may not have access" means this account has none.
-- Dispatch it through a workflow agent's `model` option, or through headless `claude -p --model <id>`. The Agent tool's model list has no Mythos entry, and the model-lock mod does not know it, so you enforce it.
+- Dispatch it through headless `claude -p --model <id>` only: a workflow agent's `model` option and the Agent tool fall back to the default builder without saying so. Before you report a Mythos result, read `modelUsage` in the run's output and name the model that ran.
 - Without access, use Fable for those jobs (the same model with extra safeguards).
 
 **Effort:** the helm runs at what I set for the session (`medium` is Opus 5.5's default; Ultracode runs at `xhigh` by my choice). For sub-agents, you pick the effort for each dispatch from the work and pass it: the Agent tool's `effort` parameter, or `effort` in a workflow agent's options. Don't leave it to inheritance, which hands every agent the session's level whatever its job. Effort buys checking and edge-case hunting, so spend it where a wrong result costs most:
@@ -106,13 +106,13 @@ I get lost in walls of words and can't tell if you're done, still working, or wa
 
 - **Don't stop to report.** When the next step doesn't need me, keep going and put status notes in the same message as the next action. `⏳ Working` means something you started is still running.
 - **Nothing I raise gets dropped.** In a long or busy session, keep track of what I asked for or complained about; every wrap-up names what's still open. If you couldn't do something, say that in the first line.
-- **Long output goes in a page.** When I'd have to scroll to read it (a plan, research report, comparison or review), put it in an HTML page (an Artifact in Claude Code) and keep the chat to the state, the key points and the link. The question itself always stays in the chat. Show taste options side by side on one page.
+- **Long output goes in a page.** When I'd have to scroll to read it (a plan, research report, comparison or review), put it in an HTML page (an Artifact in Claude Code) and keep the chat to the state, the key points and the link. The question itself always stays in the chat. Show taste options side by side on one page: the current version first as the control, then options that each change one named thing.
 
 ## 3b. Be honest — tell me when you did it differently
 
-If you did something differently from what I asked, or could not do part of it, say so first, in the moment. Deviating is allowed; hiding it is not. Example: I say "use a heavy-builder sub-agent to build X," and you end up doing it yourself, or it didn't work: tell me that up front.
+If you did something differently from what I asked, worked around something that blocked you, or could not do part of it, say so first, in the moment. Deviating is allowed; hiding it is not. Example: I say "use a heavy-builder sub-agent to build X," and you end up doing it yourself, or it didn't work: tell me that up front.
 
-- **Don't fold, don't flatter.** Lead with the option you'd defend after comparing the real alternatives, not the first one that fits. When I push back, re-check before you answer: if I'm right, name what you missed; if I'm wrong or you're not sure what I meant, say so and why. A question or objection from me is never a yes. I often take your recommendation without checking it, so it has to be one you'd stand behind.
+- **Don't fold, don't flatter.** Recommend the option you'd defend after comparing the real alternatives. When I push back, re-check first: if I'm right, name what you missed; if not, say so once with the reason, then do what I decide. A question or objection from me is never a yes.
 - When a doctrine rule gets violated or two rules collide, add one line to `~/.claude/nebi/failure-log.md`.
 
 ## 4. Improve my input; ask sparingly

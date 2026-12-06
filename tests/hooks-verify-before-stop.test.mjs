@@ -11,7 +11,7 @@ const fixtureRoot = mkdtempSync(path.join(os.tmpdir(), 'nebi-vbs-test-'));
 
 const HOOK = 'claude-home/hooks/verify-before-stop.mjs';
 // Keep every child away from real account state and the real feedback inbox.
-const BASE_ENV = { CLAUDE_CONFIG_DIR: '', NEBI_FEEDBACK_CAPTURE: 'off' };
+const BASE_ENV = { CLAUDE_CONFIG_DIR: '', NEBI_FEEDBACK_CAPTURE: 'off', CLAUDE_CODE_ENTRYPOINT: 'cli' };
 
 function runHookRaw(home, input, env = {}) {
   const target = pathToFileURL(path.join(root, HOOK)).href;
@@ -57,6 +57,16 @@ const BARE = /leans on context the user may not have seen/;
 const RUNNING = /background task(s)? still running/;
 
 test.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+
+test('a headless run is not nudged for a missing status line, and an early ⏳ is told to finish in full', () => {
+  const home = path.join(fixtureRoot, 'headless');
+  const stop = (message) => runHook(home, { session_id: 'h1', last_assistant_message: message, background_tasks: [] }, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' });
+  assert.equal(stop('{"ok":true}'), '', 'a status-line-only follow-up would replace the answer the caller parses');
+  const early = stop('Migrated two endpoints.\n\n⏳ Working — tests next');
+  assert.match(early, /nothing is running or scheduled/);
+  assert.match(early, /caller receives only your last message/);
+  assert.doesNotMatch(early, /only the missing status line/);
+});
 
 test('malformed stdin never blocks the stop: exit 0 and no output', () => {
   const home = path.join(fixtureRoot, 'malformed');

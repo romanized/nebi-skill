@@ -34,6 +34,8 @@ Boundaries are real only if enforced: package structure, dependency rules, build
 
 Test entities, use cases, and boundary contracts **without** the real framework, DB, network, or external service. If you can't test the core without spinning up infrastructure, the boundaries are wrong.
 
+A test earns its place when it fails without the change and passes with it, or guards something a user would feel. A test that restates the code, asserts a mock returns what it was told, or checks that a config exists cannot fail; leave it out.
+
 ## UI: the project's own components come first
 
 When a project has its own component library or design system, it outranks generic UI guidance, even though `modern-web-guidance` calls itself mandatory:
