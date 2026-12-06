@@ -146,6 +146,8 @@ const NON_SKILL_FILES = [
   'nebi/launchd/com.nebi.reaper.plist',
   // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
   'nebi/cache_gap_check.py',
+  // Hygiene reports (Mythos review 2026-12-06): the effort trial's before/after table.
+  'nebi/effort-trial.mjs',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
   'agents/nebi-checker.md',
