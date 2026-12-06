@@ -70,6 +70,28 @@ async function libraryLines(project) {
   }
 }
 
+/**
+ * Lines for sessions in the harness repo itself (nebi-skill, any worktree): deploy drift and
+ * failure-log classes that keep recurring (failure-lint.mjs).
+ * Other projects return before any import or git call, so they pay nothing.
+ */
+async function harnessRepoLines(project) {
+  if (HARNESS !== 'claude' || project.name !== 'nebi-skill') return [];
+  const lines = [];
+  try {
+    const { driftLine } = await import('../nebi/deploy-stamp.mjs');
+    const drift = driftLine(project.checkout, path.join(HARNESS_HOME, 'nebi'));
+    if (drift) lines.push(plain(drift, 400));
+  } catch { /* no stamp reader deployed yet: say nothing */ }
+  try {
+    const { recurrenceLine } = await import('../nebi/failure-lint.mjs');
+    const nebi = path.join(HARNESS_HOME, 'nebi');
+    const recurring = recurrenceLine(fs.readFileSync(path.join(nebi, 'failure-log.md'), 'utf8'), { command: `node ${path.join(nebi, 'failure-lint.mjs')}` });
+    if (recurring) lines.push(plain(recurring, 400));
+  } catch { /* no log or no lint deployed: say nothing */ }
+  return lines;
+}
+
 try {
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
@@ -81,6 +103,7 @@ try {
   const helper = path.join(HARNESS_HOME, 'nebi', 'context.mjs');
   const browser = await browserLines(cwd);
   const library = await libraryLines(context.project.name);
+  const harnessRepo = await harnessRepoLines(context.project);
   // Complaints captured in this project's earlier sessions (feedback-capture.mjs), so the next session sees them.
   const complaints = process.env.NEBI_FEEDBACK_CAPTURE === 'off' || process.env.NEBI_EVAL === '1' ? [] : recentComplaints(context.project);
   const text = [
@@ -100,6 +123,7 @@ try {
     ...(complaints.length ? ['Recent complaints from Nebi in this project (some may be fixed; check before acting):', ...complaints.map(line => `- ${line}`)] : []),
     ...browser,
     ...library,
+    ...harnessRepo,
     `Context helper: run node ${helper} show --cwd <directory> --session <id> for this task; node ${helper} list --all only for a requested cross-project overview.`,
     'For a resume, match the user’s intended task before selecting an existing checkpoint; never choose the newest note merely because it is newest. For new work, keep this session’s separate task.',
     'Use nebi-sessions for substantial ongoing work and handoffs. The lead saves meaningful checkpoints with the helper; hooks only record repository facts. Simple questions need no bookkeeping.',

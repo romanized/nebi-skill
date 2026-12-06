@@ -19,6 +19,8 @@
  * - macOS: writes and loads the com.nebi.claude-update LaunchAgent (hourly
  *   `claude update`), because the env turns the in-session autoupdater off.
  * - Reports measured skill-listing size, bindings dates, and core section parity.
+ * - Warns (never fails) on a dirty repo tree and stamps the deployed commit and
+ *   dirty flag into ~/.claude/nebi/DEPLOYED (claude-home/nebi/deploy-stamp.mjs).
  * - Copies the Codex master to ~/.codex/AGENTS.md, the seven common skills to
  *   ~/.agents/skills/, and Nebi sources/state to ~/.codex/nebi/. Codex settings,
  *   hooks, and rules are not touched.
@@ -43,6 +45,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { installLeakGuard } from './scripts/install-leak-guard.mjs';
+import { dirtyWarning, repoStamp, STAMP_FILE, writeStamp } from './claude-home/nebi/deploy-stamp.mjs';
 
 // ---------------------------------------------------------------------------
 // Constants & environment
@@ -150,6 +153,14 @@ const NON_SKILL_FILES = [
   'nebi/launchd/com.nebi.reaper.plist',
   // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
   'nebi/cache_gap_check.py',
+  // Hygiene reports (Mythos review 2026-12-06): the effort trial's before/after table, the
+  // deploy stamp (written here, read by session start in the nebi-skill repo) and the
+  // failure-log class lint (session start in nebi-skill names recurring classes) and the
+  // read-only stale-memory lint.
+  'nebi/effort-trial.mjs',
+  'nebi/deploy-stamp.mjs',
+  'nebi/failure-lint.mjs',
+  'nebi/memory-lint.mjs',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
   'agents/nebi-checker.md',
@@ -1345,6 +1356,18 @@ function verifyInstalled() {
 // Main
 // ---------------------------------------------------------------------------
 
+/** Write ~/.claude/nebi/DEPLOYED after a verified copy; without git, drop a stale stamp so it cannot lie. */
+function reportStamp(stamp) {
+  const nebiDir = path.join(TARGET_DIR, 'nebi');
+  if (!stamp) {
+    fs.rmSync(path.join(nebiDir, STAMP_FILE), { force: true });
+    console.log(`Not a git checkout: no ~/.claude/nebi/${STAMP_FILE} stamp written.`);
+    return;
+  }
+  const record = writeStamp(nebiDir, stamp);
+  console.log(`Stamped ~/.claude/nebi/${STAMP_FILE}: ${record.commit.slice(0, 7)} on ${record.branch}${record.dirty ? `, dirty (${record.changed} uncommitted paths)` : ', clean'}.`);
+}
+
 function main() {
   if (OPTIONS.help) {
     console.log(usage());
@@ -1364,6 +1387,11 @@ function main() {
   console.log(`  source: ${SOURCE_DIR}`);
   console.log(`  target: ${TARGET_DIR}`);
   console.log('');
+
+  // Drift guard: a dirty tree deploys with a warning, never a failure, and the stamp records it.
+  const stamp = repoStamp(REPO_ROOT);
+  const dirty = dirtyWarning(stamp);
+  if (dirty) console.warn(`${dirty}\n`);
 
   if (OPTIONS.check) {
     console.log('Check passed: required masters and existing JSON merge targets are valid.');
@@ -1476,6 +1504,7 @@ function main() {
 
   // --- 2d. Post-write verification (SOURCES.md deploy contract) ------------
   verifyDeployedCopies();
+  reportStamp(stamp);
   const behind = staleMods();
   if (behind.length) console.log(`\nMods behind the repo, not live until updated:\n${behind.map(line => `  ${line}`).join('\n')}`);
 
