@@ -108,12 +108,23 @@ function closing(code, at) {
 
 const KEY = /^\s*(?:(['"])([\w$]+)\1|([\w$]+))\s*(:|$)/;
 const STRING_VALUE = /^\s*(['"`])([^'"`\\$]*)\1\s*$/;
+const TEMPLATE_VALUE = /^\s*`([^`\\]*)`\s*$/;
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Source of a regex matching every label a label value can produce ('plan', `read:${id}`), or null. */
+function labelPattern(value) {
+  const plain = value.match(STRING_VALUE);
+  if (plain) return `^${escapeRegex(plain[2])}$`;
+  const template = value.match(TEMPLATE_VALUE);
+  return template ? `^${template[1].split(/\$\{[^}]*\}/).map(escapeRegex).join('.*')}$` : null;
+}
 
 /**
  * Every agent(prompt, options) call in a workflow script, with what its options
  * say: `readable` is false when they are not an inline object (a variable or a
- * call); `spread` when the object spreads another; `keys` holds its own keys and
- * `model` the model it names as a plain string (null when absent or computed).
+ * call); `spread` when the object spreads another; `keys` holds its own keys,
+ * `model` the model it names as a plain string (null when absent or computed)
+ * and `label` a regex source for the labels it can carry (null when unknown).
  */
 export function agentCalls(src) {
   const { code } = maskScript(src);
@@ -124,7 +135,7 @@ export function agentCalls(src) {
     const closeAt = closing(code, openAt);
     if (closeAt < 0) continue;
     const [, options] = topLevelParts(code, openAt + 1, closeAt);
-    const call = { readable: true, spread: false, keys: new Set(), model: null };
+    const call = { readable: true, spread: false, keys: new Set(), model: null, label: null };
     calls.push(call);
     if (!options) continue;
     const text = code.slice(options[0], options[1]).trim();
@@ -138,7 +149,10 @@ export function agentCalls(src) {
       if (!key) continue;
       const name = key[2] ?? key[3];
       call.keys.add(name);
-      if (name === 'model' && key[4] === ':') call.model = prop.slice(key[0].length).match(STRING_VALUE)?.[2] ?? null;
+      if (key[4] !== ':') continue;
+      const value = prop.slice(key[0].length);
+      if (name === 'model') call.model = value.match(STRING_VALUE)?.[2] ?? null;
+      if (name === 'label') call.label = labelPattern(value);
     }
   }
   return calls;
