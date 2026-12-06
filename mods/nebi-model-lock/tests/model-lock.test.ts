@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { describeLock, lockAfter, lockLabel, parseLock, roleOf } from '../hooks/parse'
+import { describeLock, isQuoted, lockAfter, lockLabel, parseLock, roleOf, wordsAfter } from '../hooks/parse'
 
 const CASES: [string, Record<string, string>][] = [
   ['use sonnet for scouts', { scout: 'sonnet' }],
@@ -9,7 +9,7 @@ const CASES: [string, Record<string, string>][] = [
   ['fable checker', { checker: 'fable' }],
   ['all agents on haiku', { all: 'haiku' }],
   ['use opus sub-agents', { all: 'opus' }],
-  ['scouts on haiku and a fable checker', { scout: 'haiku', checker: 'fable' }],
+  ['scouts on haiku, fable checkers', { scout: 'haiku', checker: 'fable' }],
   ['Opus 5.5 builders, Sonnet 5 scouts', { builder: 'opus', scout: 'sonnet' }],
   ['reviewers: fable', { checker: 'fable' }],
   ['put the fleet on sonnet please', { all: 'sonnet' }],
@@ -45,7 +45,7 @@ const CASES: [string, Record<string, string>][] = [
   ['agents on opus or sonnet, your pick', {}],
   ['sonnet/opus scouts', {}],
   ['opus or sonnet for scouts', {}],
-  ['opus or sonnet agents, and a fable checker', { checker: 'fable' }],
+  ['opus or sonnet agents, and fable checkers', { checker: 'fable' }],
   // Two models named together are a mix the lead splits: not a lock either.
   ['do the creative direction with opus and fable agents', {}],
   ['use opus and sonnet agents', {}],
@@ -54,7 +54,46 @@ const CASES: [string, Record<string, string>][] = [
   ['agents on opus and fable', {}],
   // "and" between two separate role bindings still binds both.
   ['use sonnet for scouts and opus for the checker', { scout: 'sonnet', checker: 'opus' }],
+  // One agent for one job is the lead's dispatch, not a lock on a role. The first two are the
+  // prompts that locked 2025-portfolio (2026-12-05) and CS-Momentum-Web (2026-12-06) to Fable.
+  ['For all of the task calls, again, maybe a Fable agent: when he does the creative direction, he just chooses.', {}],
+  ['Then when it makes sense, and a Fable agent agrees on everything, and he prompts, and the whole workflow for later', {}],
+  ['A fresh Fable checker reviews the combined result before G4.', {}],
+  ['and a separate Fable checker re-verifies every load-bearing claim against primary sources', {}],
+  ['the console button in game it selfs let a opus agent check on that', {}],
+  ['in that session i want the opus 4.6 agent to use sub-agents to tackle on every task', {}],
+  ['scouts on haiku and a fable checker', { scout: 'haiku' }],
+  ['one sonnet scout', {}],
+  ['an agent on fable', {}],
+  // A hedge leaves the pick to the lead.
+  ['maybe use sonnet scouts', {}],
+  ['perhaps fable agents', {}],
+  ['fable agents if needed', {}],
+  ['both sessions will be opus 5.5 leaders and should use fable 5.2 sub-agents whenever its needed per task', {}],
+  ['Use Fable 5.2 sub-agents whenever a task needs one, and pass `model: "fable"` on every Agent call.', { all: 'fable' }],
+  // A binding scoped to one job is that job's dispatch.
+  ['use fable agents for the creative direction', {}],
+  ['sonnet scouts to map the repo', {}],
+  ['agents on fable while he does the hero', {}],
+  // ...but the rest, the project, now, or an effort are no single job.
+  ['use opus sub-agents for the rest of it', { all: 'opus' }],
+  ['opus agents for this project', { all: 'opus' }],
+  ['opus agents for now', { all: 'opus' }],
+  ['some help of opus 5.5 agents on medium', { all: 'opus' }],
+  // Role-wide wording still locks: plural roles, the role assigned, and a role list.
+  ['fable checkers', { checker: 'fable' }],
+  ['the checker on fable', { checker: 'fable' }],
+  ['- Builders and checkers run on Opus 5.5; Mythos only for the sweep.', { builder: 'opus', checker: 'opus' }],
+  ['opus builders and checkers', { builder: 'opus', checker: 'opus' }],
+  ['- Sub-agents run Fable 5.2: pass `model: "fable"` on every Agent call.', { all: 'fable' }],
 ]
+
+// The two prompts that set the Fable locks, as Nebi sent them (the model sentences and their neighbours).
+const PORTFOLIO = `These are the changes for now. Again I will get you the projects list. This is not important because I don't care if it's with these now.
+For all of the task calls, again, maybe a Fable agent: when he does the creative direction, he just chooses. I'll tell you later what is off. Again I don't need to choose these kinds of things. Just go with whatever is the best and recommended. I want a super creative website that is different from others.`
+const MOMENTUM = `Hence why Mythos and some Fable sweeps that you can also launch are very important sometimes to catch these mistakes. We have to work in an organized way and more.
+Do not spend all of the credits in the sense that we make 17 mistakes and are redoing it. It has to be written down. Then when it makes sense, and a Fable agent agrees on everything, and he prompts, and the whole workflow for later (because at the beginning we'll mess up the later stuff, all these kinds of things), it has to just be thought of before we do anything immediately.`
+const TOOL = 'mcp__nebi-model-lock__model_lock'
 
 const SPAWN = {
   tool_use_id: 'tu1',
@@ -83,12 +122,19 @@ function engine(on: On, env: Record<string, string> = {}) {
   const spawned: (string | undefined)[] = []
   const toasts: string[] = []
   const commands: string[] = []
+  const tools: string[] = []
   mock.env(on, env)
+  const session = mock.session(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', (_, e) => {
     commands.push(e.name)
     return { value: { command: e.name } }
   })
+  on('tool.register', (_, e) => {
+    tools.push(e.name)
+    return { value: { tool: `mcp__nebi-model-lock__${e.name}` } }
+  })
+  on('tool.offer', () => ({ isOffered: true }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('agent.spawn', (_, e) => {
     spawned.push(e.model)
@@ -105,7 +151,9 @@ function engine(on: On, env: Record<string, string> = {}) {
     return $.ui.resolve(e).Text({ children: [text] })
   })
 
-  return { spawned, toasts, commands }
+  const notes = () => session.appended().map(row => row.message.content.map(block => ('text' in block ? block.text : '')).join(''))
+
+  return { spawned, toasts, commands, tools, notes }
 }
 
 describe('nebi-model-lock', () => {
@@ -117,6 +165,18 @@ describe('nebi-model-lock', () => {
     expect(roleOf('general-purpose')).toBe('builder')
     expect(roleOf('someplugin:nebi-scout')).toBe('scout')
     expect(describeLock({ scout: 'sonnet', checker: 'fable' })).toBe('scouts→sonnet · checker→fable')
+  })
+
+  test("the lead's quote must be three or more of Nebi's own words, in order", () => {
+    const prompts = ['Just use Fable whenever it is needed, but again, be mindful of when it’s needed.']
+    expect(isQuoted("be mindful of when it's needed", prompts)).toBe(true)
+    expect(isQuoted('BE  mindful, of when', prompts)).toBe(true)
+    expect(isQuoted('be mindful', prompts)).toBe(false)
+    expect(isQuoted('use opus for everything', prompts)).toBe(false)
+    expect(isQuoted('mindful be of', prompts)).toBe(false)
+    expect(isQuoted('when it is needed', [])).toBe(false)
+    expect(wordsAfter({ scout: 'sonnet scouts' }, 'all agents on opus')).toEqual({ all: 'all agents on opus' })
+    expect(wordsAfter({ scout: 'sonnet scouts' }, 'fable checkers')).toEqual({ scout: 'sonnet scouts', checker: 'fable checkers' })
   })
 
   test('a lock for all agents replaces the older role locks; one for the rest adds to them (F12)', () => {
@@ -159,7 +219,7 @@ describe('nebi-model-lock', () => {
       expect(spawned[1]).toBeUndefined()
 
       // The person names models: scouts and the checker are rewritten.
-      await $.prompt.submit(say('scouts on sonnet and a fable checker, go'))
+      await $.prompt.submit(say('scouts on sonnet, fable checkers, go'))
       await $.agent.spawn({ ...SPAWN } as any)
       await $.agent.spawn({ ...SPAWN, description: 'review the diff', subagentType: 'nebi-checker', model: 'haiku' } as any)
       expect(spawned.slice(2)).toEqual(['sonnet', 'fable'])
@@ -223,7 +283,7 @@ describe('nebi-model-lock', () => {
       await footer.unmount()
 
       // A second role adds a count, not a second label.
-      await $.prompt.submit(say('and a fable checker'))
+      await $.prompt.submit(say('and fable checkers'))
       footer = await $.ui.mount({ ...MODES, surface } as any)
       expect(await footer.find({ type: 'Text', text: /^plan & 🔒 sonnet scouts \+1$/ })).toBeDefined()
       await footer.unmount()
@@ -240,13 +300,107 @@ describe('nebi-model-lock', () => {
       await footer.unmount()
     })
 
+    test(`the prompts that locked two sessions to Fable lock nothing now, on ${surface}`, async ($, on) => {
+      const { spawned, notes } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
+      for (const prompt of [PORTFOLIO, MOMENTUM]) await $.prompt.submit(say(prompt))
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', model: 'opus' } as any)
+      await $.agent.spawn({ ...SPAWN, subagentType: 'nebi-checker', model: 'fable' } as any)
+      expect(spawned).toEqual([undefined, 'opus', 'fable'])
+      expect(notes()).toEqual([])
+      expect((await $.command.run({ command: 'lock', args: '' } as any)).text).toMatch(/^Model Lock is off\./)
+      const footer = await $.ui.mount({ ...MODES, surface } as any)
+      expect(await footer.find({ type: 'Text', text: /^plan$/ })).toBeDefined()
+      await footer.unmount()
+    })
+
+    test(`the lead hears once when the lock overrides its model, and clears it with Nebi's words, on ${surface}`, async ($, on) => {
+      const { spawned, toasts, tools, notes } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
+      expect(tools).toEqual(['model_lock'])
+      await $.prompt.submit(say('all agents on fable'))
+
+      // An explicit opus is still overridden (his named model wins), and the lead is told once.
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', description: 'polish pass', model: 'opus' } as any)
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose', model: 'opus' } as any)
+      expect(spawned).toEqual(['fable', 'fable'])
+      expect(notes()).toHaveLength(1)
+      expect(notes()[0]).toContain('"polish pass" runs on fable, not the opus you passed')
+      expect(notes()[0]).toContain('“all agents on fable”')
+      expect(notes()[0]).toContain(TOOL)
+
+      // Show answers what holds and where it came from.
+      const shown = await $.tool.call({ tool: TOOL, action: 'show' } as any)
+      expect((shown as any).result).toBe('Model Lock: agents→fable. Set from all: “all agents on fable”.')
+
+      // No quote, a quote too short, or words he never typed: refused, the lock stands.
+      expect((await $.tool.call({ tool: TOOL, action: 'clear' } as any)).deny).toEqual(expect.any(String))
+      expect((await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'on fable' } as any)).deny).toEqual(expect.any(String))
+      expect((await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'use opus by default' } as any)).deny).toEqual(expect.any(String))
+      // A sub-agent is never offered the tool, and its call is refused even with his words.
+      expect((await $.tool.offer({ tool: TOOL, provider: { plugin: 'nebi-model-lock', tier: 'user' }, for: 'list', agentId: 'a1' } as any)).isOffered).toBe(false)
+      expect((await $.tool.offer({ tool: TOOL, provider: { plugin: 'nebi-model-lock', tier: 'user' }, for: 'list' } as any)).isOffered).toBe(true)
+      expect((await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'all agents on fable', agentId: 'a1' } as any)).deny).toEqual(expect.any(String))
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned[2]).toBe('fable')
+      expect(toasts).toEqual([])
+
+      // Nebi's later words, which the parser cannot read as a lock, let the lead clear it.
+      await $.prompt.submit(say('Use Opus by default from now on and Fable only for the hardest review.'))
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned[3]).toBe('fable')
+      const cleared = await $.tool.call({ tool: TOOL, action: 'clear', nebiSaid: 'use Opus by default from now on' } as any)
+      expect((cleared as any).result).toMatch(/^Model Lock off/)
+      expect(toasts).toEqual(['Model Lock cleared by Claude. You said “use Opus by default from now on”'])
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned[4]).toBeUndefined()
+      expect((await $.command.run({ command: 'lock', args: '' } as any)).text).toBe(
+        `Model Lock is off. Name models for roles in a prompt ("sonnet scouts", "fable checkers", "all agents on haiku"), or /lock <phrase>. /lock off clears it.\nClaude cleared it, from your words “use Opus by default from now on”.`,
+      )
+      const footer = await $.ui.mount({ ...MODES, surface } as any)
+      expect(await footer.find({ type: 'Text', text: /^plan$/ })).toBeDefined()
+      await footer.unmount()
+    })
+
+    test(`the lead narrows a lock to the role Nebi meant, on ${surface}`, async ($, on) => {
+      const { spawned, toasts } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
+      await $.prompt.submit(say('fable agents'))
+      await $.prompt.submit(say('no wait, Fable only for checkers, the rest on the default'))
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned).toEqual(['fable'])
+
+      // A phrase with no role and model is refused; one that names them replaces the whole lock.
+      expect((await $.tool.call({ tool: TOOL, action: 'set', models: 'fable please', nebiSaid: 'Fable only for checkers' } as any)).deny).toEqual(expect.any(String))
+      const set = await $.tool.call({ tool: TOOL, action: 'set', models: 'fable checkers', nebiSaid: 'Fable only for checkers' } as any)
+      expect((set as any).result).toBe('Model Lock: checker→fable. Nebi was shown the change.')
+      expect(toasts).toEqual(['Model Lock set by Claude: checker→fable. You said “Fable only for checkers”'])
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      await $.agent.spawn({ ...SPAWN, subagentType: 'nebi-checker' } as any)
+      expect(spawned.slice(1)).toEqual([undefined, 'fable'])
+      const footer = await $.ui.mount({ ...MODES, surface } as any)
+      expect(await footer.find({ type: 'Text', text: /^plan & 🔒 fable checker$/ })).toBeDefined()
+      await footer.unmount()
+
+      // /lock <phrase> from Nebi replaces the whole lock, as he means it.
+      await $.prompt.submit(say('all agents on fable'))
+      expect((await $.command.run({ command: 'lock', args: 'fable checker' } as any)).text).toBe('Model Lock: checker→fable')
+      await $.agent.spawn({ ...SPAWN, subagentType: 'general-purpose' } as any)
+      expect(spawned[3]).toBeUndefined()
+
+      // /lock off from Nebi clears it and the note.
+      await $.command.run({ command: 'lock', args: 'off' } as any)
+      expect((await $.command.run({ command: 'lock', args: '' } as any)).text).toMatch(/^Model Lock is off\. Name models[^\n]*$/)
+    })
+
     for (const value of ['nebi-model-lock', 'all', 'nebi-wispr, nebi-model-lock'] as const) {
       test(`NEBI_MODS_OFF=${value} leaves every spawn and the footer alone on ${surface}`, async ($, on) => {
         const { spawned, toasts, commands } = engine(on, { NEBI_MODS_OFF: value })
         await $.session.start({ surface, isInteractive: true, cwd: '/work' } as any)
         expect(commands).toEqual([])
 
-        await $.prompt.submit(say('sonnet scouts and a fable checker'))
+        await $.prompt.submit(say('sonnet scouts and fable checkers'))
         await $.agent.spawn({ ...SPAWN } as any)
         await $.agent.spawn({ ...SPAWN, subagentType: 'nebi-checker', model: 'haiku' } as any)
         expect(spawned).toEqual([undefined, 'haiku'])
