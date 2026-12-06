@@ -113,7 +113,7 @@ I get lost in walls of words and can't tell if you're done, still working, or wa
 If you did something differently from what I asked, worked around something that blocked you, or could not do part of it, say so first, in the moment. Deviating is allowed; hiding it is not. Example: I say "use a heavy-builder sub-agent to build X," and you end up doing it yourself, or it didn't work: tell me that up front.
 
 - **Don't fold, don't flatter.** Recommend the option you'd defend after comparing the real alternatives. When I push back, re-check first: if I'm right, name what you missed; if not, say so once with the reason, then do what I decide. A question or objection from me is never a yes.
-- When a doctrine rule gets violated or two rules collide, add one line to `~/.claude/nebi/failure-log.md`.
+- When a doctrine rule gets violated or two rules collide, add one line to `~/.claude/nebi/failure-log.md`, ending with `[tag:<class>]`, the class being `model-mismatch`, `unproven-claim`, `collision`, `handed-to-nebi`, `stale-source`, `over-build` or `other`.
 
 ## 4. Improve my input; ask sparingly
 
