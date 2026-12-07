@@ -24,7 +24,7 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync, openSync, readSync, fstatSync, closeSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { EVAL_RUN, HARNESS, LEDGER_DIR, PLUGIN_SIDECALL, safeSessionId } from './runtime.mjs';
+import { EVAL_RUN, HARNESS, HEADLESS, HEADLESS_NOTE, LEDGER_DIR, PLUGIN_SIDECALL, safeSessionId } from './runtime.mjs';
 import { CONSENT, inferredConsent, recordConcession, recordConsent } from './feedback-capture.mjs';
 
 // Ledger entries that count as edits. The latest Bash entry after the last one
@@ -53,12 +53,6 @@ const TEXT_MAX = 300;
 // the transcript calls it human), not on a task notification or a peer.
 const OWN_PROMPT = new Set(['human', 'composer', 'bridge']);
 const TRANSCRIPT_TAIL = 1024 * 1024;
-// A headless run (claude -p, the Agent SDK) hands its caller only the last message, so a nudge
-// answered with a short addendum would replace the real answer. (2026-12-06: 148 such sessions
-// in three days held no typed prompt, and 34 of them were nudged.)
-const HEADLESS = /^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT ?? '');
-const HEADLESS_NOTE =
-  ' This is a headless run: its caller receives only your last message, so end with the full final reply, not an addendum.';
 
 function emit(nudge) {
   const context = HEADLESS ? nudge + HEADLESS_NOTE : nudge;

@@ -21,6 +21,13 @@ export const PLUGIN_SIDECALL = process.env.TE_SIDECALL === '1';
 // the proof nudge, so routing stays real, but records nothing: no checkpoint, no skill
 // usage, no inbox line, no hook fallback beacon (the nebi-beacon mod still writes its own).
 export const EVAL_RUN = process.env.NEBI_EVAL === '1';
+// A headless run (claude -p, the Agent SDK) hands its caller only the last message, so a Stop
+// nudge answered with a short addendum would replace the real answer. (2026-12-06: 148 such
+// sessions in three days held no typed prompt, and 34 of them were nudged.) Every hook that
+// speaks at Stop ends its text with HEADLESS_NOTE in such a run.
+export const HEADLESS = /^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT ?? '');
+export const HEADLESS_NOTE =
+  ' This is a headless run: its caller receives only your last message, so end with the full final reply, not an addendum.';
 
 export function safeSessionId(value) {
   return String(value || 'unknown').replace(/[^A-Za-z0-9._-]/g, '_');

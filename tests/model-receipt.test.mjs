@@ -47,12 +47,12 @@ function bootstrap(home) {
 }
 
 function runHook(s, input, env = {}) {
-  const { NEBI_EVAL, TE_SIDECALL, NEBI_MODEL_RECEIPT, CLAUDE_CODE_SUBAGENT_MODEL, ...base } = process.env;
+  const { NEBI_EVAL, TE_SIDECALL, NEBI_MODEL_RECEIPT, CLAUDE_CODE_SUBAGENT_MODEL, CLAUDE_CODE_ENTRYPOINT, ...base } = process.env;
   const payload = typeof input === 'string' ? input : JSON.stringify({ session_id: s.sid, transcript_path: s.transcript, ...input });
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap(s.home)], {
     input: payload,
     encoding: 'utf8',
-    env: { ...base, CLAUDE_CODE_SUBAGENT_MODEL: 'opus', ...env },
+    env: { ...base, CLAUDE_CODE_SUBAGENT_MODEL: 'opus', CLAUDE_CODE_ENTRYPOINT: 'cli', ...env },
   });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput : null;
@@ -142,6 +142,42 @@ test('workflow agents that ran another model than the script names are reported 
   runHook(s, { ...launch, tool_input: { name: 'lanes' }, tool_response: { runId: 'wf_opus-2', scriptPath } });
   writeTranscript(okDir, 'w3', 'claude-opus-5-5', { description: 'build' });
   assert.equal(runHook(s, prompt), null);
+});
+
+test('a workflow run is reported once, however many of its agents answer at later events', () => {
+  const s = session();
+  const runDir = path.join(s.subagents, 'workflows', 'wf_fan-4');
+  const script = "await Promise.all(ITEMS.map((x) => agent('refute', { label: `refute:${x}`, model: 'opus', agentType: 'nebi-checker', effort: 'high' })))";
+  runHook(s, { hook_event_name: 'PostToolUse', tool_name: 'Workflow', tool_input: { script },
+    tool_response: { runId: 'wf_fan-4', workflowName: 'fan', transcriptDir: runDir } });
+  writeTranscript(runDir, 'f1', 'claude-fable-5-2', { description: 'refute:A' });
+  assert.match(runHook(s, stop).additionalContext, /workflow fan \(wf_fan-4\): 1 agent ran claude-fable-5-2/);
+  writeTranscript(runDir, 'f2', 'claude-fable-5-2', { description: 'refute:B' });
+  writeTranscript(runDir, 'f3', 'claude-fable-5-2', { description: 'refute:C' });
+  assert.equal(runHook(s, stop), null, 'the same run and mismatch is no news');
+  assert.equal(runHook(s, prompt), null);
+  // Another model in the same run is news.
+  writeTranscript(runDir, 'f4', 'claude-sonnet-5-5', { description: 'refute:D' });
+  assert.match(runHook(s, prompt).additionalContext, /1 agent ran claude-sonnet-5-5 \(refute:D\)/);
+});
+
+test('at Stop a receipt never extends a stop twice, and a headless run is told to keep its answer', () => {
+  const s = session();
+  runHook(s, agentCall(null, 'g1'));
+  writeTranscript(s.subagents, 'g1', 'claude-sonnet-5-5', { agentType: 'nebi-builder' });
+  assert.equal(runHook(s, { ...stop, stop_hook_active: true }), null, 'a stop a hook already extended ends');
+  const headless = runHook(s, stop, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' });
+  assert.match(headless.additionalContext, /^Model receipt: agent "V1 voice pack" was dispatched with no model \(default opus\) but ran claude-sonnet-5-5\. Tell Nebi which model ran\. This is a headless run: its caller receives only your last message, so end with the full final reply, not an addendum\.$/);
+
+  // Mid-run events and interactive stops carry the line alone.
+  const t = session();
+  runHook(t, agentCall(null, 'g2'));
+  writeTranscript(t.subagents, 'g2', 'claude-sonnet-5-5', { agentType: 'nebi-builder' });
+  assert.doesNotMatch(runHook(t, prompt, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }).additionalContext, /headless/);
+  const u = session();
+  runHook(u, agentCall(null, 'g3'));
+  writeTranscript(u.subagents, 'g3', 'claude-sonnet-5-5', { agentType: 'nebi-builder' });
+  assert.doesNotMatch(runHook(u, stop).additionalContext, /headless/);
 });
 
 test('in a script that mixes models, each agent is held to the call its label names', () => {

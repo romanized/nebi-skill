@@ -56,8 +56,10 @@ const ECHO_BEFORE =
 // "the scouts on sonnet thing is broken": the phrase names a thing.
 const NOUN_AFTER = /^\s+(?:thing|stuff|idea|rule|setting|lock|label|line|bug|issue|problem)\b/
 // "fable agents are too slow", "sonnet scouts aren't good enough": an opinion of them, no order.
+// A negated "are" is never an order to use them, whatever follows (2026-11-20, music: "Fable
+// agents aren't needed; use one only if something genuinely calls for it" locked the fleet to Fable).
 const OPINION_AFTER =
-  /^\s*(?:are|is|aren't|isn't|seem|seems|look|looks|feel|feels)\s+(?:too|so|very|really|way|not|quite|pretty|super|just|overkill|slow\w*|fast\w*|expensive|wasteful|unnecessary|useless|pointless|bad|wrong|broken|great|good|fine|better|worse)\b/
+  /^\s*(?:(?:aren'?t|isn'?t)\b|(?:are|is|seem|seems|look|looks|feel|feels)\s+(?:too|so|very|really|way|not|no longer|quite|pretty|super|just|overkill|slow\w*|fast\w*|expensive|wasteful|unnecessary|useless|pointless|bad|wrong|broken|great|good|fine|better|worse)\b)/
 // One agent for one job is the lead's to dispatch with that model, not a lock on a role:
 // "a Fable agent", "the opus 4.6 agent", "a fresh Fable checker", "one sonnet scout".
 // (2026-12-05, 2025-portfolio: "maybe a Fable agent: when he does the creative direction"

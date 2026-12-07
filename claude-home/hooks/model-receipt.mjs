@@ -20,6 +20,8 @@
 // else every model name the script spells out, plus that default when some
 // call names none. Only the lead is told (a sub-agent's own tool calls
 // are recorded, never answered). Fail-safe: any error → exit 0, no output.
+// A workflow run's mismatch is one line however many of its agents answer later; a stop a
+// hook already extended is left alone; a headless run's Stop receipt carries HEADLESS_NOTE.
 // Set NEBI_MODEL_RECEIPT=off to silence it; eval runs and plugin side calls skip it.
 import {
   appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync,
@@ -27,7 +29,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EVAL_RUN, HARNESS, NEBI_DIR, PLUGIN_SIDECALL, locked, safeSessionId } from './runtime.mjs';
+import { EVAL_RUN, HARNESS, HEADLESS, HEADLESS_NOTE, NEBI_DIR, PLUGIN_SIDECALL, locked, safeSessionId } from './runtime.mjs';
 import { agentCalls, maskScript } from './workflow-lint.mjs';
 
 export const RECEIPT_DIR = path.join(NEBI_DIR, 'receipts');
@@ -217,7 +219,13 @@ export function settle(records, dir, seen, now = Date.now()) {
         const key = `${ran}|${expected.join(' or ')}`;
         off.set(key, { ran, expected, labels: [...(off.get(key)?.labels ?? []), label] });
       }
-      for (const { ran, expected, labels } of off.values()) lines.push(workflowLine(rec, ran, expected, labels));
+      for (const [key, { ran, expected, labels }] of off) {
+        // One line per run and mismatch: agents that answer later repeat it, they are no news.
+        const told = `${rec.runId}|${key}`;
+        if (seen[told]) continue;
+        seen[told] = 1;
+        lines.push(workflowLine(rec, ran, expected, labels));
+      }
     }
   }
   return lines;
@@ -255,6 +263,9 @@ function main() {
     if (first) prune();
   }
   if (input.agent_id || !existsSync(recordsFile)) return; // only the lead is told
+  // A stop that a hook already extended ends here: a receipt never keeps a turn open twice.
+  // What is unsettled is told at the next prompt, launch or stop.
+  if (event === 'Stop' && input.stop_hook_active === true) return;
   const dir = sessionDir(input.transcript_path);
   if (!dir) return;
 
@@ -272,7 +283,9 @@ function main() {
     return out;
   });
   if (!lines.length) return;
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: lines.join('\n') } }) + '\n');
+  // At Stop the lead answers with a new last message; a headless caller must still get its answer.
+  const context = lines.join('\n') + (event === 'Stop' && HEADLESS ? HEADLESS_NOTE : '');
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: context } }) + '\n');
 }
 
 // Node builds import.meta.url with fs.realpathSync, so the entry check must too.
