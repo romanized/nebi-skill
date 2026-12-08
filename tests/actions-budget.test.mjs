@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  analyzeWorkflow, briefLine, computePace, cronRunsPerWeek, formatBlock, readPaceCache, writePaceCache, buildRecord,
+  analyzeWorkflow, briefLine, computePace, cronRunsPerWeek, formatBlock, openBreakGlass, readPaceCache, writePaceCache, buildRecord,
 } from '../claude-home/nebi/actions-budget.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../claude-home/nebi/actions-budget.mjs', import.meta.url));
@@ -185,4 +185,24 @@ jobs:
   assert.deepEqual(flags, ['no-concurrency', 'no-paths', 'push-any-branch']);
   // A tags-only push trigger never runs on branch pushes.
   assert.ok(!analyzeWorkflow('on:\n  push:\n    tags: ["v*"]\njobs: {}\n').some((f) => f.id === 'push-any-branch'));
+});
+
+test('--break-glass opens one repo for the UTC day, only from a terminal, and drops older days', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-break-glass-'));
+  const before = process.env.NEBI_STATE_DIR;
+  process.env.NEBI_STATE_DIR = dir;
+  t.after(() => { if (before === undefined) delete process.env.NEBI_STATE_DIR; else process.env.NEBI_STATE_DIR = before; fs.rmSync(dir, { recursive: true, force: true }); });
+  const file = path.join(dir, 'actions-break-glass.json');
+  const now = new Date('2026-12-10T12:00:00Z');
+  assert.throws(() => openBreakGlass('nebi/shop', now, { tty: false }), /only in a terminal/);
+  assert.equal(fs.existsSync(file), false);
+  assert.throws(() => openBreakGlass('shop', now, { tty: true }), /<owner>\/<repo>/);
+  fs.writeFileSync(file, JSON.stringify({ 'nebi/old': '2026-12-09' }));
+  assert.match(openBreakGlass('nebi/shop', now, { tty: true }), /nebi\/shop .*2026-12-10/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { 'nebi/shop': '2026-12-10' });
+  // As a process: the test runner's pipes are no terminal, so the script refuses.
+  const run = spawnSync(process.execPath, [SCRIPT, '--break-glass', 'nebi/other'], { encoding: 'utf8', env: { ...process.env, NEBI_STATE_DIR: dir } });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /only in a terminal/);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))), ['nebi/shop']);
 });

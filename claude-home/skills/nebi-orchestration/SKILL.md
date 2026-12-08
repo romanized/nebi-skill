@@ -8,6 +8,8 @@ description: "Read this before splitting work across sub-agents, not after. How 
 
 The active harness's core override always wins, including any model, mode, or method Nebi named. Carry an explicit model choice through the dispatch tool when the harness exposes that control.
 
+Before picking a model or effort for a dispatch, read [models and effort](references/models-and-effort.md): the bindings, how to dispatch the top tier, per-dispatch effort and what each agent costs.
+
 ## Choose from dependencies and collision risk
 
 Map dependency direction, edit overlap, shared resources, and uncertainty before considering task size or agent availability. When the fan-out, loop, or ordering is knowable in advance, script it rather than letting a model re-decide each step. Use the least coordination that preserves clear ownership and proof:

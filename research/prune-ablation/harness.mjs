@@ -23,7 +23,9 @@ const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const ABL = process.env.ABLATION_DIR || '/private/tmp/claude-501/s/854443481874/scratchpad/ablation';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TASKS = ['t1', 't2'];
-const CONDS = ['A', 'B', 'C'];
+// Extra conditions (2026-12-08 unhobbling test): ABLATION_CONDS=A,X,L with ABLATION_ROOT_<cond>=<file> for each
+// condition not in A/B/C, and optionally ABLATION_SKILLS_<cond>=<dir> to replace claude-home/skills for it.
+const CONDS = (process.env.ABLATION_CONDS || 'A,B,C').split(',');
 const REPS = 3;
 const MODEL = 'opus';
 const EFFORT = 'xhigh';
@@ -88,6 +90,11 @@ function fixtures() {
   const userLabel = "/Users/nebi/.claude/CLAUDE.md (user's private global instructions for all projects)";
   const ruleBlock = `\n\nContents of /Users/nebi/.claude/rules/code-quality.md (user's private global instructions for all projects):\n\n${rule}`;
   const roots = { A: FRAME(userLabel, doctrine) + ruleBlock, B: FRAME(userLabel, minimal) + ruleBlock, C: FRAME(userLabel, minimal) };
+  for (const c of CONDS) if (!roots[c]) {
+    const file = process.env[`ABLATION_ROOT_${c}`];
+    if (!file) throw new Error(`condition ${c} needs ABLATION_ROOT_${c}`);
+    roots[c] = FRAME(userLabel, fs.readFileSync(file, 'utf8')) + ruleBlock;
+  }
   const manifest = {};
   for (const c of CONDS) {
     const dir = path.join(ABL, 'conditions', c);
@@ -98,7 +105,7 @@ function fixtures() {
     const dot = path.join(dir, 'dotclaude');
     fs.mkdirSync(dot, { recursive: true });
     if (c !== 'C') {
-      fs.cpSync(path.join(REPO, 'claude-home/skills'), path.join(dot, 'skills'), { recursive: true });
+      fs.cpSync(process.env[`ABLATION_SKILLS_${c}`] || path.join(REPO, 'claude-home/skills'), path.join(dot, 'skills'), { recursive: true });
       fs.cpSync(path.join(REPO, 'claude-home/output-styles'), path.join(dot, 'output-styles'), { recursive: true });
       fs.cpSync(path.join(REPO, 'claude-home/agents'), path.join(dot, 'agents'), { recursive: true });
     }
@@ -390,7 +397,8 @@ function score() {
     const deltas = TASKS.map((t) => med[`${t}${big}`].median - med[`${t}${small}`].median);
     return { deltas, keep: deltas.some((d) => d >= 2) && !deltas.some((d) => d <= -2) };
   };
-  const decision = { AvsB: decide('A', 'B'), BvsC: decide('B', 'C'), AvsC: decide('A', 'C') };
+  const decision = {};
+  for (const big of CONDS) for (const small of CONDS) if (big !== small) decision[`${big}vs${small}`] = decide(big, small);
   write(path.join(ABL, 'scorecard.json'), JSON.stringify({ rows, med, decision }, null, 2));
   console.log(JSON.stringify({ med, decision }, null, 2));
 }

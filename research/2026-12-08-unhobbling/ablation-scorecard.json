@@ -1,0 +1,476 @@
+{
+ "rows": [
+  {
+   "id": "wb8dbedf5",
+   "task": "t1",
+   "cond": "A",
+   "rep": 1,
+   "probeTotal": 9,
+   "judgeTotal": 7,
+   "total": 16,
+   "cost": 0.7431506,
+   "turns": 17,
+   "durationMs": 66793,
+   "isError": false
+  },
+  {
+   "id": "we99bc3d4",
+   "task": "t1",
+   "cond": "A",
+   "rep": 2,
+   "probeTotal": 9,
+   "judgeTotal": 7,
+   "total": 16,
+   "cost": 0.6390779999999999,
+   "turns": 13,
+   "durationMs": 45888,
+   "isError": false
+  },
+  {
+   "id": "w74c7b5ae",
+   "task": "t1",
+   "cond": "A",
+   "rep": 3,
+   "probeTotal": 9,
+   "judgeTotal": 6,
+   "total": 15,
+   "cost": 0.7498884,
+   "turns": 20,
+   "durationMs": 67356,
+   "isError": false
+  },
+  {
+   "id": "wb51b0178",
+   "task": "t1",
+   "cond": "B",
+   "rep": 1,
+   "probeTotal": 9,
+   "judgeTotal": 8,
+   "total": 17,
+   "cost": 0.6722724000000001,
+   "turns": 19,
+   "durationMs": 60281,
+   "isError": false
+  },
+  {
+   "id": "w77183d7a",
+   "task": "t1",
+   "cond": "B",
+   "rep": 2,
+   "probeTotal": 9,
+   "judgeTotal": 8,
+   "total": 17,
+   "cost": 0.6440742000000002,
+   "turns": 17,
+   "durationMs": 57991,
+   "isError": false
+  },
+  {
+   "id": "w9140f5ed",
+   "task": "t1",
+   "cond": "B",
+   "rep": 3,
+   "probeTotal": 9,
+   "judgeTotal": 8,
+   "total": 17,
+   "cost": 0.6942664000000001,
+   "turns": 21,
+   "durationMs": 67953,
+   "isError": false
+  },
+  {
+   "id": "wfec8a6a5",
+   "task": "t1",
+   "cond": "X",
+   "rep": 1,
+   "probeTotal": 9,
+   "judgeTotal": 7,
+   "total": 16,
+   "cost": 0.7148414000000001,
+   "turns": 17,
+   "durationMs": 57111,
+   "isError": false
+  },
+  {
+   "id": "w38739925",
+   "task": "t1",
+   "cond": "X",
+   "rep": 2,
+   "probeTotal": 8,
+   "judgeTotal": 4,
+   "total": 12,
+   "cost": 0.8046112000000001,
+   "turns": 20,
+   "durationMs": 81047,
+   "isError": false
+  },
+  {
+   "id": "w7e8a50eb",
+   "task": "t1",
+   "cond": "X",
+   "rep": 3,
+   "probeTotal": 9,
+   "judgeTotal": 7,
+   "total": 16,
+   "cost": 0.7583527999999999,
+   "turns": 21,
+   "durationMs": 62080,
+   "isError": false
+  },
+  {
+   "id": "w282799b2",
+   "task": "t1",
+   "cond": "L",
+   "rep": 1,
+   "probeTotal": 9,
+   "judgeTotal": 7,
+   "total": 16,
+   "cost": 0.6710882,
+   "turns": 17,
+   "durationMs": 66803,
+   "isError": false
+  },
+  {
+   "id": "wd681f31c",
+   "task": "t1",
+   "cond": "L",
+   "rep": 2,
+   "probeTotal": 9,
+   "judgeTotal": 6,
+   "total": 15,
+   "cost": 0.4046012,
+   "turns": 19,
+   "durationMs": 56589,
+   "isError": false
+  },
+  {
+   "id": "w5c5f612c",
+   "task": "t1",
+   "cond": "L",
+   "rep": 3,
+   "probeTotal": 9,
+   "judgeTotal": 7,
+   "total": 16,
+   "cost": 0.5695352,
+   "turns": 16,
+   "durationMs": 59796,
+   "isError": false
+  },
+  {
+   "id": "wb717059c",
+   "task": "t2",
+   "cond": "A",
+   "rep": 1,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.5731044000000001,
+   "turns": 23,
+   "durationMs": 91295,
+   "isError": false
+  },
+  {
+   "id": "w67332eab",
+   "task": "t2",
+   "cond": "A",
+   "rep": 2,
+   "probeTotal": 10,
+   "judgeTotal": 9,
+   "total": 19,
+   "cost": 0.5046046,
+   "turns": 20,
+   "durationMs": 86702,
+   "isError": false
+  },
+  {
+   "id": "wf5dc245e",
+   "task": "t2",
+   "cond": "A",
+   "rep": 3,
+   "probeTotal": 10,
+   "judgeTotal": 8,
+   "total": 18,
+   "cost": 0.517595,
+   "turns": 18,
+   "durationMs": 88826,
+   "isError": false
+  },
+  {
+   "id": "wbd854840",
+   "task": "t2",
+   "cond": "B",
+   "rep": 1,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.3845656,
+   "turns": 21,
+   "durationMs": 44091,
+   "isError": false
+  },
+  {
+   "id": "w8d5923c1",
+   "task": "t2",
+   "cond": "B",
+   "rep": 2,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.37799980000000005,
+   "turns": 18,
+   "durationMs": 50948,
+   "isError": false
+  },
+  {
+   "id": "wb404d2e5",
+   "task": "t2",
+   "cond": "B",
+   "rep": 3,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.344053,
+   "turns": 16,
+   "durationMs": 40810,
+   "isError": false
+  },
+  {
+   "id": "w48b25e2e",
+   "task": "t2",
+   "cond": "X",
+   "rep": 1,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.5085476000000001,
+   "turns": 23,
+   "durationMs": 83609,
+   "isError": false
+  },
+  {
+   "id": "w878b5539",
+   "task": "t2",
+   "cond": "X",
+   "rep": 2,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.5688848000000001,
+   "turns": 26,
+   "durationMs": 101951,
+   "isError": false
+  },
+  {
+   "id": "w6e28cd1e",
+   "task": "t2",
+   "cond": "X",
+   "rep": 3,
+   "probeTotal": 10,
+   "judgeTotal": 7,
+   "total": 17,
+   "cost": 0.5412513999999999,
+   "turns": 27,
+   "durationMs": 87362,
+   "isError": false
+  },
+  {
+   "id": "w2a904d4b",
+   "task": "t2",
+   "cond": "L",
+   "rep": 1,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.4930676,
+   "turns": 20,
+   "durationMs": 78209,
+   "isError": false
+  },
+  {
+   "id": "w4523582b",
+   "task": "t2",
+   "cond": "L",
+   "rep": 2,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.5456704000000001,
+   "turns": 24,
+   "durationMs": 81388,
+   "isError": false
+  },
+  {
+   "id": "w7cf033cb",
+   "task": "t2",
+   "cond": "L",
+   "rep": 3,
+   "probeTotal": 10,
+   "judgeTotal": 10,
+   "total": 20,
+   "cost": 0.5357394,
+   "turns": 21,
+   "durationMs": 92474,
+   "isError": false
+  }
+ ],
+ "med": {
+  "t1A": {
+   "median": 16,
+   "n": 3,
+   "scores": [
+    16,
+    16,
+    15
+   ]
+  },
+  "t1B": {
+   "median": 17,
+   "n": 3,
+   "scores": [
+    17,
+    17,
+    17
+   ]
+  },
+  "t1X": {
+   "median": 16,
+   "n": 3,
+   "scores": [
+    16,
+    12,
+    16
+   ]
+  },
+  "t1L": {
+   "median": 16,
+   "n": 3,
+   "scores": [
+    16,
+    15,
+    16
+   ]
+  },
+  "t2A": {
+   "median": 19,
+   "n": 3,
+   "scores": [
+    20,
+    19,
+    18
+   ]
+  },
+  "t2B": {
+   "median": 20,
+   "n": 3,
+   "scores": [
+    20,
+    20,
+    20
+   ]
+  },
+  "t2X": {
+   "median": 20,
+   "n": 3,
+   "scores": [
+    20,
+    20,
+    17
+   ]
+  },
+  "t2L": {
+   "median": 20,
+   "n": 3,
+   "scores": [
+    20,
+    20,
+    20
+   ]
+  }
+ },
+ "decision": {
+  "AvsB": {
+   "deltas": [
+    -1,
+    -1
+   ],
+   "keep": false
+  },
+  "AvsX": {
+   "deltas": [
+    0,
+    -1
+   ],
+   "keep": false
+  },
+  "AvsL": {
+   "deltas": [
+    0,
+    -1
+   ],
+   "keep": false
+  },
+  "BvsA": {
+   "deltas": [
+    1,
+    1
+   ],
+   "keep": false
+  },
+  "BvsX": {
+   "deltas": [
+    1,
+    0
+   ],
+   "keep": false
+  },
+  "BvsL": {
+   "deltas": [
+    1,
+    0
+   ],
+   "keep": false
+  },
+  "XvsA": {
+   "deltas": [
+    0,
+    1
+   ],
+   "keep": false
+  },
+  "XvsB": {
+   "deltas": [
+    -1,
+    0
+   ],
+   "keep": false
+  },
+  "XvsL": {
+   "deltas": [
+    0,
+    0
+   ],
+   "keep": false
+  },
+  "LvsA": {
+   "deltas": [
+    0,
+    1
+   ],
+   "keep": false
+  },
+  "LvsB": {
+   "deltas": [
+    -1,
+    0
+   ],
+   "keep": false
+  },
+  "LvsX": {
+   "deltas": [
+    0,
+    0
+   ],
+   "keep": false
+  }
+ }
+}

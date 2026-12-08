@@ -8,12 +8,13 @@ tools = ["Bash"]
 field = "command"
 regex = ["p['\"\\\\]*k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l", "p['\"\\\\]*g['\"\\\\]*r['\"\\\\]*e['\"\\\\]*p", "k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l['\"\\\\]*a['\"\\\\]*l['\"\\\\]*l", "o['\"\\\\]*s['\"\\\\]*a['\"\\\\]*s['\"\\\\]*c['\"\\\\]*r['\"\\\\]*i['\"\\\\]*p['\"\\\\]*t"]
 
-# actions-guard.mjs gate: /\b(git|gh)\b/ on the raw command.
+# actions-guard.mjs gate: /\b(git|gh)\b|break-glass/ on the raw command.
 [actions-guard]
 event = "PreToolUse"
 tools = ["Bash"]
 field = "command"
 regex = ["(^|[^A-Za-z0-9_])(git|gh)([^A-Za-z0-9_]|$)"]
+contains = ["break-glass"]
 
 # steer-channel.mjs stdin triggers (deploy.mjs runs the hook first when nebi/AGENT_STOP or nebi/STEER.md exists):
 # Skill tool, a Bash load of an installed or parked SKILL.md, the two Claude in Chrome browser tools.

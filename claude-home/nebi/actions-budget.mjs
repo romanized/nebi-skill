@@ -10,6 +10,8 @@
 //   --check   exit 0 OK, 1 SLOW, 2 STOP (prints the brief line), for scripts
 //   --audit   read every private repo's workflow files and rank the minute-wasters
 //   --refresh ignore the 20-minute verdict cache (brief/json/check read it by default)
+//   --break-glass <owner/repo>  let actions-guard pass CI commands for that repo until midnight UTC.
+//             Nebi only: it needs a terminal, which an agent's shell does not have.
 // Test seams: --used <min> and --now <ISO date> replace the measurement and the clock.
 //
 // Pacing: 10% of the quota is kept as a reserve for the month's last days. The pace line is
@@ -32,6 +34,21 @@ export const EXIT_CODES = { OK: 0, SLOW: 1, STOP: 2 };
 
 export const stateDir = () => process.env.NEBI_STATE_DIR || path.join(os.homedir(), '.agents', 'nebi', 'state');
 export const paceFile = () => path.join(stateDir(), 'actions-pace.json');
+export const breakGlassFile = () => path.join(stateDir(), 'actions-break-glass.json');
+
+/** Opens the CI break-glass for one repo for the rest of the UTC day; older days are dropped. */
+export function openBreakGlass(slug, now, { tty = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
+  if (!tty) throw new Error('--break-glass runs only in a terminal: Nebi opens it, an agent cannot');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(slug ?? '')) throw new Error('--break-glass needs <owner>/<repo>');
+  const today = now.toISOString().slice(0, 10);
+  let map = {};
+  try { map = JSON.parse(fs.readFileSync(breakGlassFile(), 'utf8')); } catch { /* none yet */ }
+  map = Object.fromEntries(Object.entries(map).filter(([, day]) => day === today));
+  map[slug] = today;
+  fs.mkdirSync(stateDir(), { recursive: true });
+  fs.writeFileSync(breakGlassFile(), JSON.stringify(map));
+  return `CI commands for ${slug} pass the actions guard until midnight UTC (${today}).`;
+}
 export const monthOf = (now) => `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 
 /** The pace maths for one moment; `used` and `now` are injected so the result is repeatable. */
@@ -322,6 +339,11 @@ async function main() {
   const now = arg('--now') ? new Date(arg('--now')) : new Date();
   const forced = arg('--used') !== undefined ? Number(arg('--used')) : null;
   const owner = () => arg('--owner') ?? gh('/user').login;
+
+  if (has('--break-glass')) {
+    console.log(openBreakGlass(arg('--break-glass'), now));
+    return 0;
+  }
 
   if (has('--audit')) {
     console.log(formatAudit(await auditOwner(owner())));

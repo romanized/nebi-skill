@@ -11,6 +11,7 @@ import { parseTriggers } from '../claude-home/nebi/run-trigger-evals.mjs';
 // date and section parity between the two cores again.
 export const CODEX_PARKED = true;
 
+export const CLAUDE_BINDINGS = 'claude-home/skills/nebi-orchestration/references/models-and-effort.md';
 const MODEL_NAME = /\b(?:GPT-\d|Opus|Sonnet|Haiku|Fable|Mythos|gpt-\d)/i;
 
 export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)), { codexParked = CODEX_PARKED } = {}) {
@@ -58,12 +59,14 @@ export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)),
   }
   if (!codexParked) {
     const cores = ['claude-home/CLAUDE.md', 'codex-home/AGENTS.md'].map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
-    const dates = cores.map((raw) => raw.match(/as of\s+\*\*(\d{4}-\d{2}-\d{2})\*\*/)?.[1]);
+    // The Claude bindings table and its date live in nebi-orchestration's models-and-effort reference.
+    const bindings = fs.readFileSync(path.join(root, CLAUDE_BINDINGS), 'utf8');
+    const dates = [cores[0] + bindings, cores[1]].map((raw) => raw.match(/as of\s+\*\*(\d{4}-\d{2}-\d{2})\*\*/)?.[1]);
     require(dates.every(Boolean) && new Set(dates).size === 1, 'Harness binding review dates differ or are missing');
     const headings = cores.map((raw) => [...raw.matchAll(/^## (\d+[a-z]?)[.\s]/gm)].map((m) => m[1]).join(','));
     require(new Set(headings).size === 1, 'Harness core section IDs differ');
   }
-  // Model names live only in the harness cores (CLAUDE.md §1): the other always-on or shared surfaces
+  // Model names live only in the harness cores and CLAUDE_BINDINGS (CLAUDE.md §1): the other always-on or shared surfaces
   // (agents, path rules, output styles) stay role-based, like the skills above.
   for (const dir of ['agents', 'rules', 'output-styles']) {
     const base = path.join(root, 'claude-home', dir);

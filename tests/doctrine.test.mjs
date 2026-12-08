@@ -86,28 +86,31 @@ test('nebi-sessions gives the runnable Claude Code context command', () => {
 
 test('nebi-maintenance resolves the parked-Codex conflict between its sync rules', () => {
   const md = read('claude-home/skills/nebi-maintenance/SKILL.md');
-  const bullet = md.split('\n').find((line) => line.includes('including both dates, in the same change'));
+  const bullet = md.split('\n').find((line) => line.includes('models-and-effort.md') && line.includes('in the same change'));
   assert.ok(bullet, 'bindings bullet missing');
   assert.match(bullet, /parked/, 'the both-cores bullet must yield to the parked rule');
 });
 
-test('CLAUDE.md helm row names a mechanism deploy.mjs actually writes', () => {
+const BINDINGS = 'claude-home/skills/nebi-orchestration/references/models-and-effort.md';
+
+test('the bindings table names a mechanism deploy.mjs actually writes', () => {
   const core = read('claude-home/CLAUDE.md');
-  assert.doesNotMatch(core, /`model: opus`/, 'deploy never writes a settings model key');
-  assert.match(core, /CLAUDE_CODE_SUBAGENT_MODEL/);
+  assert.doesNotMatch(core + read(BINDINGS), /`model: opus`/, 'deploy never writes a settings model key');
+  assert.match(read(BINDINGS), /CLAUDE_CODE_SUBAGENT_MODEL/);
   const deploy = read('deploy.mjs');
   assert.match(deploy, /CLAUDE_CODE_SUBAGENT_MODEL: 'opus'/);
   assert.doesNotMatch(deploy, /^\s*model: /m, 'DOCTRINE_SETTINGS must not pin the session model');
 });
 
-test('CLAUDE.md states one Fable/Mythos permission rule and points at the §1 table', () => {
+test('CLAUDE.md states one Fable/Mythos permission rule, yields to the credit ask-first, and points at the dispatch detail', () => {
   const core = read('claude-home/CLAUDE.md');
   assert.doesNotMatch(core, /§5's order/);
-  const mythos = core.split('\n').find((line) => line.startsWith('**Mythos over Fable.**'));
+  assert.match(core, /on an account where it bills usage credits, ask me first/);
+  const mythos = core.split('\n').find((line) => line.startsWith('Mythos over Fable:'));
   assert.ok(mythos);
-  assert.match(mythos, /§1's table/);
-  assert.match(mythos, /bills usage credits/, 'standing permission must yield to the ask-first credit rule');
-  assert.match(core, /ask-first exception above/);
+  assert.match(mythos, /ask-first rule above still wins on an account that bills usage credits/, 'standing permission must yield to the ask-first credit rule');
+  assert.match(mythos, /nebi-orchestration has the id/);
+  assert.match(read(BINDINGS), /claude-mythos-<version>/);
 });
 
 test('.gitignore keeps the parked Codex skill copy out of commits but not the tracked hooks dir', () => {
@@ -124,10 +127,10 @@ function agentFrontmatter(name) {
   return Object.fromEntries(fm[1].split(/\r?\n/).map((line) => line.match(/^([A-Za-z]+):\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
 }
 
-test('the lean agents carry the guarantees CLAUDE.md §1 relies on: read-only scout and checker skip CLAUDE.md, all three stop at a turn cap', () => {
-  const core = read('claude-home/CLAUDE.md');
-  assert.match(core, /Scout and checker skip CLAUDE\.md/);
-  assert.match(core, /The lean agents also stop at a turn cap/);
+test('the lean agents carry the guarantees the bindings reference relies on: read-only scout and checker skip CLAUDE.md, all three stop at a turn cap', () => {
+  const bindings = read(BINDINGS);
+  assert.match(bindings, /Scout and checker skip CLAUDE\.md/);
+  assert.match(bindings, /The lean agents also stop at a turn cap/);
   for (const name of ['nebi-scout', 'nebi-checker']) {
     const fm = agentFrontmatter(name);
     assert.equal(fm.omitClaudeMd, 'true', `${name} must skip CLAUDE.md`);
@@ -143,9 +146,10 @@ test('the lean agents carry the guarantees CLAUDE.md §1 relies on: read-only sc
 
 test('the CI line in CLAUDE.md §6 names the hook and break-glass the actions guard actually uses', () => {
   const core = read('claude-home/CLAUDE.md');
-  assert.match(core, /`actions-guard` hook enforces its pace; only Nebi lifts a block \(`NEBI_ACTIONS_BREAK_GLASS=1`\)/);
+  assert.match(core, /`actions-guard` hook enforces its pace; only I lift a block, from my own terminal \(`actions-budget\.mjs --break-glass <owner\/repo>`\)/);
   const guard = read('claude-home/hooks/actions-guard.mjs');
-  assert.match(guard, /NEBI_ACTIONS_BREAK_GLASS=1/);
+  assert.match(guard, /actions-break-glass\.json/);
+  assert.match(read('claude-home/nebi/actions-budget.mjs'), /has\('--break-glass'\)/);
   assert.match(read('claude-home/nebi/actions-budget.mjs'), /export const RESERVE_FRACTION = 0\.1;/);
 });
 

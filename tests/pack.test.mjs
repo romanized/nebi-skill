@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CODEX_PARKED, checkPack } from '../scripts/check-pack.mjs';
+import { CLAUDE_BINDINGS, CODEX_PARKED, checkPack } from '../scripts/check-pack.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 test('all masters, corpora, references, and harness invariants validate', () => {
   assert.deepEqual(checkPack(root).errors, []);
@@ -31,7 +31,11 @@ test('Codex core parity is skipped while Codex is parked, and comes back with th
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   for (const dir of ['claude-home', 'codex-home']) fs.cpSync(path.join(root, dir), path.join(temp, dir), { recursive: true });
   const core = path.join(temp, 'claude-home/CLAUDE.md');
-  fs.writeFileSync(core, fs.readFileSync(core, 'utf8').replace(/as of\s+\*\*\d{4}-\d{2}-\d{2}\*\*/, 'as of **2099-01-01**') + '\n## 99. Claude only\n');
+  const bindings = path.join(temp, CLAUDE_BINDINGS);
+  const dated = fs.readFileSync(bindings, 'utf8');
+  assert.match(dated, /as of\s+\*\*\d{4}-\d{2}-\d{2}\*\*/, 'the bindings reference carries the review date');
+  fs.writeFileSync(bindings, dated.replace(/as of\s+\*\*\d{4}-\d{2}-\d{2}\*\*/, 'as of **2099-01-01**'));
+  fs.appendFileSync(core, '\n## 99. Claude only\n');
   assert.deepEqual(checkPack(temp).errors, [], 'parked: CLAUDE.md may move ahead of AGENTS.md');
   const errors = checkPack(temp, { codexParked: false }).errors.join('\n');
   assert.match(errors, /review dates differ/); assert.match(errors, /section IDs differ/);
