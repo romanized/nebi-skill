@@ -30,6 +30,6 @@ Return claim → source URL or local file/version → publication/update date wh
 
 ## Role
 
-Route genuinely heavy or independent research to the scout role when routing exists. The active harness core §1 owns model bindings.
+Route genuinely heavy or independent research to the scout role when routing exists. The active harness core §1 and nebi-orchestration's models-and-effort reference own model bindings.
 
 Use a capable reasoning model for online research and source synthesis. Low price or a built-in scout's cheap default is not a reason to downgrade. Pass the approved model through the native dispatch parameter; if it is unavailable, disclose that before choosing another. Smaller workers fit bounded mechanical extraction only when the lead can verify the result directly.

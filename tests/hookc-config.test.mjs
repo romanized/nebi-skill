@@ -67,13 +67,13 @@ function gateRuns(name, payload) {
 }
 
 const KILL_FIRST = /\b(pkill|pgrep|killall|osascript)\b/;
-const ACTIONS_FIRST = /\b(git|gh)\b/;
+const ACTIONS_FIRST = /\b(git|gh)\b|break-glass/;
 const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
 test('guard first checks are the ones hookc.toml was derived from', () => {
   assert.ok(read('claude-home/hooks/kill-guard.mjs').includes("!/\\b(pkill|pgrep|killall|osascript)\\b/.test(command.replace(/['\"\\\\]/g, ''))"),
     'kill-guard first check changed: update claude-home/hookc.toml [kill-guard], then this pin');
-  assert.ok(read('claude-home/hooks/actions-guard.mjs').includes('!/\\b(git|gh)\\b/.test(command)'),
+  assert.ok(read('claude-home/hooks/actions-guard.mjs').includes('!/\\b(git|gh)\\b|break-glass/.test(command)'),
     'actions-guard first check changed: update claude-home/hookc.toml [actions-guard], then this pin');
   assert.ok(read('claude-home/hooks/steer-channel.mjs').includes("const CHROME = 'mcp__claude-in-chrome__';"),
     'steer-channel browser guard changed: update claude-home/hookc.toml [steer-channel], then this pin');
@@ -84,6 +84,7 @@ const COMMANDS = [
   'pgrep -f node | xargs kill', 'osascript -e \'do shell script "pkill x"\'', 'timeout 5 pkill x', 'echo pkill',
   'git push origin main', 'cd repo && git status', 'gh pr create --draft', 'GIT_DIR=x git log', 'ls -la', 'npm test',
   'node --test tests/', 'cat README.md', 'digit gitter', 'kill 123',
+  'node actions-budget.mjs --break-glass a/b', 'echo x > ~/.agents/nebi/state/actions-break-glass.json',
 ];
 
 test('the Bash guard gates run on every command their hooks act on', () => {

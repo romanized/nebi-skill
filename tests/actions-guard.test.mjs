@@ -15,7 +15,7 @@ const pace = (verdict, over = {}) => ({
 });
 
 // Injected clock, verdict and visibility; `calls` records what the guard touched.
-const deps = ({ verdict = 'OK', record = pace(verdict), isPrivate = true, slug = 'nebi/shop' } = {}) => {
+const deps = ({ verdict = 'OK', record = pace(verdict), isPrivate = true, slug = 'nebi/shop', glass = false } = {}) => {
   const calls = { refresh: 0, visibility: 0 };
   return {
     calls,
@@ -24,6 +24,7 @@ const deps = ({ verdict = 'OK', record = pace(verdict), isPrivate = true, slug =
     remoteSlug: () => slug,
     visibility: () => { calls.visibility++; return isPrivate; },
     refreshPace: () => { calls.refresh++; },
+    breakGlass: () => glass,
   };
 };
 const bash = (command, extra = {}) => ({ tool_name: 'Bash', cwd: '/work/shop', tool_input: { command }, ...extra });
@@ -72,21 +73,34 @@ test('SLOW allows with the facts and the cheap-push advice', () => {
   assert.match(h.additionalContext, /Verify locally first, batch commits into one push, keep PRs as drafts, avoid re-runs/);
 });
 
-test('STOP denies with the facts and names the break-glass', () => {
+test('STOP denies with the facts, asks for a report, and gives the agent no bypass of its own', () => {
   const out = decide(bash('gh pr create --draft'), deps({ verdict: 'STOP', record: pace('STOP', { used: 2800 }) }));
   const h = out.hookSpecificOutput;
   assert.equal(h.permissionDecision, 'deny');
   assert.match(h.permissionDecisionReason, /2800 of 3000 used/);
-  assert.match(h.permissionDecisionReason, /ask Nebi/);
-  assert.match(h.permissionDecisionReason, /NEBI_ACTIONS_BREAK_GLASS=1/);
+  assert.match(h.permissionDecisionReason, /report that the push is waiting on the CI budget/);
+  assert.match(h.permissionDecisionReason, /actions-budget\.mjs --break-glass nebi\/shop` in a terminal/);
+  // Works headless too: nothing asks for an approval nobody can give, and no inline switch is offered.
+  assert.doesNotMatch(h.permissionDecisionReason, /ask Nebi|approves|NEBI_ACTIONS_BREAK_GLASS/);
 });
 
-test('break-glass in the command line lets a STOP through', () => {
-  assert.equal(decide(bash('NEBI_ACTIONS_BREAK_GLASS=1 git push'), deps({ verdict: 'STOP' })), null);
-  assert.equal(decide(bash('cd x && NEBI_ACTIONS_BREAK_GLASS=1 git push'), deps({ verdict: 'STOP' })), null);
-  // Only the exact assignment counts.
-  assert.ok(decide(bash('NEBI_ACTIONS_BREAK_GLASS=10 git push'), deps({ verdict: 'STOP' })));
-  assert.ok(decide(bash('git push # NEBI_ACTIONS_BREAK_GLASS=0'), deps({ verdict: 'STOP' })));
+test('only a break-glass Nebi opened lets a STOP through; the old inline switch does nothing', () => {
+  assert.equal(decide(bash('git push'), deps({ verdict: 'STOP', glass: true })), null);
+  assert.ok(decide(bash('NEBI_ACTIONS_BREAK_GLASS=1 git push'), deps({ verdict: 'STOP' })));
+  assert.ok(decide(bash('cd x && NEBI_ACTIONS_BREAK_GLASS=1 git push'), deps({ verdict: 'STOP' })));
+});
+
+test('an agent cannot open or forge the break-glass, whatever the verdict', () => {
+  for (const command of [
+    'node ~/.claude/nebi/actions-budget.mjs --break-glass nebi/shop',
+    'script -q /dev/null node actions-budget.mjs --break-glass nebi/shop',
+    `echo '{"nebi/shop":"2026-12-10"}' > ~/.agents/nebi/state/actions-break-glass.json`,
+  ]) {
+    const out = decide(bash(command), deps({ verdict: 'OK' }));
+    assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', command);
+    assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/);
+  }
+  assert.equal(decide(bash('node actions-budget.mjs --brief'), deps({ verdict: 'STOP' })), null);
 });
 
 test('public and unknown repos are skipped', () => {
@@ -148,9 +162,17 @@ test('as a hook process: denies on STOP in a private repo, is silent on bad inpu
     assert.equal(denied.status, 0, denied.stderr);
     assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
 
-    const glass = run(JSON.stringify({ tool_name: 'Bash', cwd: repo, tool_input: { command: 'NEBI_ACTIONS_BREAK_GLASS=1 git push' } }));
+    const inline = run(JSON.stringify({ tool_name: 'Bash', cwd: repo, tool_input: { command: 'NEBI_ACTIONS_BREAK_GLASS=1 git push' } }));
+    assert.equal(JSON.parse(inline.stdout).hookSpecificOutput.permissionDecision, 'deny');
+
+    // An old day's break-glass is ignored; today's lets the push through.
+    fs.writeFileSync(path.join(state, 'actions-break-glass.json'), JSON.stringify({ 'nebi/shop': '2020-01-01' }));
+    assert.equal(JSON.parse(run(JSON.stringify({ tool_name: 'Bash', cwd: repo, tool_input: { command: 'git push' } })).stdout).hookSpecificOutput.permissionDecision, 'deny');
+    fs.writeFileSync(path.join(state, 'actions-break-glass.json'), JSON.stringify({ 'Nebi/Shop': now.toISOString().slice(0, 10) }));
+    const glass = run(JSON.stringify({ tool_name: 'Bash', cwd: repo, tool_input: { command: 'git push' } }));
     assert.equal(glass.status, 0);
     assert.equal(glass.stdout, '');
+    fs.rmSync(path.join(state, 'actions-break-glass.json'));
 
     fs.writeFileSync(path.join(state, 'actions-repo-visibility.json'), JSON.stringify({ 'nebi/shop': { private: false, at: now.getTime() } }));
     assert.equal(run(JSON.stringify({ tool_name: 'Bash', cwd: repo, tool_input: { command: 'git push' } })).stdout, '');

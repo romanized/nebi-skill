@@ -1,0 +1,33 @@
+--- a/claude-home/skills/nebi-debugging/SKILL.md
++++ b/claude-home/skills/nebi-debugging/SKILL.md
+@@ -25,7 +25,7 @@
+ 
+ ## Worst-case first
+ 
+-When something can go wrong, find the **worst-case scenario** and make sure the fix covers *that*, not just the happy path. Add validation at the layers this failure actually passes through — the invariant's owner or the trust boundary — so the bug can't reoccur. Not blanket defensive checks everywhere (§5: no error handling for impossible cases).
++When something can go wrong, find the **worst-case scenario** and make sure the fix covers *that*, not just the happy path. Add validation at the layers this failure actually passes through — the invariant's owner or the trust boundary — so the bug can't reoccur. Not blanket defensive checks everywhere, and no error handling for cases that cannot happen.
+ 
+ ## Don't cop out
+ 
+--- a/claude-home/skills/nebi-orchestration/SKILL.md
++++ b/claude-home/skills/nebi-orchestration/SKILL.md
+@@ -76,7 +76,7 @@
+ 
+ Replan before further affected writes when the user changes scope, cancels work, or supplies conflicting new evidence; stop or redirect superseded lanes promptly. Also replan when an interface changes, a shared file or resource appears, evidence contradicts another lane, scope expands, a cross-task check fails, or a small explicit count of rounds (three by default; discovery loops stop on their own rule above) passes with no new evidence. Pause the affected lanes, update the work map, interface contract, and ownership, then dispatch the smallest delta; do not repeat an unchanged attempt.
+ 
+-Stop a runaway early. A worker far past its budget, repeating the same tool calls, or growing its context without producing anything is looping, and every further turn re-reads all it has gathered. Stop it rather than wait for it. An agent stopped by its turn cap returns a note saying so, usually with no report; what it changed is on disk and it can be resumed. Check that state, then split the piece, send a fresh builder a narrow repair brief, or take it yourself; resume the same agent at most once. A whole milestone is not one bounded change: every builder that ran past its 150-turn cap in November had been resumed several times on a milestone-sized brief.
++Stop a runaway early. A worker far past its budget, repeating the same tool calls, or growing its context without producing anything is looping, and every further turn re-reads all it has gathered. Stop it rather than wait for it. An agent stopped by its turn cap returns a note saying so, usually with no report; what it changed is on disk and it can be resumed. Check that state, then split the piece, send a fresh builder a narrow repair brief, or take it yourself; resume the same agent at most once. A whole milestone is not one bounded change: the builders that run past their turn cap are the ones resumed again and again on a milestone-sized brief.
+ 
+ For multi-session, long-running, or release work only, durable status may preserve the work map, contracts, receipts, and open decisions—stored as a `nebi-sessions` handoff in that skill's named handoff location. Keep ordinary work in the active session.
+ 
+--- a/claude-home/skills/nebi-orchestration/references/game-builds.md
++++ b/claude-home/skills/nebi-orchestration/references/game-builds.md
+@@ -44,7 +44,7 @@
+    - S2 builds systems headless.
+    - S3 builds the look (Blender, art, VFX data) headless.
+    - S4 takes UI and flow, and pauses whenever the load is high.
+-7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet. Nebi replaced MeiMei's "xhigh everywhere" (N-19) with this on 2026-12-01. Every brief names its model and effort with a few words why. A guide for games:
++7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet, so no "xhigh everywhere". Every brief names its model and effort with a few words why. A guide for games:
+    - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. Nebi notices xhigh over high on builders, so when a builder's call is close, pick xhigh.
+    - `high` for a well-specified slice with a focused check it can run.
+    - `medium` for content and data wiring; `low` for mechanical passes.

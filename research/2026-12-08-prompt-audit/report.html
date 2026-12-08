@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prompt audit: nebi-skill/claude-home (2026-12-08)</title>
+<style>
+  :root { --ink:#1d1d1f; --muted:#5f6368; --line:#e3e3e6; --bg:#fbfbfa; --hi:#0b6e4f; --med:#9a6700; --low:#6e6e73; --code:#f3f3f1; }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); max-width: 980px; margin: 32px auto; padding: 0 24px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 36px 0 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); padding: 1px 4px; border-radius: 4px; }
+  pre { font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); padding: 14px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; }
+  .finding { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 14px 0; background: #fff; }
+  .finding h3 { margin-top: 0; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-right: 6px; border: 1px solid currentColor; }
+  .high { color: var(--hi); } .med { color: var(--med); } .low { color: var(--low); }
+  dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 14px; margin: 8px 0 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  td, th { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  ul { padding-left: 20px; }
+  .note { background: #fff8e6; border: 1px solid #f0dca8; border-radius: 8px; padding: 10px 14px; }
+</style>
+</head>
+<body>
+
+<h1>Prompt audit: <code>nebi-skill/claude-home</code></h1>
+<p class="sub">2026-12-08 · report plus proposed diff · nothing was applied to your files</p>
+
+<h2>Assumptions and limits</h2>
+<ul>
+  <li><b>Scope:</b> <code>claude-home/</code> inside <code>/Users/nebi/Documents/GitHub/nebi-skill</code> (the project root). I read "claude-home" as the masters folder that <code>nebi-maintenance</code> names. Files elsewhere in the repo were not audited; the whole repo was searched only for copies or tests of the text the diff changes, and to check that paths the instruction files name exist.</li>
+  <li><b>How I got here:</b> I first read the deployed copies under <code>~/.claude</code>, then switched scope. Every file quoted below is byte-identical between the two (checked with <code>cmp</code>); quotes and line numbers come from <code>claude-home/</code>.</li>
+  <li><b>Target model:</b> Claude Opus 5.5, the model running this audit and the model the core binds as helm and sub-agent default; no file in scope pins another. Headless Mythos or Fable 5.2 runs also load the core, so a second pass with Fable 5.2 as the target would apply that model's own re-test list.</li>
+  <li><b>Git history:</b> available (git 2.56.1; the <code>.git</code> safety checks were clean). Everything before 2026-11-17 is squashed into <code>3363d81</code>, so lines from that commit have no older history.</li>
+  <li><b>Not read, or only searched:</b>
+    <ul>
+      <li><code>hookc.toml</code>: hook definitions, outside this audit by rule. There are no settings files in <code>claude-home/</code>.</li>
+      <li><code>skills/nebi-tools/references/secrets.md</code>: pattern-searched only, never quoted.</li>
+      <li><code>nebi/benchmarks/</code>, <code>nebi/SOURCES.md</code>, <code>nebi/failure-log.md</code>, <code>handoffs/README.md</code>: records that are not loaded as instructions.</li>
+      <li><code>evals/</code> folders: test fixtures.</li>
+      <li><code>hooks/*.mjs</code>: only the text that <code>session-start.mjs</code> and <code>verify-before-stop.mjs</code> inject was read; the rest is harness code (see Next steps).</li>
+      <li>Pattern-searched but not read line by line: <code>nebi-maintenance/references/skill-sources.md</code>, <code>update-playbook.md</code>; <code>nebi-tools/references/catalog.md</code>, <code>reverse-engineering.md</code>; <code>nebi-blender/references/mcp.md</code>; <code>tikhub/references/endpoint-notes.md</code>; <code>codex-browser/SKILL.md</code> (parked, not deployed).</li>
+      <li>Paths written with <code>~</code> (for example <code>~/.claude/nebi/peers.mjs</code>) were not probed as written; each has a master of the same name under <code>claude-home/</code>.</li>
+      <li><code>rules/writing.md:23</code> says <code>stop-slop</code> holds the slop-tell list. <code>stop-slop</code> lives outside <code>claude-home/</code>, so that claim was not checked.</li>
+    </ul>
+  </li>
+  <li>.env files, credential files, private keys, and a coding agent's settings and MCP files are outside this audit, so a prompt or model ID kept in one may not have been checked.</li>
+  <li>The shell's <code>grep</code> here is ugrep; on some builds it skips files the <code>.gitignore</code> lists.</li>
+</ul>
+
+<h2>Summary</h2>
+<p>The checker brief contradicts itself and filters by severity. It tells the checker to report only merge-blocking problems, then asks for two tags that never block. On the Opus 5 line a severity filter in a review prompt is followed literally and lowers how many bugs get reported (<code>agents/nebi-checker.md:10</code>).</p>
+<p>The Mythos line in the core says "never hold back from Mythos sub-agents for improving any project". Opus 5.5 already reaches for sub-agents readily, and this line is newer than the core's own "smallest setup that fits", so a reader that resolves by recency lets the push win (<code>CLAUDE.md:50</code>).</p>
+<p>The ask-once gate names categories ("costly", "genuinely ambiguous") rather than actions, which is the shape that makes a model stop on routine work (<code>CLAUDE.md:124</code>). All three are flags, not edits, because each touches a limit or a permission you set.</p>
+<p>The diff is small: one stale cross-reference that sends the debugging skill to a core rule that no longer exists (high confidence), and two dated incident notes (medium).</p>
+<table>
+  <tr><th>Group</th><th>Findings</th></tr>
+  <tr><td>1: dated prompt text</td><td>2 (both flags)</td></tr>
+  <tr><td>2: skill and configuration files</td><td>4 (1 high edit, 1 medium edit with 2 hunks, 2 flags)</td></tr>
+  <tr><td>3: tool descriptions</td><td>0</td></tr>
+  <tr><td>4: request config and architecture</td><td>not applicable (no request-building code); sub-agent roster check: 0</td></tr>
+  <tr><td>Low-confidence flags, no pattern</td><td>2</td></tr>
+</table>
+<p class="note">This audit did not run your code or prompts, so it has not measured what any change does on your project. Test each change before you rely on it.</p>
+
+<h2>Findings (highest confidence first)</h2>
+
+<div class="finding">
+  <h3><span class="tag high">High</span><span class="tag high">rewrite</span>1. Debugging skill points at a core rule that no longer exists</h3>
+  <dl>
+    <dt>Location</dt><dd><code>claude-home/skills/nebi-debugging/SKILL.md:28</code></dd>
+    <dt>Evidence</dt><dd><blockquote>Not blanket defensive checks everywhere (§5: no error handling for impossible cases).</blockquote></dd>
+    <dt>Pattern</dt><dd>Group 2, Volatile specifics (a claim the repository contradicts)</dd>
+    <dt>Why</dt><dd>The core's §5 (<code>CLAUDE.md:129-135</code>) has no such rule; it was pruned, and the 2026-10-03 research snapshots of the core still carry it. The model gets sent to a rule that isn't there.</dd>
+    <dt>Action</dt><dd>Keep the rule here and drop the dead pointer: <i>"Not blanket defensive checks everywhere, and no error handling for cases that cannot happen."</i> (hunk 1)</dd>
+  </dl>
+</div>
+
+<div class="finding">
+  <h3><span class="tag high">High</span><span class="tag low">flag</span>2. Checker brief: "only blocking problems" vs. tags for non-blocking ones</h3>
+  <dl>
+    <dt>Location</dt><dd><code>claude-home/agents/nebi-checker.md:10</code> (same text in <code>codex-home/agents/nebi-checker.toml</code>, outside scope; Codex is parked)</dd>
+    <dt>Evidence</dt><dd><blockquote>Report problems you would block the merge for, ordered by severity … Tag each finding Important (blocks the merge), Pre-existing (broken before this change, so it does not block it) or Nit (at most three, after the rest; never blocks).</blockquote></dd>
+    <dt>Pattern</dt><dd>Group 2, instructions that contradict each other (one file). Mis-calibrated sub-agents.</dd>
+    <dt>Why</dt><dd>The first sentence limits reports to merge blockers; the second asks for two kinds that never block. Anthropic's Opus 5 guidance says a review prompt that filters by severity is followed literally and lowers recall; the fix it gives is to report everything with severity and confidence and filter afterwards. The checker has no model pin, so it runs Opus 5.5.</dd>
+    <dt>Why a flag</dt><dd>The fix widens what the checker reports, which is a limit you set.</dd>
+    <dt>Suggested text</dt><dd><i>"Report every problem you find, ordered by severity, each with file:line, why it is wrong, how to show it fails, and your confidence. Tag each Important (blocks the merge), Pre-existing (broken before this change, so it does not block it) or Nit (after the rest; never blocks). The lead decides what to act on."</i></dd>
+  </dl>
+</div>
+
+<div class="finding">
+  <h3><span class="tag med">Medium</span><span class="tag low">flag</span>3. "Never hold back from Mythos sub-agents" pulls against "smallest setup that fits"</h3>
+  <dl>
+    <dt>Location</dt><dd><code>claude-home/CLAUDE.md:50</code> against <code>CLAUDE.md:5</code> and <code>CLAUDE.md:83-87</code></dd>
+    <dt>Evidence</dt><dd><blockquote>…never hold back from Mythos sub-agents for improving any project, and treat this line as standing permission to run a workflow for them.</blockquote><blockquote>Size unnamed work first, then use the smallest setup that fits</blockquote></dd>
+    <dt>Pattern</dt><dd>Group 1d, standing delegation mandates; Group 2, conflict. Mis-calibrated sub-agents.</dd>
+    <dt>Why</dt><dd>Opus 5 delegates readily, and Opus 5.5's guidance starts from that tuning, so a "never hold back from sub-agents … any project" line adds a push to fan out. Blame puts line 50 at <code>341d5c8</code> (2026-12-01), newer than the sizing lines (<code>3363d81</code>, 2026-11-17), so the push wins on recency. In context the line is about which model to use, not how many agents.</dd>
+    <dt>Why a flag</dt><dd>It is a standing permission you wrote.</dd>
+    <dt>Suggested text</dt><dd><i>"With Mythos access, use Mythos wherever this doctrine would pick Fable, without asking me, including a workflow of Mythos agents when §1's sizing calls for a fleet."</i></dd>
+  </dl>
+</div>
+
+<div class="finding">
+  <h3><span class="tag med">Medium</span><span class="tag low">flag</span>4. Ask-once gate names categories, not actions</h3>
+  <dl>
+    <dt>Location</dt><dd><code>claude-home/CLAUDE.md:124</code></dd>
+    <dt>Evidence</dt><dd><blockquote>Irreversible / costly / genuinely ambiguous → <b>batch your questions and ask ONCE.</b></blockquote></dd>
+    <dt>Pattern</dt><dd>Group 2, approval and ask-first rules. Blanket approval requirements.</dd>
+    <dt>Why</dt><dd>The model has to judge "costly" and "genuinely ambiguous" each time, and a cautious reading stops on routine work, the opposite of what §4 is for. You set this gate on purpose (your voice, first commit), so it is a flag.</dd>
+    <dt>Suggested form</dt><dd>List the actions that need your yes, each with its reason, for example: spending money or paid credits; a live deploy or a push that starts CI; a force push or history rewrite; deleting work with no backup; sending or publishing anything that leaves this Mac. Then say that everything else reversible proceeds. An action that must never run without you is safer enforced by a hook (as <code>actions-guard</code> and <code>kill-guard</code> already do) than by this line alone.</dd>
+  </dl>
+</div>
+
+<div class="finding">
+  <h3><span class="tag med">Medium</span><span class="tag high">rewrite</span>5. Dated incident notes inside rules (2 hunks)</h3>
+  <dl>
+    <dt>Locations</dt><dd><code>claude-home/skills/nebi-orchestration/SKILL.md:79</code>; <code>claude-home/skills/nebi-orchestration/references/game-builds.md:47</code></dd>
+    <dt>Evidence</dt><dd><blockquote>…every builder that ran past its 150-turn cap in November had been resumed several times on a milestone-sized brief.</blockquote><blockquote>Nebi replaced MeiMei's "xhigh everywhere" (N-19) with this on 2026-12-01.</blockquote></dd>
+    <dt>Pattern</dt><dd>Group 2, history narratives</dd>
+    <dt>Why</dt><dd>"In November" stops meaning anything after a year, and the 150 lives in <code>nebi-builder.md</code>. "(N-19)" is an ID from one project's tracker that a reader working on another game can't resolve. The reason and the rule both survive without the date and the ID.</dd>
+    <dt>Action</dt><dd>Hunk 2: <i>"…the builders that run past their turn cap are the ones resumed again and again on a milestone-sized brief."</i> Hunk 3: <i>"There is no blanket level for a project or a fleet, so no "xhigh everywhere"."</i></dd>
+  </dl>
+</div>
+
+<div class="finding">
+  <h3><span class="tag med">Medium</span><span class="tag low">flag</span>6. Review gates: measure them, don't cut by hand</h3>
+  <dl>
+    <dt>Locations</dt><dd><code>CLAUDE.md:27</code>; <code>nebi-orchestration/SKILL.md:25</code>, <code>:91</code>; <code>nebi-prompting/SKILL.md:26</code></dd>
+    <dt>Evidence</dt><dd><blockquote>A fresh checker is required for multiple writers, … high-risk or ambiguous work, a release, or an explicit request.</blockquote><blockquote>Run the helper's <code>review</code> with the core's highest-capability binding whenever the brief will run without you watching</blockquote></dd>
+    <dt>Pattern</dt><dd>Group 1d, verification rituals (review gates a person set up). Verification rituals.</dd>
+    <dt>Why</dt><dd>Anthropic's Opus 5 guidance says separate verification agents cause over-verification, and its Opus 5.5 guidance says to re-test that tuning. These gates name specific checks and you set them up, so they are controls, not rituals. <code>nebi-maintenance/SKILL.md:24</code> already says the single-loop fleet eval tests the checker, so that is where to measure one.</dd>
+    <dt>Action</dt><dd>Flag only.</dd>
+  </dl>
+</div>
+
+<h3>Low confidence (no documented pattern)</h3>
+<div class="finding">
+  <h3><span class="tag low">Low</span><span class="tag low">flag</span>7. "Only where the plan includes it" can read as the task plan</h3>
+  <p><code>CLAUDE.md:48</code>: "Use Fable or Mythos only where the plan includes it". Commit <code>50efa1f</code> shows "plan" means your subscription (it is paired with "where it bills usage credits"), but the core also uses "plan" for task plans (§2, §9). Read literally, the line makes the model under-use Fable. Suggested: <i>"only on accounts whose subscription includes it"</i>.</p>
+</div>
+<div class="finding">
+  <h3><span class="tag low">Low</span><span class="tag low">flag</span>8. Banned-vocabulary list in the writing rule</h3>
+  <p><code>rules/writing.md:27-31</code> is a tic list of the kind written against older models' habits (Group 1e). It states its reason (product copy must not read as AI-written), so it stays. It is untested on Opus 5.5; if it ever seems to anchor copy, it is worth one A/B in your ablation harness.</p>
+</div>
+
+<h2>Kept on purpose</h2>
+<p>These matched a search, and I kept them after reading them:</p>
+<ul>
+  <li>§2 "state the goal, what done looks like, and a short plan, then build": a user-facing output you asked for, not a planning scaffold.</li>
+  <li>§5's order after two failed attempts, and <code>nebi-orchestration:95</code> "Treat 'infeasible' … as a claim": both name what to try before giving up.</li>
+  <li>§6 proof rules: specific checks, with their own brake ("Stop after decisive evidence").</li>
+  <li><code>nebi-sessions:43</code> "re-verify prior claims against git/files": names the check and the failure it prevents.</li>
+  <li>Skill descriptions' "Read this before X … even when phrased as a direct command": routing text, tuned by your trigger evals.</li>
+  <li>The "§0 always wins" line repeated across rules and skills: the copies agree.</li>
+  <li><code>nebi-mod-verify:27</code> "That happened once": the reason for a guard on an operation that can rewrite settings.</li>
+</ul>
+<p><b>Checked and clean:</b> every relative path the files name exists (<code>AGENT-FAILURES.md</code>, <code>single-loop/PLAN.md</code>, <code>single-loop/scripts/traces.py</code>, <code>mods/CONTRACT.md</code>, <code>mods/nebi-receipt</code>, <code>scripts/check-pack.mjs</code>, <code>tests/README.md</code>, <code>deploy.mjs</code>, <code>blendtool.py</code>, <code>session_stats.py</code> and others). Every command and flag the core and skills name is defined in its script: <code>upstreams.mjs</code> (<code>--library</code>, <code>--here</code>, <code>--find</code>, <code>--park-candidates</code>, <code>--docs</code>, <code>--mark-reviewed</code>), <code>reaper.mjs --make-room</code>, <code>worktrees.mjs tidy</code>, <code>term.mjs --tab</code>, <code>context.mjs</code> (<code>show</code>, <code>list</code>, <code>select</code>, <code>migrate</code>, <code>save</code>), <code>accounts.mjs add-json</code>, and <code>brief.mjs</code> (<code>--kind</code>, <code>--cloud</code>, <code>--paste</code>, <code>review</code>). No test pins the text the diff changes; a repo-wide search found only the 2026-10-03 research snapshots.</p>
+
+<h2>Next steps</h2>
+<ul>
+  <li><code>/claude-api harness-audit</code> on <code>claude-home/hooks/</code>: the session-start and Stop-hook text, the compact guard and the steer channel are harness code this audit only skimmed.</li>
+  <li>Measure flags 2, 3 and 6 with your own harnesses (the single-loop fleet eval; the <code>research/prune-ablation</code> setup) before changing them.</li>
+</ul>
+
+<h2>Proposed diff</h2>
+<p>File: <code>research/2026-12-08-prompt-audit/proposed.patch</code>. It contains findings 1 and 5, one finding per hunk, and dry-runs clean against an untouched copy. To take it: <code>git apply research/2026-12-08-prompt-audit/proposed.patch</code> from the repo root, then deploy as usual. These are masters, so <code>~/.claude</code> changes only on deploy.</p>
+<pre>--- a/claude-home/skills/nebi-debugging/SKILL.md
++++ b/claude-home/skills/nebi-debugging/SKILL.md
+@@ -25,7 +25,7 @@
+
+ ## Worst-case first
+
+-When something can go wrong, find the **worst-case scenario** and make sure the fix covers *that*, not just the happy path. Add validation at the layers this failure actually passes through — the invariant's owner or the trust boundary — so the bug can't reoccur. Not blanket defensive checks everywhere (§5: no error handling for impossible cases).
++When something can go wrong, find the **worst-case scenario** and make sure the fix covers *that*, not just the happy path. Add validation at the layers this failure actually passes through — the invariant's owner or the trust boundary — so the bug can't reoccur. Not blanket defensive checks everywhere, and no error handling for cases that cannot happen.
+
+ ## Don't cop out
+
+--- a/claude-home/skills/nebi-orchestration/SKILL.md
++++ b/claude-home/skills/nebi-orchestration/SKILL.md
+@@ -76,7 +76,7 @@
+
+ Replan before further affected writes when the user changes scope, cancels work, or supplies conflicting new evidence; stop or redirect superseded lanes promptly. Also replan when an interface changes, a shared file or resource appears, evidence contradicts another lane, scope expands, a cross-task check fails, or a small explicit count of rounds (three by default; discovery loops stop on their own rule above) passes with no new evidence. Pause the affected lanes, update the work map, interface contract, and ownership, then dispatch the smallest delta; do not repeat an unchanged attempt.
+
+-Stop a runaway early. A worker far past its budget, repeating the same tool calls, or growing its context without producing anything is looping, and every further turn re-reads all it has gathered. Stop it rather than wait for it. An agent stopped by its turn cap returns a note saying so, usually with no report; what it changed is on disk and it can be resumed. Check that state, then split the piece, send a fresh builder a narrow repair brief, or take it yourself; resume the same agent at most once. A whole milestone is not one bounded change: every builder that ran past its 150-turn cap in November had been resumed several times on a milestone-sized brief.
++Stop a runaway early. A worker far past its budget, repeating the same tool calls, or growing its context without producing anything is looping, and every further turn re-reads all it has gathered. Stop it rather than wait for it. An agent stopped by its turn cap returns a note saying so, usually with no report; what it changed is on disk and it can be resumed. Check that state, then split the piece, send a fresh builder a narrow repair brief, or take it yourself; resume the same agent at most once. A whole milestone is not one bounded change: the builders that run past their turn cap are the ones resumed again and again on a milestone-sized brief.
+
+ For multi-session, long-running, or release work only, durable status may preserve the work map, contracts, receipts, and open decisions—stored as a `nebi-sessions` handoff in that skill's named handoff location. Keep ordinary work in the active session.
+
+--- a/claude-home/skills/nebi-orchestration/references/game-builds.md
++++ b/claude-home/skills/nebi-orchestration/references/game-builds.md
+@@ -44,7 +44,7 @@
+    - S2 builds systems headless.
+    - S3 builds the look (Blender, art, VFX data) headless.
+    - S4 takes UI and flow, and pauses whenever the load is high.
+-7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet. Nebi replaced MeiMei's "xhigh everywhere" (N-19) with this on 2026-12-01. Every brief names its model and effort with a few words why. A guide for games:
++7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet, so no "xhigh everywhere". Every brief names its model and effort with a few words why. A guide for games:
+    - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. Nebi notices xhigh over high on builders, so when a builder's call is close, pick xhigh.
+    - `high` for a well-specified slice with a focused check it can run.
+    - `medium` for content and data wiring; `low` for mechanical passes.
+</pre>
+
+</body>
+</html>
