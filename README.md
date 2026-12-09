@@ -7,7 +7,7 @@
 - My Claude Code operating setup: a doctrine, workflow skills, lean sub-agents and hooks, deployed from one repo.
 - It runs a fleet of agents from rough, dictated instructions and makes them prove their work before they say done.
 - **Blind benchmark with a null control:** judges compared old and new skill versions without knowing which was which, and an unchanged skill came out as four ties. [Results](claude-home/nebi/benchmarks/2026-08-31-blind-benchmark.md)
-- **168 offline tests in CI** on Linux, macOS and Windows, one command: `node scripts/verify.mjs`.
+- **Hundreds of offline tests in CI** on Linux, macOS and Windows, one command: `node scripts/verify.mjs`.
 - **[Agent failure log](AGENT-FAILURES.md):** 19 failure patterns from four months of daily use, how each surfaced and what fixed it. [Patterns at a glance](AGENT-FAILURES.md#patterns)
 
 ## Quick start
@@ -20,38 +20,42 @@ cd nebi-skill
 node scripts/verify.mjs                # offline checks, writes nothing to your home
 node deploy.mjs --home /tmp/nebi-try   # install into a throwaway folder and look around
 node deploy.mjs                        # install into ~/.claude
+claude plugin marketplace add "$PWD/mods"   # first install only: register the mods
+claude plugin install nebi-quiet@nebi-mods  # and install each mod you want (list: mods/)
 node deploy.mjs --verify               # confirm the install matches the repo
 ```
 
-Your first real deploy keeps your own `settings.json` and `CLAUDE.md` as `*.nebi-bak` files beside them, and lists every file it copies. Restart Claude Code to load the setup. There is no uninstaller: to go back, restore those two backups and remove the files the deploy listed.
+Deploy declares the `nebi-mods` marketplace in `settings.json` and switches the mods on, but the CLI still installs nothing from that alone (checked in a fresh config folder), so run the two `claude plugin` lines once. Optional: build [hookc](https://github.com/abhaymettu/hookc) at the pin in `claude-home/nebi/upstreams.json` and copy it to `~/.claude/nebi/bin/hookc`; without it the hooks run directly, just slower.
+
+Your first real deploy keeps your own `settings.json` and `CLAUDE.md` as `*.nebi-bak` files beside them, and lists every file it copies. Restart Claude Code to load the setup. There is no uninstaller: to go back, restore those two backups and remove the files the deploy listed. On macOS also remove the hourly update job: `launchctl bootout gui/$UID/com.nebi.claude-update`, then delete `~/Library/LaunchAgents/com.nebi.claude-update.plist`.
 
 ### Make it yours
 
 `claude-home/CLAUDE.md` is my doctrine, written for my machine. Edit it before you deploy:
 
-- §1: the model table and the Mythos and Codex lines, for the models and accounts you have.
+- §1: the Mythos and Codex lines, for the models and accounts you have. The model table lives in `claude-home/skills/nebi-orchestration/references/models-and-effort.md`.
 - §10: the terminal line (mine is Ghostty) and any tool you don't use.
 - `claude-home/output-styles/nebi.md`, if you don't want every reply to end in a status line.
 - `claude-home/nebi/upstreams.json`, which pins my third-party skills.
 
 The first deploy seeds `~/.claude/nebi/browsers.json` with placeholder Chrome devices; put your own profiles and device IDs there, and later deploys leave it alone.
 
-Deploy also turns on the ten Claude Code mods in `mods/`, among them browser routing, a session guard, a model lock and the Red Button hold on risky commands; switch off any you don't want with `/plugin`. Set `NEBI_FEEDBACK_CAPTURE=off` to stop the prompt hook from saving your complaints and ideas to `~/.agents/nebi/feedback/inbox.jsonl`. Codex support is parked, so skip `codex-home/` unless you use Codex.
+Deploy also turns on the Claude Code mods in `mods/`, among them browser routing, a session guard, a model lock and the Red Button hold on risky commands; switch off any you don't want with `/plugin`. Set `NEBI_FEEDBACK_CAPTURE=off` to stop the prompt hook from saving your complaints and ideas to `~/.agents/nebi/feedback/inbox.jsonl`. Codex support is parked, but deploy still writes its copies (`~/.codex/` and `~/.agents/skills/`) so a revival is one command; they do nothing if you don't use Codex.
 
 ## How the repo is organised
 
-Portable source for the Nebi operating doctrine across Claude Code and Codex. The pack keeps seven shared workflow skills, four Claude-only skills (`nebi-mod-verify`, `tikhub`, `nebi-tools`, `nebi-blender`; `codex-browser` is parked) and a core for each harness. Edit the masters here; deploy deliberately after verification.
+Portable source for the Nebi operating doctrine across Claude Code and Codex. The pack keeps seven shared workflow skills, Claude-only skills (`nebi-mod-verify`, `tikhub`, `nebi-tools`, `nebi-blender`, `nebi-ai-visibility`; `codex-browser` is parked) and a core for each harness. Edit the masters here; deploy deliberately after verification.
 
 ## What belongs where
 
 | Source | Purpose |
 |---|---|
 | `claude-home/CLAUDE.md`, `codex-home/AGENTS.md` | Standing preferences and harness-specific model bindings |
-| `claude-home/skills/*/SKILL.md` | Shared: orchestration, debugging, hill-climbing, sessions, maintenance, prompting, and research. Claude only: mod paint check (`nebi-mod-verify`), social search (`tikhub`), the global toolbox (`nebi-tools`) and Blender routing with a shell-only helper (`nebi-blender`). Parked: `codex-browser`, since ChatGPT.app 26.1117 locked its runtime |
+| `claude-home/skills/*/SKILL.md` | Shared: orchestration, debugging, hill-climbing, sessions, maintenance, prompting, and research. Claude only: mod paint check (`nebi-mod-verify`), social search (`tikhub`), the global toolbox (`nebi-tools`), Blender routing with a shell-only helper (`nebi-blender`) and AI-answer visibility runs (`nebi-ai-visibility`). Parked: `codex-browser`, since ChatGPT.app 26.1117 locked its runtime; only its park notice deploys |
 | Each skill's `evals/` | Trigger cases, decision cases, and any supporting fixtures |
-| `claude-home/hooks/` | Seven handlers plus a shared runtime helper: startup, feedback capture, operator steering, kill guard (Claude only), evidence ledger, completion feedback and state refresh |
+| `claude-home/hooks/` | Handlers plus a shared runtime helper. Both clients: startup, feedback capture, operator steering, evidence ledger, completion feedback and state refresh. Claude only: kill guard, Actions pacing guard, compaction guard, workflow lint and model receipt |
 | `claude-home/agents/`, `codex-home/agents/` | Claude: native scout, checker and lean builder, with no pinned model (the default-builder binding applies unless a dispatch names one). Codex: scout and checker adapters |
-| `claude-home/nebi/` | Shared project/task context helper, session sweeps, status line, trigger runner, account sync (`accounts.mjs`), source record and runtime seeds |
+| `claude-home/nebi/` | Shared project/task context helper, status line, trigger runner, account sync (`accounts.mjs`), source record and runtime seeds |
 | `claude-home/nebi/benchmarks/` | Historical and current evaluation records; never deployed |
 | `claude-home/rules/`, `commands/`, `output-styles/` | Claude rules/style and the shared `/sharpen` command |
 | `scripts/`, `tests/`, `.github/workflows/verify.yml` | Offline verification, native Codex hook inspection/activation, disposable action tasks, and CI |
@@ -113,8 +117,8 @@ Both checks are read-only. After reviewing a changed Nebi hook implementation, `
 
 | Harness | Deployment |
 |---|---|
-| Claude Code | Core, rules, eleven skills (the seven shared ones plus `nebi-mod-verify`, `tikhub`, `nebi-tools` and `nebi-blender`) and their resources, three native agents, command, style, hooks, tools, and handoff directory into `~/.claude/`. Merges `statusLine`, `outputStyle`, a `claudeMdExcludes` entry for `~/AGENTS.md` (the Codex pointer), a default `skillListingBudgetFraction` of 0.02, and Nebi hooks for SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop, and SessionEnd. |
-| Codex | Core, two native agents, shared hook masters and source record into `~/.codex/`; seven skills and resources into `~/.agents/skills/`. Merges Nebi hooks for SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop and SessionEnd into `~/.codex/hooks.json`. Deployment leaves `config.toml` unchanged; the explicit activation helper only updates Nebi hook trust. |
+| Claude Code | Core, rules, the shared and Claude-only skills and their resources, the parked `codex-browser` notice, the native agents, command, style, hooks, tools, and handoff directory into `~/.claude/`. Merges `statusLine`, `outputStyle`, a `claudeMdExcludes` entry for `~/AGENTS.md` (the Codex pointer), a default `skillListingBudgetFraction` of 0.01 when unset, and Nebi hooks for SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PreCompact, Stop, and SessionEnd. It also sets the doctrine's own keys on every run: the quiet-screen settings (theme, turn duration, recaps, Bash diffs, tips, prompt suggestions, progress bar, notification channel), `autoCompactWindow` 400000 (per-model overrides too), `worktree.baseRef` `head`, the env keys `CLAUDE_CODE_IDLE_THRESHOLD_MINUTES`, `CLAUDE_CODE_IDLE_TOKEN_THRESHOLD`, `CLAUDE_CODE_SUBAGENT_MODEL` and, on macOS, `DISABLE_AUTOUPDATER`, and `enabledPlugins` toggles (the nebi mods on; retired mods, the built-in you-should-know note and the `modern-web-guidance` plugin off). It adds the `nebi-mods` marketplace only when missing. On macOS it writes and loads the `com.nebi.claude-update` LaunchAgent, an hourly `claude update` (written but not loaded for a `--home` staging run). `deploy.mjs` holds the exact values. |
+| Codex (parked, still written) | Core, two native agents, shared hook masters and source record into `~/.codex/`; seven skills and resources into `~/.agents/skills/`. Merges Nebi hooks for SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop and SessionEnd into `~/.codex/hooks.json`. Deployment leaves `config.toml` unchanged; the explicit activation helper only updates Nebi hook trust. |
 
 The deployer preflights required masters, rejects source symlinks, and validates the existing JSON shapes it will merge before any write. Only exact known Nebi script paths are replaced in hook lists. Unrelated hooks and settings survive. Skill resources are discovered recursively; other deployed files use an explicit manifest so stray runtime files are not installed.
 

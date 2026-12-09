@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CLAUDE_BINDINGS, CODEX_PARKED, checkPack } from '../scripts/check-pack.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -49,4 +50,23 @@ test('model names stay out of agents, rules and output styles, not just skills',
   const errors = checkPack(temp).errors.join('\n');
   assert.match(errors, /agents\/nebi-scout\.md: model binding/);
   assert.match(errors, /rules\/writing\.md: model binding/);
+});
+test('a patch leftover (.orig or .rej) under claude-home is an error', (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-leftover-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  for (const dir of ['claude-home', 'codex-home']) fs.cpSync(path.join(root, dir), path.join(temp, dir), { recursive: true });
+  fs.writeFileSync(path.join(temp, 'claude-home/skills/nebi-debugging/SKILL.md.orig'), 'old\n');
+  fs.writeFileSync(path.join(temp, 'claude-home/nebi/statusline.mjs.rej'), 'hunk\n');
+  const errors = checkPack(temp).errors.join('\n');
+  assert.match(errors, /claude-home\/skills\/nebi-debugging\/SKILL\.md\.orig: patch leftover/);
+  assert.match(errors, /claude-home\/nebi\/statusline\.mjs\.rej: patch leftover/);
+});
+test('check-pack runs when started through a symlinked path', { skip: process.platform === 'win32' }, (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-link-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const link = path.join(temp, 'repo');
+  fs.symlinkSync(root, link);
+  const result = spawnSync(process.execPath, [path.join(link, 'scripts/check-pack.mjs')], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /"errors": \[\]/);
 });

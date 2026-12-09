@@ -74,12 +74,21 @@ export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)),
       require(!MODEL_NAME.test(fs.readFileSync(path.join(base, file), 'utf8')), `${dir}/${file}: model binding in shared surface`);
     }
   }
+  // Patch and merge leftovers (a SKILL.md.orig once shipped) would deploy next to the live file.
+  const leftovers = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === 'node_modules') return [];
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return leftovers(full);
+    return /\.(?:orig|rej)$/.test(entry.name) ? [path.relative(root, full).split(path.sep).join('/')] : [];
+  });
+  for (const file of leftovers(path.join(root, 'claude-home'))) errors.push(`${file}: patch leftover; delete it`);
   const template = fs.readFileSync(path.join(root, 'claude-home/nebi/current-work.template.md'), 'utf8');
   require(template.split('\n').slice(0, 4).every((line, i) => line.startsWith(['Project:', 'Goal:', 'Last state:', 'Next step:'][i])), 'Current-work template canonical fields differ');
   return { errors, metrics, listingChars: metrics.reduce((sum, s) => sum + s.listingChars, 0) };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// realpath: Node builds import.meta.url from the real path, so a symlinked entry would otherwise skip the run.
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   try {
     const result = checkPack(process.argv[2]);
     console.log(JSON.stringify(result, null, 2));

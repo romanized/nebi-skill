@@ -368,10 +368,18 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
       'nebi-beacon@nebi-mods': false,
       'nebi-aside@nebi-mods': true,
       'cc-plugin-you-should-know@builtin': true,
+      'modern-web-guidance@googlechrome': true,
     },
+    worktree: { symlinkDirectories: ['.cache'], baseRef: 'fresh' },
+    extraKnownMarketplaces: { other: { source: { source: 'github', repo: 'someone/plugins' } } },
   });
   assert.equal(run(home).status, 0);
   const settings = readJson(settingsPath);
+  assert.deepEqual(settings.worktree, { symlinkDirectories: ['.cache'], baseRef: 'head' });
+  assert.deepEqual(settings.extraKnownMarketplaces, {
+    other: { source: { source: 'github', repo: 'someone/plugins' } },
+    'nebi-mods': { source: { source: 'directory', path: path.join(REPO_ROOT, 'mods') } },
+  });
   assert.equal(settings.statusLine.refreshInterval, 5);
   assert.equal(settings.model, 'opus[1m]');
   for (const [key, value] of Object.entries({
@@ -389,7 +397,10 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     CLAUDE_CODE_SUBAGENT_MODEL: 'opus',
   });
   const mods = ['nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
-    'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-model-lock', 'nebi-wispr'];
+    'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-model-lock', 'nebi-wispr', 'nebi-keepwarm'];
+  // Every mod folder in the marketplace is either deployed on or retired off.
+  const marketplace = readJson(path.join(REPO_ROOT, 'mods', '.claude-plugin', 'marketplace.json'));
+  for (const plugin of marketplace.plugins) assert.ok(mods.includes(plugin.name), `${plugin.name} is enabled by deploy`);
   assert.deepEqual(settings.enabledPlugins, {
     'stripe@claude-plugins-official': true,
     'nebi-beacon@nebi-mods': true,
@@ -398,6 +409,7 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     ...Object.fromEntries(mods.map((name) => [`${name}@nebi-mods`, true])),
     'nebi-fleet-radar@nebi-mods': false,
     'nebi-plan-rail@nebi-mods': false,
+    'modern-web-guidance@googlechrome': false,
   });
 
   const first = fs.readFileSync(settingsPath, 'utf8');
@@ -408,6 +420,24 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
   const drifted = run(home, ['--verify']);
   assert.equal(drifted.status, 1);
   assert.match(drifted.stderr, /Configuration drift: Claude/);
+  writeJson(settingsPath, { ...readJson(settingsPath), theme: 'auto', worktree: { baseRef: 'fresh' } });
+  assert.match(run(home, ['--verify']).stderr, /Configuration drift: Claude/, 'verify covers worktree.baseRef');
+});
+
+// A deploy run from a worktree must not repoint a working marketplace entry at that worktree.
+test('an existing nebi-mods marketplace entry is kept, and a missing one fails --verify', () => {
+  const home = tempDir();
+  const settingsPath = path.join(home, '.claude', 'settings.json');
+  const own = { source: { source: 'directory', path: '/elsewhere/nebi-skill/mods' } };
+  writeJson(settingsPath, { extraKnownMarketplaces: { 'nebi-mods': own } });
+  assert.equal(run(home).status, 0);
+  assert.deepEqual(readJson(settingsPath).extraKnownMarketplaces, { 'nebi-mods': own });
+  assert.equal(run(home, ['--verify']).status, 0);
+  const { extraKnownMarketplaces, ...rest } = readJson(settingsPath);
+  writeJson(settingsPath, rest);
+  assert.match(run(home, ['--verify']).stderr, /Configuration drift: Claude/);
+  writeJson(settingsPath, { ...rest, worktree: 'head' });
+  assert.match(run(home, ['--check']).stderr, /worktree must be a JSON object/);
 });
 
 test('settings.json is replaced by rename, never rewritten in place, and a symlink keeps its link', () => {
@@ -686,4 +716,42 @@ test('deploy --verify fails when an installed nebi mod lags its repo version', (
   assert.match(stale.stderr + stale.stdout, /Mod behind the repo: nebi-red-button 0\.0\.1 installed \(project\), repo [\d.]+: claude plugin update nebi-red-button@nebi-mods --scope project \(run in \/Users\/x\)/);
   writeJson(installed, { version: 2, plugins: { 'nebi-red-button@nebi-mods': [{ scope: 'user', version: repoVersion }] } });
   assert.equal(run(home, ['--verify']).status, 0);
+});
+
+// `claude plugin update` calls a cache up to date when the version matches, so an edit without a
+// bump never goes live. Tests and READMEs may change freely.
+test('deploy --verify fails when a mod changed at the same version, and ignores tests and READMEs', () => {
+  const home = tempDir();
+  assert.equal(run(home).status, 0);
+  const repoMod = path.join(REPO_ROOT, 'mods', 'nebi-quiet');
+  const version = readJson(path.join(repoMod, '.claude-plugin', 'plugin.json')).version;
+  const cache = path.join(tempDir('nebi-mod-cache-'), 'nebi-quiet', version);
+  fs.cpSync(repoMod, cache, { recursive: true, filter: (src) => !src.includes('node_modules') });
+  const installed = path.join(home, '.claude', 'plugins', 'installed_plugins.json');
+  const entry = { version, installPath: cache };
+  writeJson(installed, { version: 2, plugins: { 'nebi-quiet@nebi-mods': [{ scope: 'user', ...entry }, { scope: 'project', projectPath: '/p', ...entry }] } });
+  assert.equal(run(home, ['--verify']).status, 0, 'an exact cache copy passes');
+
+  fs.writeFileSync(path.join(cache, 'README.md'), 'cache-only notes\n');
+  fs.mkdirSync(path.join(cache, 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(cache, 'tests', 'extra.test.ts'), '// changed\n');
+  assert.equal(run(home, ['--verify']).status, 0, 'tests and READMEs are not shipped code');
+
+  const hook = fs.readdirSync(path.join(cache, 'hooks')).find((name) => name.endsWith('.ts') || name.endsWith('.tsx'));
+  fs.appendFileSync(path.join(cache, 'hooks', hook), '\n// stale cache\n');
+  const stale = run(home, ['--verify']);
+  assert.notEqual(stale.status, 0);
+  const lines = (stale.stderr.match(/content differs at same version/g) ?? []).length;
+  assert.equal(lines, 1, 'one line per cache folder, not per scope');
+  assert.match(stale.stderr, new RegExp(`Mod behind the repo: nebi-quiet ${version.replace(/\./g, '\\.')} installed \\(user\\): content differs at same version: bump mods/nebi-quiet/\\.claude-plugin/plugin\\.json`));
+});
+
+test('the parked codex-browser SKILL.md deploys to Claude only, and --verify covers it', () => {
+  const home = tempDir();
+  assert.equal(run(home).status, 0);
+  const installed = path.join(home, '.claude', 'skills', 'codex-browser', 'SKILL.md');
+  assert.deepEqual(fs.readFileSync(installed), fs.readFileSync(path.join(REPO_ROOT, 'claude-home', 'skills', 'codex-browser', 'SKILL.md')));
+  assert.equal(fs.existsSync(path.join(home, '.agents', 'skills', 'codex-browser')), false);
+  fs.writeFileSync(installed, 'old text\n');
+  assert.match(run(home, ['--verify']).stderr, /Drift: .*codex-browser/);
 });
