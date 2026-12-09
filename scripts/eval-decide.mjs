@@ -15,7 +15,11 @@ const opt = (k) => { const i = argv.indexOf(`--${k}`); return i < 0 ? undefined 
 const list = (k) => (opt(k) ? opt(k).split(',').filter(Boolean) : []);
 const P_MAX = 0.10, GAP_MIN = 20, ITER = 20000;
 
-const INFRA = /session limit|usage limit|hit your .*limit|judge call failed|rate.?limit|\b429\b|\b529\b|overload|auth|credential|\b401\b|\b403\b|interrupt|ECONN|network|docker|sandbox cannot/i;
+// Fix 9 Dec: grader text is judged content, and the cases are about tokens, auth and networks, so a bare
+// "auth" or "network" there dropped real runs. Grader text now counts only when it reads as a failed judge
+// call (or the grader carries an error field); the run-error words got word boundaries.
+const INFRA = /session limit|usage limit|hit your .*limit|judge call failed|rate.?limit|\b429\b|\b529\b|overload|\bauth(entication|orization)? (failed|failure|error)\b|\b(invalid|missing|expired) (api key|credentials?|token)\b|\b401\b|\b403\b|\binterrupt(ed|ion)?\b|\bECONN[A-Z]+\b|\bnetwork error\b|\bdocker\b|sandbox cannot/i;
+const JUDGE_FAILED = /judge call failed|rate.?limit|\b429\b|\b529\b|overloaded/i;
 const FAIL = /time.?out|timed out|max.?turns|turn limit/i;
 
 const override = opt('override') ? JSON.parse(fs.readFileSync(opt('override'), 'utf8')) : {};
@@ -42,7 +46,7 @@ function load(arm, files) {
       for (const r of runs) {
         const e = r.error ? String(r.error) : '';
         let score;
-        const judgeErr = (r.graders ?? []).some((g) => INFRA.test(String(g.explanation ?? '')));
+        const judgeErr = (r.graders ?? []).some((g) => (g.error ? true : JUDGE_FAILED.test(String(g.explanation ?? ''))));
         if (r.skippedPaidGraders || judgeErr || (e && INFRA.test(e))) { notes.dropped++; continue; }
         if (e && FAIL.test(e)) { notes.timeouts++; score = 0; }
         else if (e) { notes.unknownErrors.push(`${c.name}: ${e.slice(0, 120)}`); notes.dropped++; continue; }

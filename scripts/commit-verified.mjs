@@ -18,7 +18,8 @@ export function checkMessage(message) {
   return null;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// realpath: import.meta.url is the real path, so a symlinked entry would otherwise run nothing.
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const problem = checkMessage(fs.readFileSync(process.argv[2], 'utf8'));
   if (problem) {
     console.error(`commit-msg: ${problem}`);
