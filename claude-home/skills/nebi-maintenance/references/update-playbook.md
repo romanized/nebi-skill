@@ -51,7 +51,7 @@ The layers make the pass grow without a redesign. A new tool, language, workflow
 1. Node and the other shared runtimes, alone, then verify.
 2. Homebrew formulae, then casks (close the apps first; leave self-updating casks to themselves).
 3. Language toolchains and global CLIs.
-4. Claude Code, plugins, skills and the register.
+4. Claude Code, plugins, skills and the register. On a new Mac or a moved pin, build hookc by hand: `make` at the pin in `upstreams.json`, then `install -m 755 hookc ~/.claude/nebi/bin/hookc`. It is optional: without it the hooks run directly, just slower, and deploy does not build it.
 5. MCP servers and accounts (`claude-accounts sync`, then `diff`).
 6. Project dependencies on branches, then the merge review.
 7. Tool discovery and the catalog.

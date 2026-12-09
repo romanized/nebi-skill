@@ -11,8 +11,9 @@
  *   claudeMdExcludes entry (~/AGENTS.md), a default skillListingBudgetFraction, the
  *   doctrine's quiet-screen keys (theme, turn duration, recaps, Bash diffs, tips,
  *   prompt suggestions, tab progress bar), its env keys (idle notice, autoupdater),
- *   its enabledPlugins entries (the nebi mods, the "you should know" note), and hooks
- *   (SessionStart sweep, UserPromptSubmit feedback capture, PreToolUse steer channel,
+ *   its enabledPlugins entries (the nebi mods, the "you should know" note), the
+ *   nebi-mods marketplace (only when missing), worktree.baseRef, and hooks
+ *   (SessionStart, UserPromptSubmit feedback capture, PreToolUse steer channel,
  *   PostToolUse/PostToolUseFailure tool ledger, PreCompact and SessionStart `compact`
  *   compaction guard, Stop proof nudge, SessionEnd state refresh) WITHOUT touching
  *   anything else in the file.
@@ -21,9 +22,10 @@
  * - Reports measured skill-listing size, bindings dates, and core section parity.
  * - Warns (never fails) on a dirty repo tree and stamps the deployed commit and
  *   dirty flag into ~/.claude/nebi/DEPLOYED (claude-home/nebi/deploy-stamp.mjs).
- * - Copies the Codex master to ~/.codex/AGENTS.md, the seven common skills to
- *   ~/.agents/skills/, and Nebi sources/state to ~/.codex/nebi/. Codex settings,
- *   hooks, and rules are not touched.
+ * - Codex (parked, still written so a revival is one command): copies the Codex
+ *   master to ~/.codex/AGENTS.md, the seven common skills to ~/.agents/skills/, and
+ *   Nebi sources/state to ~/.codex/nebi/, and merges its hooks into
+ *   ~/.codex/hooks.json. Codex config.toml and rules are not touched.
  * - Preflights every required master AND both JSON merge targets before the
  *   first deploy write, then byte-verifies every copied file against its master.
  * - Backs up settings.json, ~/.codex/hooks.json, and an existing ~/.codex/AGENTS.md
@@ -35,7 +37,7 @@
  * staging. `--check` (or `--dry-run`) performs every preflight validation but
  * never creates, copies, backs up, or rewrites a target file.
  *
- * Cross-platform: Windows (win32) and macOS/Linux, Node 18+.
+ * Cross-platform: Windows (win32) and macOS/Linux, Node 22+.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -115,8 +117,6 @@ const NON_SKILL_FILES = [
   'output-styles/nebi.md',
   'nebi/statusline.mjs',
   'nebi/SOURCES.md',
-  'nebi/session-start-sweep.ps1',
-  'nebi/session-start-sweep.sh',
   'nebi/run-trigger-evals.mjs',
   // Browser route (mods/CONTRACT.md "Route"): reader and $BROWSER router. The account defaults
   // (nebi/browsers.json) are a seed: they name this machine's Chrome profiles and devices.
@@ -139,7 +139,9 @@ const NON_SKILL_FILES = [
   'nebi/agent-browser-mcp.mjs',
   'nebi/vault.mjs',
   // Parked Codex computer-use bridge (skills/codex-browser), kept deployable for a revival.
+  // Its SKILL.md (the park notice) ships too, so /codex-browser never loads the old text.
   'nebi/codex-browser.mjs',
+  'skills/codex-browser/SKILL.md',
   // Live sessions on every Claude account, with their SendMessage address.
   'nebi/peers.mjs',
   // GitHub Actions minutes used this month vs the quota (doctrine §6).
@@ -183,8 +185,6 @@ const REQUIRED_CLAUDE_MASTERS = [
   'nebi/SOURCES.md',
   'nebi/failure-log.md',
   'nebi/statusline.mjs',
-  'nebi/session-start-sweep.ps1',
-  'nebi/session-start-sweep.sh',
   'nebi/run-trigger-evals.mjs',
   'hooks/steer-channel.mjs',
   'hooks/tool-ledger.mjs',
@@ -553,7 +553,7 @@ function validateClaudeSettings(settings, label) {
   if (Object.hasOwn(settings, 'claudeMdExcludes') && !Array.isArray(settings.claudeMdExcludes)) {
     throw new Error(`${label}.claudeMdExcludes must be an array when present.`);
   }
-  for (const key of ['env', 'enabledPlugins']) {
+  for (const key of ['env', 'enabledPlugins', 'worktree', 'extraKnownMarketplaces']) {
     if (Object.hasOwn(settings, key) && !isPlainObject(settings[key])) {
       throw new Error(`${label}.${key} must be a JSON object when present.`);
     }
@@ -854,13 +854,24 @@ const DOCTRINE_ENV = {
 const NEBI_MODS = [
   'nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
   'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-model-lock', 'nebi-wispr',
+  'nebi-keepwarm',
 ];
 const RETIRED_MODS = ['nebi-aside', 'nebi-fleet-radar', 'nebi-plan-rail'];
 const DOCTRINE_PLUGINS = {
   'cc-plugin-you-should-know@builtin': false,  // its 1/2/0 note offers answers
   ...Object.fromEntries(NEBI_MODS.map((name) => [`${name}@nebi-mods`, true])),
   ...Object.fromEntries(RETIRED_MODS.map((name) => [`${name}@nebi-mods`, false])),
+  // The standalone ~/.claude/skills/modern-web-guidance is the registered copy (upstreams.json):
+  // its commands carry DISABLE_TELEMETRY=1. The plugin copy would send each query to Google.
+  'modern-web-guidance@googlechrome': false,
 };
+// Harness worktrees branch from the lead's local HEAD, unpushed commits included, not origin's
+// default branch (Nebi pushes sparingly, so origin often lags). Other worktree keys stay.
+const DOCTRINE_WORKTREE = { baseRef: 'head' };
+// Without this marketplace entry the enabledPlugins toggles above point at nothing on a clean
+// machine. Written only when missing, so a run from a worktree never repoints a working entry.
+const MODS_MARKETPLACE = 'nebi-mods';
+const modsMarketplaceEntry = () => ({ source: { source: 'directory', path: path.join(REPO_ROOT, 'mods') } });
 
 /** Set the doctrine's keys; every other key in settings, env and enabledPlugins stays. */
 function applyDoctrineSettings(settings) {
@@ -878,6 +889,9 @@ function applyDoctrineSettings(settings) {
     ...(isPlainObject(settings.enabledPlugins) ? settings.enabledPlugins : {}),
     ...DOCTRINE_PLUGINS,
   };
+  settings.worktree = { ...(isPlainObject(settings.worktree) ? settings.worktree : {}), ...DOCTRINE_WORKTREE };
+  settings.extraKnownMarketplaces = { ...settings.extraKnownMarketplaces };
+  settings.extraKnownMarketplaces[MODS_MARKETPLACE] ??= modsMarketplaceEntry();
 }
 
 /** True when settings already hold every doctrine-owned value. */
@@ -888,7 +902,8 @@ function hasDoctrineSettings(settings) {
     .every((model) => !isPlainObject(model) || !('autoCompactWindow' in model) ||
       model.autoCompactWindow === DOCTRINE_SETTINGS.autoCompactWindow);
   return holds(settings, DOCTRINE_SETTINGS) && perModelWindows && holds(settings.env, DOCTRINE_ENV) &&
-    holds(settings.enabledPlugins, DOCTRINE_PLUGINS);
+    holds(settings.enabledPlugins, DOCTRINE_PLUGINS) && holds(settings.worktree, DOCTRINE_WORKTREE) &&
+    isPlainObject(settings.extraKnownMarketplaces?.[MODS_MARKETPLACE]);
 }
 
 /**
@@ -926,9 +941,7 @@ function mergeSettings(backupSuffix) {
   settings.outputStyle = 'Nebi';
   settings.hooks = mergeHooks(settings.hooks);
   settings.claudeMdExcludes = mergeClaudeMdExcludes(settings.claudeMdExcludes);
-  // The default 1% of context cuts newer skills down to bare names once the
-  // listing is full; 2% keeps integrated skills' descriptions routable. An
-  // explicit user value always wins.
+  // Written only when unset: an explicit user value always wins.
   settings.skillListingBudgetFraction ??= SKILL_LISTING_BUDGET_FRACTION;
   applyDoctrineSettings(settings);
 
@@ -1289,6 +1302,8 @@ function mergeCodexHooks() {
  * so a version bump in mods/ is not live until `claude plugin update`; nothing else catches that
  * (on 2026-12-04 six mods ran old cached copies while the paint check passed). Each entry names
  * the command that fixes it. No installed_plugins.json (a staging home) means nothing to compare.
+ * A mod edited without a version bump is caught too: `claude plugin update` would call the old
+ * cache up to date, so its shipped files are compared with the cached copy.
  */
 function staleMods() {
   let installed;
@@ -1301,13 +1316,45 @@ function staleMods() {
     let repo;
     try { repo = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'mods', name, '.claude-plugin', 'plugin.json'), 'utf8')).version; }
     catch { continue; }
+    const compared = new Set();
     for (const entry of entries) {
-      if (!entry || entry.version === repo) continue;
+      if (!entry) continue;
+      if (entry.version === repo) {
+        // User and project scope usually share one cache folder: compare it once.
+        if (typeof entry.installPath !== 'string' || compared.has(entry.installPath)) continue;
+        compared.add(entry.installPath);
+        if (modContentDiffers(path.join(REPO_ROOT, 'mods', name), entry.installPath)) {
+          stale.push(`${name} ${repo} installed (${entry.scope ?? 'user'}): content differs at same version: bump mods/${name}/.claude-plugin/plugin.json`);
+        }
+        continue;
+      }
       const scope = entry.scope === 'project' ? ` --scope project (run in ${entry.projectPath})` : '';
       stale.push(`${name} ${entry.version} installed (${entry.scope ?? 'user'}), repo ${repo}: claude plugin update ${key}${scope}`);
     }
   }
   return stale;
+}
+
+/** A mod's shipped files, relative to its folder. Tests and READMEs can change without a release. */
+function modShippedFiles(dir, prefix = '') {
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; }
+  return entries.flatMap((entry) => {
+    const rel = `${prefix}${entry.name}`;
+    if (SKIPPED_ENTRIES.has(entry.name) || entry.name === 'node_modules' || rel === 'tests' ||
+      /^readme/i.test(entry.name) || entry.name.endsWith('.test.ts')) return [];
+    if (entry.isDirectory()) return modShippedFiles(path.join(dir, entry.name), `${rel}/`);
+    return entry.isFile() ? [rel] : [];
+  });
+}
+
+/** True when a shipped repo file is missing from the cached copy or differs from it. No cache folder: nothing to compare. */
+function modContentDiffers(repoDir, cacheDir) {
+  if (!fs.existsSync(cacheDir)) return false;
+  return modShippedFiles(repoDir).some((rel) => {
+    try { return !fs.readFileSync(path.join(repoDir, rel)).equals(fs.readFileSync(path.join(cacheDir, rel))); }
+    catch { return true; }
+  });
 }
 
 function verifyInstalled() {
@@ -1449,7 +1496,9 @@ function main() {
   console.log('  hooks.SessionEnd  -> node session-end-state.mjs (session facts + ledger prune, timeout 15)');
   console.log(`  ${Object.entries(DOCTRINE_SETTINGS).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ')}`);
   console.log(`  env: ${Object.keys(DOCTRINE_ENV).join(', ')} (other env keys untouched)`);
-  console.log(`  enabledPlugins: ${NEBI_MODS.length} nebi mods on; ${RETIRED_MODS.join(', ')} and cc-plugin-you-should-know off`);
+  console.log(`  enabledPlugins: ${NEBI_MODS.length} nebi mods on; ${RETIRED_MODS.join(', ')}, cc-plugin-you-should-know and the modern-web-guidance plugin off`);
+  console.log(`  worktree.baseRef -> "${DOCTRINE_WORKTREE.baseRef}" (other worktree keys untouched)`);
+  console.log(`  extraKnownMarketplaces.${MODS_MARKETPLACE} -> ${path.join(REPO_ROOT, 'mods')} only when missing`);
 
   // --- 2b. Codex deploy (core + seven common skills + sources/state) ----------
   console.log('');
@@ -1495,7 +1544,7 @@ function main() {
   // --- 2c. macOS update agent (the env turned the in-session updater off) ---
   if (process.platform === 'darwin') {
     console.log('');
-    console.log(`LaunchAgent ${UPDATE_AGENT_LABEL} (daily 05:30 \`${UPDATE_AGENT_COMMAND}\`): ${installUpdateAgent()}`);
+    console.log(`LaunchAgent ${UPDATE_AGENT_LABEL} (hourly \`${UPDATE_AGENT_COMMAND}\`): ${installUpdateAgent()}`);
   }
 
   // --- 2c2. Leak guard for this public repo (git hook, set once per clone) ---

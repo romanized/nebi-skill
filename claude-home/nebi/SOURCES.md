@@ -2,7 +2,7 @@
 
 This is the workshop record for the personal operating doctrine. Masters live under `<repo-root>/claude-home/` and `<repo-root>/codex-home/`. The deploy script owns home-directory copies.
 
-Last source review and doctrine refresh: **2026-09-24**.
+Last source review and doctrine refresh: **2026-12-09** (lean core adopted; see the dated sections at the end).
 
 The [skills and continuation refresh](benchmarks/2026-09-22-skills-and-continuation.md) adds a shared, on-demand capability route and reviewed source register (`references/skill-sources.md` in the active `nebi-maintenance` directory), clarifies idle resume and capable research-model selection, and fixes JSON key-order false positives in installed verification. It does not install an external browser daemon, a media MCP server, a mega-pack or an automatic updater. Earlier evaluation figures below remain historical; this pass makes no measured claim of improved model recall or intelligence.
 
@@ -18,11 +18,11 @@ The later [multi-project context repair](benchmarks/2026-09-08-multi-project-con
 
 ## Design choice: a thin router
 
-Nebi remains a small set of cross-cutting workflow skills (seven since 2026-09-23, when `nebi-hillclimb` gave the measure-first improvement loop its own trigger) plus one harness core per client. Since 2026-10-03 one Claude Code–only skill sits beside them: `nebi-mod-verify`, our own paint check for the nebi mods. It is not a mega-skill or a bundled agent framework.
+Nebi remains a small set of cross-cutting workflow skills (seven since 2026-09-23, when `nebi-hillclimb` gave the measure-first improvement loop its own trigger) plus one harness core per client. Claude Code–only skills sit beside them: `nebi-mod-verify` (since 2026-10-03, our own paint check for the nebi mods), then `tikhub`, `nebi-tools`, `nebi-blender` and `nebi-ai-visibility`; `codex-browser` is parked with its master kept. It is not a mega-skill or a bundled agent framework.
 
 - The core carries only standing preferences, harness bindings, and broad proof rules.
 - Each skill loads one method only when the task calls for it.
-- Third-party skills install where they are used: one project locally, several projects globally, always for both clients.
+- Third-party skills install where they are used: one project locally, several projects globally. While Codex is parked they install for Claude only; the `~/.agents/skills` copy waits until Codex is back.
 - Skills pass compact artifacts to one another instead of loading an entire pipeline in advance.
 - Third-party packs add context, trigger competition, executable surface, and update risk, so each one is reviewed and pinned. A pack the user names is installed from its real upstream and recorded in `upstreams.json`; rewriting it in Nebi's words or deferring it is a deviation the user hears about with its reason.
 
@@ -38,11 +38,11 @@ This matches the official Agent Skills guidance on scoped skills and progressive
 | `claude-home/skills/nebi-mod-verify` | Our own paint check for the nebi mods: real session in a pty, PNG screens, clutter strings, debug-log load check; npm packages install on first run into `~/.cache/nebi-mod-verify` | `~/.claude/skills/` only (Codex runs no mods) |
 | `claude-home/commands/sharpen.md` | Prompt-sharpening command | `~/.claude/commands/` |
 | `claude-home/output-styles/nebi.md` | Reply format and status line | `~/.claude/output-styles/` |
-| `claude-home/hooks/` (five handlers plus shared runtime helper) | Startup context, steering, evidence ledger, native completion feedback, session facts | Identical masters copied to both clients; seven Claude entries and six Codex entries. Steering/ledgers remain client-specific; project/task context is shared. |
+| `claude-home/hooks/` (handlers plus the shared `runtime.mjs` helper) | Shared with Codex: startup context, feedback capture, steering, evidence ledger, completion feedback, session facts. Claude only: kill guard, Actions pacing guard, compaction guard, workflow lint, model receipt | Shared handlers go to both clients' `hooks/`; the Claude-only ones to `~/.claude/hooks/`. `deploy.mjs` holds the exact list and hook entries. Steering/ledgers remain client-specific; project/task context is shared. |
 | `claude-home/nebi/skill-usage.mjs` | Records each skill load (Claude `Skill` calls, Codex `SKILL.md` reads) from the steer-channel hook into `~/.agents/nebi/skill-usage.jsonl`, and prints the usage report | Both clients' `nebi/` |
 | `claude-home/nebi/context.mjs` | Project identification, task checkpoints, revision-checked saves, session selection, overview and legacy import | Same helper in both clients' `nebi/`; data under `~/.agents/nebi/projects/`. Hooks never rewrite task intent. |
-| `claude-home/agents/` and `codex-home/agents/` | Native `nebi-scout` and `nebi-checker` adapters; no fixed models | Corresponding clients' personal `agents/` directories. Claude tool allowlists; Codex filesystem sandbox. |
-| `claude-home/nebi/` tools (`statusline.mjs`, `session-start-sweep.sh`/`.ps1`, `run-trigger-evals.mjs`) | Status line, session sweep, trigger-eval runner | `~/.claude/nebi/` |
+| `claude-home/agents/` and `codex-home/agents/` | Claude: native `nebi-scout`, `nebi-checker` and the lean `nebi-builder`. Codex: scout and checker adapters. No fixed models | Corresponding clients' personal `agents/` directories. Claude tool allowlists; Codex filesystem sandbox. |
+| `claude-home/nebi/` tools (`statusline.mjs`, `run-trigger-evals.mjs`, `peers.mjs`, `actions-budget.mjs`, `accounts.mjs` and the rest of the deploy manifest) | Status line, trigger-eval runner, session and account helpers, Actions pacing | `~/.claude/nebi/` |
 | `claude-home/handoffs/README.md` | Handoff drop directory | `~/.claude/handoffs/` |
 | `codex-home/AGENTS.md` | Explicit Codex core and bindings | `~/.codex/AGENTS.md` |
 | This file | Source record and maintenance loop | `~/.claude/nebi/SOURCES.md` and `~/.codex/nebi/SOURCES.md` |
@@ -57,7 +57,7 @@ Deployment owns the seven shared skills, each core, native role adapters and Neb
 | [Agent Skills specification](https://agentskills.io/specification) | Portable `SKILL.md` structure, required frontmatter, and self-contained skill directories |
 | [Agent Skills best practices](https://agentskills.io/skill-creation/best-practices) | Narrow descriptions, scoped bodies, progressive disclosure, and real task-grounded instructions |
 | [OpenAI GPT-5.6 model guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.6) | Lean prompts, one copy of each instruction, explicit autonomy and approval boundaries, and representative workload evals before accepting a change |
-| [Anthropic: How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) | Parallelize broad independent directions, give workers clear boundaries, budget the search, and stop once evidence is sufficient |
+| [Anthropic: How we built our multi-agent research system](https://www.anthropic.com/research/multi-agent-research-system) | Parallelize broad independent directions, give workers clear boundaries, budget the search, and stop once evidence is sufficient |
 | [Anthropic: Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Targeted reads, smallest useful context, structured memory, compact handoffs, and selective sub-agent use |
 | [Anthropic: Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | Frozen tasks and success criteria, repeated trials where needed, full traces or trajectories, and outcome grading rather than final prose alone |
 | [Anthropic: Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) | Realistic tool-use cases, explicit input and output contracts, context-efficient returns, and raw-trace inspection when behavior fails |
@@ -94,7 +94,7 @@ Cursor rows below are historical: that harness was retired on 2026-09-24. Conden
 | orchestration | [Claude Code sub-agents](https://code.claude.com/docs/en/sub-agents) — fetched 2026-08-31; [Cursor worktrees](https://cursor.com/docs/configuration/worktrees) — 2025-10-29; [Anthropic: building a C compiler](https://www.anthropic.com/engineering/building-c-compiler) — 2026-02-05 | Mechanical isolation for parallel writers — worktree or branch per writer, lead owns the merge — instead of discipline alone | parallel-writes contract |
 | orchestration | microsoft.github.io/autogen magentic-one page — undated (fetched 2026-08-31) | A counted no-progress stall triggers a replan | replan triggers |
 | orchestration | adk.dev/agents/workflow-agents/loop-agents/ — undated (fetched 2026-08-31); [demystifying evals](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) — 2026-01-09 | Discovery repeats until a round returns nothing new, or hits a stated cap | scout rules |
-| orchestration | [multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) — 2025-06-13; [agent teams](https://code.claude.com/docs/en/agent-teams) — undated (fetched 2026-08-31) | Concrete fan-out sizing bands and token-cost awareness at dispatch | sizing line |
+| orchestration | [multi-agent research system](https://www.anthropic.com/research/multi-agent-research-system) — 2025-06-13; [agent teams](https://code.claude.com/docs/en/agent-teams) — undated (fetched 2026-08-31) | Concrete fan-out sizing bands and token-cost awareness at dispatch | sizing line |
 | orchestration | [OpenAI Agents SDK multi-agent](https://openai.github.io/openai-agents-python/multi_agent/) — undated (fetched 2026-08-31) | Script knowable control flow instead of model-orchestrating every step | mode selection |
 | orchestration | Internal audit — 2026-08-31 | Per-agent budget at dispatch (core §1 already required one); receipts must match the actual diff before DONE; the lead reconciles rather than taking lane work; durable status defers to `nebi-sessions` | dispatch contract, reconcile section |
 | sessions | [mattpocock/skills](https://github.com/mattpocock/skills) handoff — 2026-08-24; [nathanonn/agent-skills](https://github.com/nathanonn/agent-skills) handoff-doc — 2026-08-19 | Named handoff path, suggested-skills section, artifacts referenced by path not duplicated, and an explicit "not verified" section | handoff skeleton |
@@ -379,7 +379,7 @@ Nebi made the repo public, asked for a research log of real agent failures, then
 
 | Item | What happened | Evidence |
 |---|---|---|
-| History | Squashed to one commit and force-pushed at Nebi's request; the stale remote branch was deleted (its register entries were already on master). Chrome device IDs became placeholders, `nebi/browsers.json` became a deploy seed, and `.claude/browser.json` is gitignored. | Before the squash, the history held account and org IDs, both company domains and two emails. A scan of the full history found no credentials (every key-shaped match is a test fixture). Backup bundle kept outside the repo. |
+| History | Squashed to one commit and force-pushed at Nebi's request; the stale remote branch was deleted (its register entries were already on master). Chrome device IDs became placeholders, `nebi/browsers.json` became a deploy seed, and `.claude/browser.json` is gitignored. The squash did not remove the old history from GitHub: it still serves the old commits and their files by hash until GitHub purges them (a support request, or a fresh repo). | Before the squash, the history held account and org IDs, both company domains and two emails; treat them as public. A scan of the full history found no credentials (every key-shaped match is a test fixture). Backup bundle kept outside the repo. |
 | `AGENT-FAILURES.md` | 19 patterns, newest first, each traced to the failure log, the inbox, checkpoints or a benchmark; client and account names removed. | Three read-only scouts mined the sources; the lead re-checked the quotes it used. |
 | CI | Red since 2026-10-03: GitHub billing blocked the jobs while the repo was private. Once public, the jobs ran and found three bugs: `kill-guard.mjs` compared its URL with a raw path, so it never ran on Windows or from a spaced path; `route.mjs` compared `resolve` with `join`, so the account check failed on Windows; the macOS-only `browser-open` tests needed a Windows skip that keeps `test.after`. Node 18 left the matrix (end of life; no TypeScript imports). | Green on Linux (Node 22, 24), macOS and Windows for 88e5a57, the first green run since 2026-09-27. |
 | Deploy | Backs up an existing, different `~/.claude/CLAUDE.md` once as `CLAUDE.md.nebi-bak` instead of overwriting it. | `tests/deploy.test.mjs` asserts the backup and that a second deploy keeps it. |
@@ -468,3 +468,33 @@ All 152 inbox lines since 2026-09-24 were grouped by an Opus scout against the d
 The capture hook now drops cross-session messages and the in-app browser block, and masks a labelled password, a long symbol-mixed token and a Google app password; two stored passwords and an API key in the inbox were masked in place. Named repos missing from the register: davekiss/mods (verdict only in this file, 2026-10-12) and rojo-rbx/rojo (a release link, not a skill); both left as they are.
 
 Proof: `node scripts/verify.mjs` 583/583; `check-pack` exit 0; the processed lines moved to `~/.agents/nebi/feedback/triaged-2026-12-02.jsonl`.
+
+## 2026-12-01 GitHub Actions pacing (Actions minutes ran out on 2026-11-07)
+
+`nebi/actions-budget.mjs` keeps 10% of the monthly quota in reserve, draws a pace line across the month and gives an OK, SLOW or STOP verdict. The `actions-guard` PreToolUse hook reads that verdict and, on private repos, stays silent on OK, warns on SLOW and denies CI-starting pushes and PR or workflow commands on STOP. It allows on any internal error. Reason: in November agents pushed to open PRs over and over (one PR ran 125 times), and the whole 3,000-minute quota was gone on the 7th. Doctrine §6 says CI confirms, it does not discover.
+
+Proof: commit daf041b and its tests.
+
+## 2026-12-04 hookc gates the PreToolUse hooks (Nebi named it)
+
+`abhaymettu/hookc`, pinned in `upstreams.json`, reads each hook payload and starts Node only when a trigger in `claude-home/hookc.toml` matches; any doubt, a missing config or a missing binary runs the hook. It gates steer-channel, kill-guard and actions-guard. Reason: Node start-up cost about 80 ms per hook on every Bash call. On 90,325 real tool calls the PreToolUse cost dropped from about 78 ms to about 15 ms, with 792/792 byte-identical outputs. Native per-hook `if` was declined: it misses `/bin/rm` and `bash -c` forms that kill-guard exists for. The binary is built by hand per Mac (see the update playbook); deploy works without it.
+
+Proof: commit 0334f96; the decision text in the register entry.
+
+## 2026-12-09 Lean doctrine adopted; CI break-glass only from Nebi's terminal
+
+Anthropic's "Unhobbling agent harnesses" post (claude.dev, 8 Dec 2026) says extra harness structure now costs more than it helps. The test (`research/2026-12-08-unhobbling/README.md` in the repo) compared the old core, the old core plus the prompt-audit patch, a lean rewrite and a minimal root. The lean rewrite passed 45/78 preference cases against 37 for the old core, tied on real tasks and cost 14% less per task, so it became `claude-home/CLAUDE.md`. Fleet detail moved to `nebi-orchestration/references/models-and-effort.md`. One clause from the old core came back: the Mythos standing permission still yields to the ask-first rule on accounts that bill usage credits. The audit's Mythos wording was not taken: it made the agent check access before diagnosing a repeat bug.
+
+The same day, `actions-guard` stopped accepting a break-glass variable on the command line. A block lifts only after Nebi runs `actions-budget.mjs --break-glass <owner/repo>` in a real terminal. Doctrine §6: only Nebi lifts a block, from his own terminal; an agent's shell has no terminal, so the command refuses to run there.
+
+Proof: commits f8d65c2 and 815a62f; `research/2026-12-08-unhobbling/`.
+
+## 2026-12-09 Deploy follow-ups from the Mythos audit
+
+- Deploy registers the `nebi-mods` marketplace in `extraKnownMarketplaces` when it is missing, so the mod toggles point at something on a clean machine. It never repoints an existing entry. A staging check showed the CLI still needs `claude plugin marketplace add <repo>/mods` and `claude plugin install <mod>@nebi-mods` once; the README says so.
+- `nebi-keepwarm` joins the mods deploy turns on (it was on by hand).
+- `modern-web-guidance@googlechrome` is turned off: the registered standalone skill sets `DISABLE_TELEMETRY=1`, the plugin copy sends each query to Google.
+- `worktree.baseRef` is `head`, so harness worktrees start from the lead's local commits, not a stale origin.
+- `--verify` also compares each installed mod's shipped files with the repo and asks for a version bump when they differ at the same version.
+- The parked `codex-browser` SKILL.md deploys to `~/.claude/skills`, so `/codex-browser` shows the park notice.
+- Removed: the unused session-start sweep scripts, a stray `SKILL.md.orig`, and the October prompt-audit scratch copies.
