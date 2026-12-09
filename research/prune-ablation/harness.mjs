@@ -14,18 +14,17 @@
 // Replicates run with PATH stripped of gh and NEBI_STATE_DIR pointed into the sandbox, so no run can
 // read live GitHub data or write the live actions-pace cache; the reaper task may only run `node --test`.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
-// Working dir (fixtures, run dirs, transcripts, scorecard). The default survives a scratchpad wipe; the
-// 2026-12-08 results are in research/2026-12-08-unhobbling/. The method above relies on run dirs under
-// /private/tmp, where no CLAUDE.md loads, so set ABLATION_DIR to a /private/tmp path before run and
-// context-probe; anywhere else the live user CLAUDE.md can load into every condition.
-const ABL = process.env.ABLATION_DIR || path.join(os.homedir(), '.agents', 'nebi', 'prune-ablation');
+// Working dir (fixtures, run dirs, transcripts, scorecard). It stays under /private/tmp because the method
+// above relies on run dirs where no CLAUDE.md loads; anywhere else the live user CLAUDE.md can load into
+// every condition. Copy results you want to keep into research/ (the 2026-12-08 ones are in
+// research/2026-12-08-unhobbling/).
+const ABL = process.env.ABLATION_DIR || '/private/tmp/nebi-prune-ablation';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TASKS = ['t1', 't2'];
 // Extra conditions (2026-12-08 unhobbling test): ABLATION_CONDS=A,X,L with ABLATION_ROOT_<cond>=<file> for each
