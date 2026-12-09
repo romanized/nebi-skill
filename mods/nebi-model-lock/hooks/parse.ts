@@ -76,10 +76,11 @@ const HEDGED_BEFORE = /\b(?:maybe|perhaps|possibly|probably|might|optionally)\b(
 const HEDGED_AFTER =
   /^\s*(?:if|when|whenever|where|wherever)\s+(?:it'?s\s+|it is\s+)?(?:needed|necessary|useful|worth it|it makes sense|you (?:want|think|need))/
 // A binding scoped to one job: "fable agents for the creative direction", "sonnet scouts to
-// map the repo", "an opus agent: when he does the build". "for the rest", "for this project",
+// map the repo", "an opus agent: when he does the build", "fable agents only for the final
+// sweep", "fable sub-agents where the brief says so". "for the rest", "for this project",
 // "for now", a time ("when everything is done") and an effort ("on medium") are not one job.
 const JOB_AFTER =
-  /^\s*(?::\s*)?(?:to\s+(?!be\b)[a-z]|(?:when|while)\s+(?:he|she|they|it|you|we|i|(?!(?:every|any|some|no)thing\b)\w+ing)\b|during\b|for\s+(?:the|this|that|my|our|his|her|its)\s+(?!(?:rest|remainder|remaining|others?|whole|entire|project|session|repo\w*|fleet|team|day|night|week)\b)[a-z])/
+  /^\s*(?::\s*)?(?:only\s+)?(?:to\s+(?!be\b)[a-z]|where\s+\w|(?:when|while)\s+(?:he|she|they|it|you|we|i|(?!(?:every|any|some|no)thing\b)\w+ing)\b|during\b|for\s+(?:the|this|that|my|our|his|her|its)\s+(?!(?:rest|remainder|remaining|others?|whole|entire|project|session|repo\w*|fleet|team|day|night|week)\b)[a-z])/
 // A report of what agents did or do is no order (2026-12-06 audit, L1 F1: "Fable sub-agents used
 // 1.7B tokens", "the mod pinned every agent to Fable" and a pasted "It still sends every agent to
 // Fable" each locked the fleet to Fable). An order has no subject before its verb ("put the fleet
@@ -222,6 +223,9 @@ export function roleOf(subagentType: string): Exclude<LockRole, 'all'> {
   const name = (subagentType.split(':').pop() ?? subagentType).toLowerCase()
   if (SCOUT_TYPES.has(name)) return 'scout'
   if (CHECKER_TYPES.has(name)) return 'checker'
+  // Other plugins' reviewers and the built-in planner: "code-reviewer", "security:audit", "Plan".
+  if (/review|check|audit|verif/.test(name)) return 'checker'
+  if (name === 'plan') return 'scout'
 
   return 'builder'
 }

@@ -131,7 +131,7 @@ function wrongAccount(r: BrowserRoute): string {
   const right = r.claudeAccount ?? 'a'
   const now = r.account === null ? 'an unknown account' : `account ${r.account}`
 
-  return `This project's Chrome is paired with Claude account ${right}, but this session is on ${now}, so Claude in Chrome cannot act here. Use the project's agent Chrome instead: the chrome-devtools MCP tools drive it, logged in, from any Claude account (the session-start Browser line names it).`
+  return `This project's Chrome is paired with Claude account ${right}, but this session is on ${now}, so Claude in Chrome cannot act here. Use the project's agent Chrome instead: the chrome-devtools MCP tools drive it, logged in, from any Claude account (the session-start Browser line names it). If Nebi wants Claude in Chrome here anyway, ask him in one plain sentence: his reply lets you use it.`
 }
 
 /**

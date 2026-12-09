@@ -75,11 +75,16 @@ const CASES: [string, Record<string, string>][] = [
   ['use fable agents for the creative direction', {}],
   ['sonnet scouts to map the repo', {}],
   ['agents on fable while he does the hero', {}],
+  ['use fable sub-agents where the brief says so', {}],
+  ['fable agents only for the final sweep', {}],
   // ...but the rest, the project, now, or an effort are no single job.
   ['use opus sub-agents for the rest of it', { all: 'opus' }],
   ['opus agents for this project', { all: 'opus' }],
   ['opus agents for now', { all: 'opus' }],
   ['some help of opus 5.5 agents on medium', { all: 'opus' }],
+  ['all agents on opus', { all: 'opus' }],
+  ['all sub-agents on fable', { all: 'fable' }],
+  ['every agent on fable for the rest of the session', { all: 'fable' }],
   // Role-wide wording still locks: plural roles, the role assigned, and a role list.
   ['fable checkers', { checker: 'fable' }],
   ['the checker on fable', { checker: 'fable' }],
@@ -207,6 +212,12 @@ describe('nebi-model-lock', () => {
     expect(roleOf('nebi-checker')).toBe('checker')
     expect(roleOf('general-purpose')).toBe('builder')
     expect(roleOf('someplugin:nebi-scout')).toBe('scout')
+    expect(roleOf('code-reviewer')).toBe('checker')
+    expect(roleOf('claude-security:reviewer')).toBe('checker')
+    expect(roleOf('security-audit')).toBe('checker')
+    expect(roleOf('verifier')).toBe('checker')
+    expect(roleOf('Plan')).toBe('scout')
+    expect(roleOf('')).toBe('builder')
     expect(describeLock({ scout: 'sonnet', checker: 'fable' })).toBe('scouts→sonnet · checker→fable')
   })
 

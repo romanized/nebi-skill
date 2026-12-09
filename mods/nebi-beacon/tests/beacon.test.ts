@@ -388,7 +388,10 @@ describe('nebi-beacon', () => {
       await ui.unmount()
     })
 
-    test(`the row stacks under what other mods drew on ${surface}`, async ($, on) => {
+    // The engine draws the band as one part per plugin, stacked in its own order, and `next(e)`
+    // hands back only core's drawing; so the beacon cannot place itself under another mod's
+    // row, and this test checks that both rows show rather than their order.
+    test(`the row shows beside what other mods drew on ${surface}`, async ($, on) => {
       mock.clock(on, { now: 1_000_000 })
       on('ui.render', { component: 'AbovePrompt' }, ($: any, e: any) => {
         const { Box, Text } = $.ui.resolve(e)
@@ -399,7 +402,9 @@ describe('nebi-beacon', () => {
       const ui = await $.ui.mount({ ...BAND, surface } as any)
 
       await turn($, 't1', 'composer', '❓ Need you — pick a hero')
-      expect(await rowText(ui)).toMatch(/held: rm -rf dist \| .NEED.YOU. \| pick a hero/)
+      const row = await rowText(ui)
+      expect(row).toContain('held: rm -rf dist')
+      expect(row).toMatch(/.NEED.YOU. \| pick a hero/)
       await ui.unmount()
     })
 
