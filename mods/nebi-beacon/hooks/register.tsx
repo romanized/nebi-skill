@@ -6,9 +6,8 @@
 // file per session (CONTRACT.md, v2) lets other sessions and the status line
 // see this one.
 //
-// Without this mod: the reply's own status line, the output style's push
-// sentence, and the status line's other-sessions segment (fed by the Stop
-// hook's fallback beacon files).
+// Without this mod: the reply's own status line and the status line's
+// other-sessions segment (fed by the Stop hook's fallback beacon files).
 //
 // The turn's end comes from `turn.step` (the last main-loop step's text and
 // stop reason) and, for an interrupt during a tool, from that `tool.call`'s
@@ -244,7 +243,8 @@ const idleTurn = (at: number): TurnState => ({
   changedAt: at,
 })
 
-// What the other mods drew in the band: kept unless there is nothing in it.
+// What `next(e)` drew: core's own drawing (other mods' rows are parts of their own,
+// which the engine stacks), kept unless there is nothing in it.
 const isEmpty = (tree: RenderElement | null | undefined) =>
   tree === null || tree === undefined || ((tree.type === 'Box' || tree.type === 'Text') && (tree.children?.length ?? 0) === 0)
 

@@ -242,7 +242,7 @@ describe('nebi-browser', () => {
       expect(await $.tool.call(chrome('list_connected_browsers'))).toMatchObject({ result: expect.any(String) })
       const first = await $.tool.call(chrome('navigate', { url: 'https://admin.shopify.com' }))
       expect(first).toEqual({
-        deny: "This project's Chrome is paired with Claude account b, but this session is on account a, so Claude in Chrome cannot act here. Use the project's agent Chrome instead: the chrome-devtools MCP tools drive it, logged in, from any Claude account (the session-start Browser line names it).",
+        deny: "This project's Chrome is paired with Claude account b, but this session is on account a, so Claude in Chrome cannot act here. Use the project's agent Chrome instead: the chrome-devtools MCP tools drive it, logged in, from any Claude account (the session-start Browser line names it). If Nebi wants Claude in Chrome here anyway, ask him in one plain sentence: his reply lets you use it.",
       })
       // Retries and sub-agents stay stopped until his next own prompt.
       expect(await $.tool.call(chrome('computer', { action: 'screenshot' }))).toMatchObject({ deny: expect.stringContaining(USE_AGENT_CHROME) })
