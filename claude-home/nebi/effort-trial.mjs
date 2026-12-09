@@ -75,7 +75,7 @@ function emptySide() {
 }
 
 function session(acc, id) {
-  if (!acc.sessions.has(id)) acc.sessions.set(id, { requests: 0, output: 0, turns: 0, nudges: 0, interactive: false });
+  if (!acc.sessions.has(id)) acc.sessions.set(id, { requests: 0, output: 0, input: 0, cacheRead: 0, cacheWrite: 0, turns: 0, nudges: 0, interactive: false });
   return acc.sessions.get(id);
 }
 
@@ -133,6 +133,12 @@ export async function scanFile(file, win, state, options = {}) {
       const s = session(acc, record.sessionId);
       s.requests += 1;
       s.output += output;
+      // Each billing class has its own price: an effort change moves turns, and every turn
+      // re-reads the cached prefix, so output alone undercounts what a session costs.
+      const usage = message.usage ?? {};
+      s.input += Number(usage.input_tokens) || 0;
+      s.cacheRead += Number(usage.cache_read_input_tokens) || 0;
+      s.cacheWrite += Number(usage.cache_creation_input_tokens) || 0;
       continue;
     }
     if (record.uuid && state.seen.has(record.uuid)) continue;
@@ -203,6 +209,9 @@ function summarize(acc, failures, feedback, days, interactive) {
     outputMedian: quantile(outputs, 0.5),
     outputP90: quantile(outputs, 0.9),
     outputPerSession: quantile(sessions.map(s => s.output), 0.5),
+    inputPerSession: quantile(sessions.map(s => s.input), 0.5),
+    cacheReadPerSession: quantile(sessions.map(s => s.cacheRead), 0.5),
+    cacheWritePerSession: quantile(sessions.map(s => s.cacheWrite), 0.5),
     turnsPerSession: sessions.length ? turns / sessions.length : null,
     interactiveSessions: sessions.filter(s => s.interactive).length,
     nudgesPer100Turns: turns ? (100 * sessions.reduce((sum, s) => sum + s.nudges, 0)) / turns : null,
@@ -283,6 +292,9 @@ export function render(result) {
     ['Output tokens/request, median', num(b.outputMedian), num(a.outputMedian), change(b.outputMedian, a.outputMedian)],
     ['Output tokens/request, p90', num(b.outputP90), num(a.outputP90), change(b.outputP90, a.outputP90)],
     ['Output tokens/session, median', num(b.outputPerSession), num(a.outputPerSession), change(b.outputPerSession, a.outputPerSession)],
+    ['Uncached input/session, median', num(b.inputPerSession), num(a.inputPerSession), change(b.inputPerSession, a.inputPerSession)],
+    ['Cache reads/session, median', num(b.cacheReadPerSession), num(a.cacheReadPerSession), change(b.cacheReadPerSession, a.cacheReadPerSession)],
+    ['Cache writes/session, median', num(b.cacheWritePerSession), num(a.cacheWritePerSession), change(b.cacheWritePerSession, a.cacheWritePerSession)],
     ['Turns/session, mean', num(b.turnsPerSession, 1), num(a.turnsPerSession, 1), change(b.turnsPerSession, a.turnsPerSession)],
     ['Stop nudges per 100 turns', num(b.nudgesPer100Turns, 1), num(a.nudgesPer100Turns, 1), change(b.nudgesPer100Turns, a.nudgesPer100Turns)],
     ['Complaints/session', num(b.complaintsPerSession, 2), num(a.complaintsPerSession, 2), change(b.complaintsPerSession, a.complaintsPerSession)],

@@ -1,5 +1,5 @@
 // What a held call shows and how it was answered.
-export type RedButtonChoice = 'run' | 'block' | 'allow' | 'escape' | 'unloaded' | 'interrupted' | 'timeout'
+export type RedButtonChoice = 'run' | 'block' | 'allow' | 'escape' | 'unloaded' | 'interrupted' | 'timeout' | 'unattended'
 
 export type RedButtonHold = {
   // A fresh id per hold, so a press on an old drawing never answers a new call.

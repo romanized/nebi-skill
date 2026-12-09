@@ -23,7 +23,6 @@ const PACE_MAX_AGE_MS = 20 * 60 * 1000;
 const VISIBILITY_TTL_MS = 24 * 60 * 60 * 1000;
 const REFRESH_THROTTLE_MS = 5 * 60 * 1000;
 const WRAPPERS = new Set(['sudo', 'command', 'exec', 'env', 'nohup', 'time', 'then', 'do', 'else', '!']);
-const BREAK_GLASS_TOUCH = /--break-glass\b|actions-break-glass\.json/;
 
 const stateDir = () => process.env.NEBI_STATE_DIR || path.join(os.homedir(), '.agents', 'nebi', 'state');
 const monthOf = (now) => `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -160,6 +159,12 @@ function refreshPace(now) {
   spawn(process.execPath, [script, '--json', '--refresh'], { detached: true, stdio: 'ignore', env: process.env }).unref();
 }
 
+/** Runs the break-glass flag or names its state file as a bare word. Prose (a quoted note, a commit
+ *  message, a heredoc body) passes, so writing about the break-glass is never blocked. */
+export function touchesBreakGlass(command) {
+  return splitCommands(command).some((words) => words.some((w) => /^--break-glass(?:=|$)/.test(w) || (!/\s/.test(w) && w.includes('actions-break-glass'))));
+}
+
 /** True when Nebi opened the break-glass for this repo today (UTC). */
 function breakGlass(slug, now) {
   let map = {};
@@ -186,7 +191,7 @@ function decideOrThrow(input, deps) {
   if (input?.tool_name !== 'Bash') return null;
   const command = input?.tool_input?.command;
   if (typeof command !== 'string' || !/\b(git|gh)\b|break-glass/.test(command)) return null;
-  if (BREAK_GLASS_TOUCH.test(command)) {
+  if (touchesBreakGlass(command)) {
     return deny('Blocked: only Nebi opens the CI break-glass, by running actions-budget.mjs --break-glass in a terminal. '
       + 'Do not run it, create or edit its file, or look for another way around the CI budget. Report that the push is waiting on it.');
   }

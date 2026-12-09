@@ -101,6 +101,11 @@ test('an agent cannot open or forge the break-glass, whatever the verdict', () =
     assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/);
   }
   assert.equal(decide(bash('node actions-budget.mjs --brief'), deps({ verdict: 'STOP' })), null);
+  // Writing about it is fine: a commit message, a quoted note, a heredoc body.
+  for (const prose of [
+    'git commit -m "only actions-budget.mjs --break-glass <owner/repo> lifts a STOP"',
+    "cat > note.md <<'EOF'\nNebi runs actions-budget.mjs --break-glass nebi/shop; agents never touch actions-break-glass.json\nEOF",
+  ]) assert.equal(decide(bash(prose), deps({ verdict: 'OK' })), null, prose);
 });
 
 test('public and unknown repos are skipped', () => {

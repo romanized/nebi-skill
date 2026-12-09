@@ -9,7 +9,11 @@ import { observe, show } from '../nebi/context.mjs';
 import { recentComplaints } from './feedback-capture.mjs';
 
 // Route files can sit in a cloned repository: keep their values to one short plain line.
-const plain = (value, max = 60) => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
+// A clipped value ends in an ellipsis, so the model knows the rest is in the named file.
+const plain = (value, max = 60) => {
+  const flat = String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
 
 /** The project's agent Chrome (nebi/agent-chrome.mjs), or null when this machine has none. */
 async function agentBrowser(cwd) {

@@ -71,11 +71,16 @@ function collect(rows) {
     if (row.type === 'assistant') {
       for (const block of blocks(content)) {
         if (block.type === 'tool_use') uses.set(block.id, block);
-        if (block.type !== 'text') continue;
-        for (const sentence of block.text.split(/(?<=[.!?])\s+|\n+/)) {
+        // Opus 5.5 returns a note between tool calls that runs past a sentence or two as a
+        // `thinking` block, empty unless the request asked for a display that returns its text.
+        // Such a note can still carry a promise. Its decisions stay out: a reasoning summary in
+        // the same block type would crowd that list.
+        const isNote = block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking.trim() !== '';
+        if (block.type !== 'text' && !isNote) continue;
+        for (const sentence of (isNote ? block.thinking : block.text).split(/(?<=[.!?])\s+|\n+/)) {
           if (sentence.length < 12) continue;
           if (PROMISE.test(sentence)) promises.push(one(sentence, 240));
-          else if (DECISION.test(sentence)) decisions.push(one(sentence, 240));
+          else if (!isNote && DECISION.test(sentence)) decisions.push(one(sentence, 240));
         }
       }
       continue;

@@ -48,6 +48,9 @@ let heldId: string | null = null
 let isKilled: boolean | undefined
 // NEBI_VERIFY=1, read once per module load: a verification session.
 let isVerifyCached: boolean | undefined
+// A run nobody watches (claude -p, the SDK): set at session.start from isInteractive. A module that
+// reloaded mid-session falls back to the entrypoint Claude Code exports (sdk-cli, sdk-ts and so on).
+let isUnattendedRun: boolean | undefined
 // userConfig `push`: one phone push per hold.
 let isPushOn = true
 
@@ -55,6 +58,7 @@ export const register: Register = (on, options) => {
   isPushOn = options.push !== false
 
   on('session.start', async ($, e, next) => {
+    if (typeof e.isInteractive === 'boolean') isUnattendedRun = !e.isInteractive
     const result = await next(e)
     if (await killed($)) return result
     // A pane flag left over would hide the band row: a new session starts with the band.
@@ -94,6 +98,13 @@ export const register: Register = (on, options) => {
       const instead = risk.hint ?? 'Report the exact command to the lead instead of trying another route.'
 
       return { deny: `Nebi's Red Button blocks sub-agents from ${risk.label}. ${instead}` }
+    }
+
+    // Nobody can press the button in an unattended run: answer at once instead of holding 10 min.
+    if (await unattended($)) {
+      $.ui.log(`nebi-red-button: denied in an unattended run: ${risk.short}`, { to: 'debug' })
+
+      return { deny: denial(risk, 'unattended') }
     }
 
     const choice = await holdCall($, risk, next.signal)
@@ -227,6 +238,7 @@ async function choose($: EngineInterface, id: string | null, choice: RedButtonCh
 /** What the model reads when a held call does not run. Exported for the tests. */
 export function denial(risk: Risk, choice: RedButtonChoice): string {
   if (choice === 'interrupted') return `Red Button held this (${risk.label}) and the turn was interrupted before Nebi answered. Ask before trying another route.`
+  if (choice === 'unattended') return `Red Button blocks ${risk.label} in a run nobody is watching. Skip this step, carry on with the rest, and put the exact command in your final reply.`
   if (choice === 'timeout') return "Nebi didn't answer in 10 min. Skip this step, carry on with the rest, and put the exact command in your ❓ line."
   if (choice === 'unloaded') return `Red Button's dialog closed before Nebi answered (${risk.label}). Skip this step, carry on with the rest, and put the exact command in your ❓ line.`
 
@@ -243,6 +255,12 @@ async function killed($: EngineInterface): Promise<boolean> {
   }
 
   return isKilled
+}
+
+async function unattended($: EngineInterface): Promise<boolean> {
+  if (isUnattendedRun === undefined) isUnattendedRun = /^sdk/.test((await $.env.get('CLAUDE_CODE_ENTRYPOINT').catch(() => undefined)) ?? '')
+
+  return isUnattendedRun
 }
 
 // NEBI_VERIFY=1: a verification session that must never reach Nebi or his other sessions.

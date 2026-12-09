@@ -44,7 +44,7 @@ Capping agents "at most four at once" did not help. It limits concurrency, not t
    - S2 builds systems headless.
    - S3 builds the look (Blender, art, VFX data) headless.
    - S4 takes UI and flow, and pauses whenever the load is high.
-7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet. Nebi replaced MeiMei's "xhigh everywhere" (N-19) with this on 2026-12-01. Every brief names its model and effort with a few words why. A guide for games:
+7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet, so no "xhigh everywhere". Every brief names its model and effort with a few words why. A guide for games:
    - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. Nebi notices xhigh over high on builders, so when a builder's call is close, pick xhigh.
    - `high` for a well-specified slice with a focused check it can run.
    - `medium` for content and data wiring; `low` for mechanical passes.

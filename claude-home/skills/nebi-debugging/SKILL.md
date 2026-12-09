@@ -25,7 +25,7 @@ Before touching a fix:
 
 ## Worst-case first
 
-When something can go wrong, find the **worst-case scenario** and make sure the fix covers *that*, not just the happy path. Add validation at the layers this failure actually passes through — the invariant's owner or the trust boundary — so the bug can't reoccur. Not blanket defensive checks everywhere (§5: no error handling for impossible cases).
+When something can go wrong, find the **worst-case scenario** and make sure the fix covers *that*, not just the happy path. Add validation at the layers this failure actually passes through — the invariant's owner or the trust boundary — so the bug can't reoccur. Not blanket defensive checks everywhere, and no error handling for cases that cannot happen.
 
 ## Don't cop out
 

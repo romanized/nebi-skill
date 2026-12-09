@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 
-import { DEFAULT_PINGS, LATE_MS, PING_AFTER_MS, cachedTokens, contextTokens, idleCompactMinFrom, idleCompactionOn, maxPingsFrom, pingAfterFrom, plan } from '../hooks/parts'
+import { DEFAULT_PINGS, LATE_MS, PING_AFTER_MS, cachedTokens, contextTokens, idleCompactMinFrom, idleCompactionOn, maxPingsFrom, outputTokens, pingAfterFrom, plan } from '../hooks/parts'
 
 const HOME = '/Users/n'
 const SESSION = 'sess-1'
@@ -106,6 +106,12 @@ describe('nebi-keepwarm plan', () => {
     expect(cachedTokens({ isAnswered: true, usage: { cache_read_input_tokens: 5 } })).toBe(5)
     expect(cachedTokens({ isAnswered: false, reason: 'nothing-to-fork' })).toBe(0)
     expect(cachedTokens(null)).toBe(0)
+  })
+
+  test('output tokens come from any fork arm', () => {
+    expect(outputTokens({ isAnswered: true, usage: { output_tokens: 412 } })).toBe(412)
+    expect(outputTokens({ isAnswered: false, reason: 'nothing-to-fork' })).toBe(0)
+    expect(outputTokens(null)).toBe(0)
   })
 })
 

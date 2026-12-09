@@ -125,3 +125,21 @@ test('a sub-agent and a background job finishing mid-turn (queued attachment row
   assert.match(out, /- (?=[^\n]*b68pml14p completed: node capture\.mjs)(?=[^\n]*a00c40affc5fb1315 completed: sub-agent: Browser logins lane)/);
   assert.doesNotMatch(out, /not seen finishing[^\n]*\n(- [^\n]*\n)*- (b68pml14p|a00c40affc5fb1315):/);
 });
+
+test('a promise written in a thinking block is carried over; its decisions are not', () => {
+  const rows = [
+    user('Fix the flaky upload test.'),
+    assistant([
+      { type: 'thinking', thinking: 'The retry wraps the wrong call. Once the CI run lands I\'ll re-run the upload suite three times to confirm.\nGoing with a fixed 2 s backoff because the mock clock ignores jitter.' },
+      { type: 'thinking', thinking: '' },
+      { type: 'tool_use', id: 'k1', name: 'Bash', input: { command: 'npm test' } },
+    ]),
+    user([{ type: 'tool_result', tool_use_id: 'k1', content: 'ok' }]),
+  ];
+  const file = path.join(dir, 'thinking.jsonl');
+  writeFileSync(file, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`);
+  const out = runGuard({ hook_event_name: 'PreCompact', trigger: 'auto', transcript_path: file, cwd: dir, session_id: 's2' });
+  assert.match(out, /I'll re-run the upload suite three times/);
+  assert.doesNotMatch(out, /fixed 2 s backoff/, 'reasoning in a thinking block stays out of the decisions list');
+});
+
