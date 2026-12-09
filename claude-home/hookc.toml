@@ -1,20 +1,30 @@
-# hookc.toml: deployed to ~/.claude/hookc.toml. Read by nebi/bin/hookc in front of three PreToolUse hooks.
+# hookc.toml: deployed to ~/.claude/hookc.toml. Read by nebi/bin/hookc in front of the PreToolUse hooks below.
 # Triggers must be a superset of what each hook acts on; any doubt (bad file, bad payload) runs the hook.
 
-# kill-guard.mjs gate: /\b(pkill|pgrep|killall|osascript)\b/ on the command with ' " \ removed.
+# kill-guard.mjs gate (mayKill): /\b(pkill|pgrep|killall|osascript)\b/ on the command with ' " \ removed,
+# or the word kill together with ps or -1. The last regex is the word kill on its own, which covers both.
 [kill-guard]
 event = "PreToolUse"
 tools = ["Bash"]
 field = "command"
-regex = ["p['\"\\\\]*k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l", "p['\"\\\\]*g['\"\\\\]*r['\"\\\\]*e['\"\\\\]*p", "k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l['\"\\\\]*a['\"\\\\]*l['\"\\\\]*l", "o['\"\\\\]*s['\"\\\\]*a['\"\\\\]*s['\"\\\\]*c['\"\\\\]*r['\"\\\\]*i['\"\\\\]*p['\"\\\\]*t"]
+regex = ["p['\"\\\\]*k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l", "p['\"\\\\]*g['\"\\\\]*r['\"\\\\]*e['\"\\\\]*p", "k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l['\"\\\\]*a['\"\\\\]*l['\"\\\\]*l", "o['\"\\\\]*s['\"\\\\]*a['\"\\\\]*s['\"\\\\]*c['\"\\\\]*r['\"\\\\]*i['\"\\\\]*p['\"\\\\]*t", "(^|[^A-Za-z0-9_])k['\"\\\\]*i['\"\\\\]*l['\"\\\\]*l([^A-Za-z0-9_]|$)"]
 
-# actions-guard.mjs gate: /\b(git|gh)\b|break-glass/ on the raw command.
+# actions-guard.mjs gate: /\b(git|gh)\b|break-glass|actions-(pace|repo-visibility)/ on the raw command.
 [actions-guard]
 event = "PreToolUse"
 tools = ["Bash"]
 field = "command"
 regex = ["(^|[^A-Za-z0-9_])(git|gh)([^A-Za-z0-9_]|$)"]
-contains = ["break-glass"]
+contains = ["break-glass", "actions-pace", "actions-repo-visibility"]
+
+# actions-guard.mjs again, for the file tools: it denies a write to one of its own state files
+# (actions-break-glass.json, actions-pace.json, actions-repo-visibility.json in ~/.agents/nebi/state).
+# NotebookEdit has no file_path, so it always runs the hook: a missing field is "unsure".
+[actions-guard-files]
+event = "PreToolUse"
+tools = ["Write", "Edit", "MultiEdit", "NotebookEdit"]
+field = "file_path"
+contains = ["actions-break-glass", "actions-pace", "actions-repo-visibility"]
 
 # steer-channel.mjs stdin triggers (deploy.mjs runs the hook first when nebi/AGENT_STOP or nebi/STEER.md exists):
 # Skill tool, a Bash load of an installed or parked SKILL.md, the two Claude in Chrome browser tools.

@@ -62,3 +62,17 @@ test('every entry guard fires when its script is reached through a symlink (hook
   assert.equal(list.status, 0, list.stderr);
   assert.match(list.stdout, /skills/);
 });
+
+test('a guard imported from stdin, where argv[1] is no real path, loads without running (g1-8)', async () => {
+  const { pathToFileURL } = await import('node:url');
+  for (const rel of ['claude-home/hooks/kill-guard.mjs', 'claude-home/hooks/actions-guard.mjs']) {
+    const url = pathToFileURL(path.join(root, rel)).href;
+    const loaded = spawnSync(process.execPath, ['--input-type=module', '-'], {
+      input: `const guard = await import(${JSON.stringify(url)}); console.log(Object.keys(guard).length > 0 ? 'loaded' : 'empty');`,
+      encoding: 'utf8',
+      cwd: temp,
+    });
+    assert.equal(loaded.status, 0, `${rel}: ${loaded.stderr}`);
+    assert.equal(loaded.stdout.trim(), 'loaded', rel);
+  }
+});

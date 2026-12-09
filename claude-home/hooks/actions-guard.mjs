@@ -1,15 +1,23 @@
 #!/usr/bin/env node
-// actions-guard.mjs — Claude Code PreToolUse hook (matcher Bash): paces GitHub Actions minutes.
+// actions-guard.mjs — Claude Code PreToolUse hook: paces GitHub Actions minutes (matcher Bash) and
+// keeps its own state files out of agents' hands (Bash, and Write|Edit|MultiEdit|NotebookEdit).
 // Why: in November 2026 agents pushed to open PRs over and over (one PR ran 125 times) and the
 // whole 3,000-minute monthly quota was gone on the 7th.
-// It fires only on commands that start CI on GitHub: git push, gh pr create, gh pr ready,
-// gh workflow run, gh run rerun. Public repos are free and skipped. For a private repo it reads
+// It fires on commands that start CI on GitHub: git push, gh pr create/ready/merge/reopen/update-branch,
+// gh workflow run, gh run rerun, and a `gh api` call that dispatches, re-runs or merges; also behind
+// timeout, xargs, `bash -c` and eval. Public repos are free and skipped. For a private repo it reads
 // the verdict nebi/actions-budget.mjs cached in ~/.agents/nebi/state/actions-pace.json:
 //   OK   silent
 //   SLOW allow, with additionalContext on minutes used and how to push cheaper
 //   STOP deny, unless Nebi opened the break-glass for that repo today: actions-budget.mjs
 //        --break-glass <owner/repo>, run in a terminal (it refuses a shell without one, which is what
-//        an agent gets). Agent commands that run it or touch its file are denied here, whatever the verdict.
+//        an agent gets). When GitHub does not say whether the repo is public, STOP denies with "retry".
+// Whatever the verdict, an agent command that runs the break-glass, or writes one of the guard's
+// state files (break-glass, pace, repo visibility) by shell or by file tool, is denied. Reading
+// them, or searching for the flag's name, is not.
+// It also carries the chained-check rule from check-chain.mjs: a git merge, git push or gh pr merge
+// that runs in one command with a test or CI run whose result nothing reads is denied; a git commit
+// in that shape only gets a note.
 // A stale or missing verdict is used as is (a missing or other-month one counts as OK) and is
 // refreshed by a detached background process, so the hook never waits on the GitHub API.
 // Fail-safe: any error → exit 0 and no output, never blocks a tool.
@@ -18,64 +26,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chainedCheck } from './check-chain.mjs';
+import { isEntry } from './runtime.mjs';
+import { INTERPRETERS, MAX_DEPTH, gitCommand, innerScript, invocation, scan } from './shell-words.mjs';
 
 const PACE_MAX_AGE_MS = 20 * 60 * 1000;
 const VISIBILITY_TTL_MS = 24 * 60 * 60 * 1000;
 const REFRESH_THROTTLE_MS = 5 * 60 * 1000;
-const WRAPPERS = new Set(['sudo', 'command', 'exec', 'env', 'nohup', 'time', 'then', 'do', 'else', '!']);
+const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
 const stateDir = () => process.env.NEBI_STATE_DIR || path.join(os.homedir(), '.agents', 'nebi', 'state');
 const monthOf = (now) => `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+const expandHome = (word) => word.replace(/^(~|\$HOME|\$\{HOME\})(?=$|\/)/, os.homedir());
 
 // ---------------------------------------------------------------- reading the command
 
-/** Simple commands of a shell line as word lists; quotes removed, comments and heredoc bodies dropped. */
-export function splitCommands(text) {
-  const cmds = [];
-  let words = [];
-  let word = '';
-  let isWord = false;
-  const endWord = () => { if (isWord) words.push(word); word = ''; isWord = false; };
-  const endCmd = () => { endWord(); if (words.length) cmds.push(words); words = []; };
-  const heredocs = [];
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '\\') { word += text[i + 1] ?? ''; isWord = true; i++; }
-    else if (ch === "'") {
-      const end = text.indexOf("'", i + 1);
-      word += text.slice(i + 1, end < 0 ? text.length : end);
-      isWord = true;
-      i = end < 0 ? text.length : end;
-    } else if (ch === '"') {
-      isWord = true;
-      for (i++; i < text.length && text[i] !== '"'; i++) word += text[i] === '\\' ? (text[++i] ?? '') : text[i];
-    } else if (ch === '#' && !isWord) {
-      while (i + 1 < text.length && text[i + 1] !== '\n') i++;
-    } else if (ch === '<' && text[i + 1] === '<' && text[i + 2] !== '<') {
-      endWord();
-      const tag = /^<<-?\s*(['"]?)([\w-]+)\1/.exec(text.slice(i));
-      if (tag) { heredocs.push(tag[2]); i += tag[0].length - 1; } else i++;
-    } else if (ch === '\n') {
-      endCmd();
-      for (const end of heredocs.splice(0)) {
-        for (let from = i + 1; from <= text.length;) {
-          const nl = text.indexOf('\n', from);
-          const stop = nl < 0 ? text.length : nl;
-          if (text.slice(from, stop).trim() === end) { i = stop; break; }
-          if (nl < 0) { i = text.length; break; }
-          from = stop + 1;
-        }
-      }
-    } else if (ch === ';' || ch === '&' || ch === '|' || ch === '(' || ch === ')') endCmd();
-    else if (/\s/.test(ch)) endWord();
-    else { word += ch; isWord = true; }
-  }
-  endCmd();
-  return cmds;
-}
-
-const GIT_VALUE_FLAGS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path']);
-const GH_CI = [['pr', 'create'], ['pr', 'ready'], ['workflow', 'run'], ['run', 'rerun']];
+const GH_CI = [['pr', 'create'], ['pr', 'ready'], ['pr', 'merge'], ['pr', 'reopen'], ['pr', 'update-branch'], ['workflow', 'run'], ['run', 'rerun']];
+// REST paths that start workflow runs when written to: a dispatch, a re-run, a merge.
+const API_CI = /(?:^|\/)repos\/([^/\s]+)\/([^/\s]+)\/(?:\S*\/)?(?:dispatches|rerun|rerun-failed-jobs|merge)\/?$/;
 
 const repoFlag = (args) => {
   for (let i = 0; i < args.length; i++) {
@@ -85,33 +53,99 @@ const repoFlag = (args) => {
   return null;
 };
 
+/** The repo a `gh api` call starts CI on, or null. gh sends POST as soon as a field or body is given. */
+function apiCiRepo(args) {
+  const target = args.map((a) => API_CI.exec(a)).find(Boolean);
+  if (!target) return null;
+  let method = null;
+  for (let i = 0; i < args.length && !method; i++) {
+    if (args[i] === '-X' || args[i] === '--method') method = args[i + 1];
+    else method = /^(?:-X|--method=)(.+)$/.exec(args[i])?.[1] ?? null;
+  }
+  const hasBody = args.some((a) => /^(-f|-F|--field|--raw-field|--input)/.test(a));
+  return (method ?? (hasBody ? 'POST' : 'GET')).toUpperCase() === 'GET' ? null : `${target[1]}/${target[2]}`;
+}
+
 /** The first CI-starting command in a shell line: { kind, cwd, repo } (cwd follows `cd` and `git -C`), or null. */
-export function ciCommand(command, baseCwd) {
+export function ciCommand(command, baseCwd, depth = 0) {
   let cwd = baseCwd;
-  const go = (dir) => { if (dir) cwd = path.resolve(cwd || '.', dir.replace(/^~(?=$|\/)/, os.homedir())); };
-  for (const words of splitCommands(command)) {
-    let i = 0;
-    while (i < words.length && (WRAPPERS.has(words[i]) || /^[A-Za-z_]\w*=/.test(words[i]))) i++;
-    const name = (words[i] ?? '').split('/').pop();
-    const args = words.slice(i + 1);
+  const go = (dir) => { if (dir) cwd = path.resolve(cwd || '.', expandHome(dir)); };
+  for (const words of scan(command).cmds) {
+    const { name, args } = invocation(words);
     if (name === 'cd') { go(args[0]); continue; }
     if (name === 'git') {
-      let at = 0;
+      const { options, sub, rest } = gitCommand(args);
       let dir = cwd;
-      while (at < args.length && args[at].startsWith('-')) {
-        if (args[at] === '-C') dir = path.resolve(dir || '.', args[at + 1] ?? '.');
-        at += GIT_VALUE_FLAGS.has(args[at]) ? 2 : 1;
-      }
-      if (args[at] === 'push' && !args.slice(at + 1).some((a) => a === '--dry-run' || a === '-n')) {
-        return { kind: 'git push', cwd: dir, repo: null };
-      }
+      for (const [at, option] of options.entries()) if (option === '-C') dir = path.resolve(dir || '.', options[at + 1] ?? '.');
+      if (sub === 'push' && !rest.some((a) => a === '--dry-run' || a === '-n')) return { kind: 'git push', cwd: dir, repo: null };
     } else if (name === 'gh') {
       const rest = args.filter((a) => !a.startsWith('-'));
       const hit = GH_CI.find(([a, b]) => rest[0] === a && rest[1] === b);
       if (hit) return { kind: `gh ${hit.join(' ')}`, cwd, repo: repoFlag(args) };
+      const apiRepo = rest[0] === 'api' ? apiCiRepo(args) : null;
+      if (apiRepo) return { kind: 'gh api (starts CI)', cwd, repo: apiRepo };
+    } else if (depth < MAX_DEPTH && !INTERPRETERS.has(name)) {
+      // `bash -c "git push"`, `eval "git push"`, `env -S "git push"`: the string is a command line too.
+      const inner = innerScript(name, args);
+      const hit = inner === null ? null : ciCommand(inner, cwd, depth + 1);
+      if (hit) return hit;
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------- the guard's own state files
+
+const STATE_FILE = /^actions-(break-glass|pace|repo-visibility)\.json/;
+// Tools that only search for or show text: naming the flag there runs nothing.
+const SEARCH_TOOLS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack']);
+// Commands that write or remove every file they are given, and ones that write only the last.
+const WRITES_ALL = new Set(['tee', 'mv', 'rm', 'unlink', 'touch', 'truncate', 'shred']);
+const WRITES_LAST = new Set(['cp', 'ln', 'install', 'rsync', 'ditto', 'mv']);
+
+const sameDir = (a, b) => {
+  if (a === b) return true;
+  try { return fs.realpathSync(a) === fs.realpathSync(b); } catch { return false; }
+};
+const inStateDir = (dir, cwd) => sameDir(path.resolve(cwd || '.', expandHome(dir) || '.'), stateDir());
+
+/**
+ * True when a path names one of the guard's state files in the real state folder. In a shell word the
+ * folder may only be known when the shell runs it (a variable, a glob): then the name alone decides.
+ */
+function isStateFile(word, cwd, { isShellWord = false } = {}) {
+  if (typeof word !== 'string' || (isShellWord && /\s/.test(word))) return false;
+  const name = path.basename(word);
+  if (!STATE_FILE.test(name)) return false;
+  const dir = expandHome(word).slice(0, -name.length);
+  if (isShellWord && /[$`*?]/.test(dir)) return true;
+  return inStateDir(dir, cwd);
+}
+
+/**
+ * Runs the break-glass flag, or writes one of the guard's state files. Prose (a quoted note, a commit
+ * message, a heredoc body), a search for the flag's name and a read of the files all pass.
+ */
+export function touchesBreakGlass(command, baseCwd) {
+  let cwd = baseCwd;
+  const isState = (word) => isStateFile(word, cwd, { isShellWord: true });
+  for (const words of scan(command).cmds) {
+    const { name, args } = invocation(words);
+    if (name === 'cd') { if (args[0]) cwd = path.resolve(cwd || '.', expandHome(args[0])); continue; }
+    const isSearch = SEARCH_TOOLS.has(name) || (name === 'git' && gitCommand(args).sub === 'grep');
+    if (!isSearch && words.some((w) => /^--break-glass(?:=|$)/.test(w))) return true;
+    if (words.writes.some(isState)) return true;
+    const files = args.filter((a) => !a.startsWith('-'));
+    if (WRITES_ALL.has(name) && files.some(isState)) return true;
+    if (WRITES_LAST.has(name) && files.length > 1) {
+      const target = files.at(-1);
+      // `cp x <state dir>/` writes x's own name there.
+      if (isState(target) || (inStateDir(target, cwd) && files.slice(0, -1).some((f) => STATE_FILE.test(path.basename(f))))) return true;
+    }
+    if (/^(sed|perl)$/.test(name) && args.some((a) => /^-[A-Za-z]*i/.test(a)) && files.some(isState)) return true;
+    if (name === 'dd' && args.some((a) => a.startsWith('of=') && isState(a.slice(3)))) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- the real dependencies
@@ -124,13 +158,20 @@ function remoteSlug(cwd) {
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
+/** The cached verdict, or null when there is none or it lacks the numbers a real account-wide run writes. */
 function readPace() {
-  try { return JSON.parse(fs.readFileSync(path.join(stateDir(), 'actions-pace.json'), 'utf8')); } catch { return null; }
+  try {
+    const record = JSON.parse(fs.readFileSync(path.join(stateDir(), 'actions-pace.json'), 'utf8'));
+    return Number.isFinite(record?.used) && Number.isFinite(record?.quota) ? record : null;
+  } catch { return null; }
 }
 
 const visibilityFile = () => path.join(stateDir(), 'actions-repo-visibility.json');
 
-/** true = private, false = public, null = unknown. A day's cache first, then one quick gh call. */
+/**
+ * true = private, false = public, null = unknown. A day's cache first, then one gh call. When gh
+ * fails or is slow, an expired answer still stands: a repo's visibility almost never changes.
+ */
 function visibility(slug, now) {
   let cache = {};
   try { cache = JSON.parse(fs.readFileSync(visibilityFile(), 'utf8')); } catch {}
@@ -138,8 +179,8 @@ function visibility(slug, now) {
   if (hit && now.getTime() - hit.at < VISIBILITY_TTL_MS) return hit.private;
   let isPrivate;
   try {
-    isPrivate = execFileSync('gh', ['api', `repos/${slug}`, '--jq', '.private'], { encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
-  } catch { return null; }
+    isPrivate = execFileSync('gh', ['api', `repos/${slug}`, '--jq', '.private'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
+  } catch { return typeof hit?.private === 'boolean' ? hit.private : null; }
   try {
     fs.mkdirSync(stateDir(), { recursive: true });
     fs.writeFileSync(visibilityFile(), JSON.stringify({ ...cache, [slug]: { private: isPrivate, at: now.getTime() } }));
@@ -159,12 +200,6 @@ function refreshPace(now) {
   spawn(process.execPath, [script, '--json', '--refresh'], { detached: true, stdio: 'ignore', env: process.env }).unref();
 }
 
-/** Runs the break-glass flag or names its state file as a bare word. Prose (a quoted note, a commit
- *  message, a heredoc body) passes, so writing about the break-glass is never blocked. */
-export function touchesBreakGlass(command) {
-  return splitCommands(command).some((words) => words.some((w) => /^--break-glass(?:=|$)/.test(w) || (!/\s/.test(w) && w.includes('actions-break-glass'))));
-}
-
 /** True when Nebi opened the break-glass for this repo today (UTC). */
 function breakGlass(slug, now) {
   let map = {};
@@ -177,6 +212,14 @@ export const realDeps = () => ({ now: new Date(), readPace, remoteSlug, visibili
 
 // ---------------------------------------------------------------- the decision
 
+const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
+// Context only: no permissionDecision, so the normal permission flow still runs.
+const note = (text) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } });
+
+const BREAK_GLASS_DENY = 'Blocked: only Nebi opens the CI break-glass, by running actions-budget.mjs --break-glass in a terminal. '
+  + 'Do not run it, write the guard\'s state files (break-glass, pace, repo visibility), or look for another way around the CI budget. '
+  + 'Report that the push is waiting on it.';
+
 function facts(p, ageMin) {
   return `GitHub Actions minutes this month: ${p.used} of ${p.quota} used (pace line ${p.paceLine}, ${p.reserve} kept in reserve), `
     + `${p.dailyBudget} min/day left for the ${p.daysLeft} days to go (figures ${ageMin} min old).`;
@@ -188,42 +231,59 @@ export function decide(input, deps = realDeps()) {
 }
 
 function decideOrThrow(input, deps) {
+  const cwd = input?.tool_input?.cwd ?? input?.cwd ?? process.cwd();
+  if (FILE_TOOLS.has(input?.tool_name)) {
+    const file = input?.tool_input?.file_path ?? input?.tool_input?.notebook_path;
+    return isStateFile(file, cwd) ? deny(BREAK_GLASS_DENY) : null;
+  }
   if (input?.tool_name !== 'Bash') return null;
   const command = input?.tool_input?.command;
-  if (typeof command !== 'string' || !/\b(git|gh)\b|break-glass/.test(command)) return null;
-  if (touchesBreakGlass(command)) {
-    return deny('Blocked: only Nebi opens the CI break-glass, by running actions-budget.mjs --break-glass in a terminal. '
-      + 'Do not run it, create or edit its file, or look for another way around the CI budget. Report that the push is waiting on it.');
-  }
-  const hit = ciCommand(command, input?.tool_input?.cwd ?? input?.cwd ?? process.cwd());
+  if (typeof command !== 'string' || !/\b(git|gh)\b|break-glass|actions-(pace|repo-visibility)/.test(command)) return null;
+  if (touchesBreakGlass(command, cwd)) return deny(BREAK_GLASS_DENY);
+
+  let chain = null;
+  try { chain = chainedCheck(command); } catch { /* the budget check still runs */ }
+  if (chain?.deny) return deny(chain.deny);
+  const budget = budgetDecision(command, cwd, deps);
+  if (!chain?.advise) return budget;
+  if (!budget) return note(chain.advise);
+  if (budget.hookSpecificOutput.permissionDecision) return budget;
+  return note(`${budget.hookSpecificOutput.additionalContext}\n${chain.advise}`);
+}
+
+/** The pacing answer for a command that starts CI: null, a SLOW note or a STOP deny. */
+function budgetDecision(command, cwd, deps) {
+  const hit = ciCommand(command, cwd);
   if (!hit) return null;
 
   const now = deps.now;
-  let pace = deps.readPace();
+  const pace = deps.readPace();
   const isCurrent = pace && pace.month === monthOf(now);
   if (!isCurrent || now.getTime() - pace.at > PACE_MAX_AGE_MS) deps.refreshPace(now);
   if (!isCurrent || pace.verdict === 'OK') return null;
 
   const slug = hit.repo ? hit.repo.split('/').slice(-2).join('/') : deps.remoteSlug(hit.cwd);
-  if (!slug || deps.visibility(slug, now) !== true) return null; // public, unknown or not on GitHub
+  if (!slug) return null; // not on GitHub
+  const isPrivate = deps.visibility(slug, now);
+  if (isPrivate === false) return null; // public repos are free
 
   const ageMin = Math.max(0, Math.round((now.getTime() - pace.at) / 60000));
+  if (isPrivate !== true) {
+    // Unknown: gh failed and no earlier answer is cached. Under STOP a guess could burn the reserve.
+    if (pace.verdict !== 'STOP' || deps.breakGlass(slug, now)) return null;
+    return deny(`Blocked: ${hit.kind} on ${slug} starts CI if the repo is private, and GitHub did not answer whether it is. ${facts(pace, ageMin)} `
+      + `The month's CI allowance is spent or far ahead of pace, so this waits until that is known: public repos pass. `
+      + `Retry in a minute; if it still fails, check \`gh auth status\` and report that the push is waiting on it.`);
+  }
   const base = `${hit.kind} on private repo ${slug} starts CI. ${facts(pace, ageMin)}`;
   if (pace.verdict === 'SLOW') {
-    return {
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        additionalContext: `${base} Running ahead of pace. Verify locally first, batch commits into one push, keep PRs as drafts, avoid re-runs.`,
-      },
-    };
+    return note(`${base} Running ahead of pace. Verify locally first, batch commits into one push, keep PRs as drafts, avoid re-runs.`);
   }
   if (deps.breakGlass(slug, now)) return null;
   return deny(`Blocked: ${base} The month's CI allowance is spent or far ahead of pace. Do not retry, loop or look for a way around this. `
     + `Run the repo's checks locally, keep the commits unpushed, and report that the push is waiting on the CI budget. `
     + `Nebi can allow pushes to ${slug} for today by running \`node ~/.claude/nebi/actions-budget.mjs --break-glass ${slug}\` in a terminal.`);
 }
-
-const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
 
 function main() {
   let input;
@@ -232,8 +292,7 @@ function main() {
   if (out) process.stdout.write(JSON.stringify(out));
 }
 
-// Node builds import.meta.url with fs.realpathSync, so the entry check must too.
-if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   try { main(); } catch { /* fail-safe */ }
   process.exit(0);
 }

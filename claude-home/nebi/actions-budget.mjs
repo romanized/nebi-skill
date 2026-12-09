@@ -10,6 +10,7 @@
 //   --check   exit 0 OK, 1 SLOW, 2 STOP (prints the brief line), for scripts
 //   --audit   read every private repo's workflow files and rank the minute-wasters
 //   --refresh ignore the 20-minute verdict cache (brief/json/check read it by default)
+//   --help    print this text and exit (also -h)
 //   --break-glass <owner/repo>  let actions-guard pass CI commands for that repo until midnight UTC.
 //             Nebi only: it needs a terminal, which an agent's shell does not have.
 // Test seams: --used <min> and --now <ISO date> replace the measurement and the clock.
@@ -18,6 +19,7 @@
 // (quota - reserve) x elapsed fraction of the month (UTC days, today counted). OK while used is
 // at or under the line, SLOW above it, STOP at the reserve or beyond 1.5x the line.
 // The verdict is cached in ~/.agents/nebi/state/actions-pace.json so hooks never wait on GitHub.
+// Only a whole-account measurement is cached: a --repo, --used or bad-number run never touches it.
 //
 // Exact figures need the `user` scope (gh auth refresh -h github.com -s user); without it the
 // script estimates from job timings and caches finished runs, so a second run only fetches new ones.
@@ -137,8 +139,9 @@ function estimateUsage(owner, now, onlyRepo) {
   const cacheFile = path.join(stateDir(), `actions-minutes-${month}.json`);
   let cache = {};
   try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch {}
-  const repos = JSON.parse(execFileSync('gh', ['repo', 'list', owner, '--limit', '300', '--visibility', 'private', '--json', 'name,pushedAt'], opts))
-    .filter((r) => r.pushedAt >= since && (!onlyRepo || r.name === onlyRepo));
+  const listed = JSON.parse(execFileSync('gh', ['repo', 'list', owner, '--limit', '300', '--visibility', 'private', '--json', 'name,pushedAt'], opts));
+  if (onlyRepo && !listed.some((r) => r.name === onlyRepo)) console.error(`(no private repo named "${onlyRepo}" under ${owner}: check the name; counting 0 minutes)`);
+  const repos = listed.filter((r) => r.pushedAt >= since && (!onlyRepo || r.name === onlyRepo));
   const perRepo = {};
   let used = 0;
   for (const { name } of repos) {
@@ -331,14 +334,36 @@ export function formatAudit(rows) {
 
 // ---------------------------------------------------------------- command line
 
+/** The header comment of this file, which is its usage text. */
+function usage() {
+  const lines = [];
+  for (const line of fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1)) {
+    if (!line.startsWith('//')) break;
+    lines.push(line.replace(/^\/\/ ?/, ''));
+  }
+  return lines.join('\n');
+}
+
 async function main() {
   const argv = process.argv;
   const arg = (k, d) => { const i = argv.indexOf(k); return i > 0 ? argv[i + 1] : d; };
   const has = (k) => argv.includes(k);
+  if (has('--help') || has('-h')) {
+    console.log(usage());
+    return 0;
+  }
   const quota = Number(arg('--quota', DEFAULT_QUOTA));
-  const now = arg('--now') ? new Date(arg('--now')) : new Date();
-  const forced = arg('--used') !== undefined ? Number(arg('--used')) : null;
+  const now = has('--now') ? new Date(arg('--now') ?? NaN) : new Date();
+  const forced = has('--used') ? Number(arg('--used')) : null;
   const owner = () => arg('--owner') ?? gh('/user').login;
+  // A number that does not parse would make every comparison false and the verdict read OK.
+  const refuse = (flag, needs) => {
+    console.error(`actions-budget: ${flag} needs ${needs}, got "${arg(flag) ?? ''}"`);
+    return 2;
+  };
+  if (!Number.isFinite(quota) || quota <= 0) return refuse('--quota', 'a number of minutes above 0');
+  if (Number.isNaN(now.getTime())) return refuse('--now', 'an ISO date such as 2026-12-01T10:00:00Z');
+  if (forced !== null && !(Number.isFinite(forced) && forced >= 0)) return refuse('--used', 'a number of minutes, 0 or more');
 
   if (has('--break-glass')) {
     console.log(openBreakGlass(arg('--break-glass'), now));
@@ -350,12 +375,14 @@ async function main() {
     return 0;
   }
 
-  const wantsCache = (has('--brief') || has('--json') || has('--check')) && !has('--refresh') && forced === null;
+  // The cache holds the whole account's verdict, which actions-guard trusts: one repo's figure is neither read from it nor written to it.
+  const isWholeAccount = forced === null && !has('--repo');
+  const wantsCache = (has('--brief') || has('--json') || has('--check')) && !has('--refresh') && isWholeAccount;
   let rec = wantsCache ? readPaceCache(now, quota) : null;
   if (!rec) {
     const usage = forced !== null ? { used: forced, perRepo: {}, source: 'given' } : measure(owner(), now, arg('--repo'));
     rec = buildRecord(usage, { quota, now });
-    if (forced === null) writePaceCache(rec);
+    if (isWholeAccount) writePaceCache(rec);
   }
   if (has('--json')) console.log(JSON.stringify(rec));
   else if (has('--brief') || has('--check')) console.log(briefLine(rec));
