@@ -8,7 +8,8 @@
 //   agent-chrome status
 //   agent-chrome seed <name> --profile "<Chrome profile folder>" --port <n> [--label <text>] [--force]
 //   agent-chrome start [name]      start it when it is down and wait for its port
-//   agent-chrome restart [name]    restart a hung or crashed one
+//   agent-chrome restart [name] [--force]   restart a crashed one; --force also kills one that
+//                                  still answers on its port but whose pages hang
 //   agent-chrome resolve [cwd]     the agent browser a folder uses, as JSON
 //
 // Without a name, start and restart act on the browser the current folder uses.
@@ -54,9 +55,12 @@ function readJson (file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null }
 }
 
+// Temp file then rename, so a crash mid-write never leaves half a file behind.
 function writeJson (file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+  const temp = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+  fs.renameSync(temp, file)
 }
 
 /** The registry: { version, default, browsers: { <name>: { profile, port, label } } }. */
@@ -129,7 +133,13 @@ export async function ensureRunning (agent) {
   return waitUp(agent.port)
 }
 
-async function restart (agent) {
+/**
+ * Kills and restarts the agent browser. Every session shares it, so a browser that still
+ * answers on its port is left alone unless force is set: a kill would close every session's tabs.
+ * Returns 'answering' when it skipped the kill, else true once the port answers again.
+ */
+export async function restart (agent, { force = false } = {}) {
+  if (!force && await isUp(agent.port)) return 'answering'
   launchctl('kickstart', '-k', `gui/${uid()}/${agent.launchLabel}`)
   return waitUp(agent.port)
 }
@@ -211,9 +221,13 @@ async function seed (name, options) {
   await new Promise((resolve) => setTimeout(resolve, 1500))
   if (await portBusy(port)) die(`port ${port} is taken by another program; pick another --port`)
   seedProfile(source, agent.dir, agent.label)
-  registry.browsers[name] = { profile: options.profile, port, label: agent.label }
-  registry.default ??= name
-  writeJson(REGISTRY, registry)
+  // Seeding takes a while: read the registry again just before writing so a browser added meanwhile survives,
+  // and stop rather than overwrite a registry that exists but does not parse.
+  if (fs.existsSync(REGISTRY) && !readJson(REGISTRY)?.browsers) die(`${REGISTRY} does not parse as a browser registry; fix or move it, then seed again`)
+  const latest = readRegistry()
+  latest.browsers[name] = { profile: options.profile, port, label: agent.label }
+  latest.default ??= name
+  writeJson(REGISTRY, latest)
   fs.mkdirSync(LAUNCH_AGENTS, { recursive: true })
   fs.writeFileSync(plist, plistFor(agent))
   const loaded = launchctl('bootstrap', `gui/${uid()}`, plist)
@@ -257,7 +271,10 @@ async function main () {
     case 'start':
     case 'restart': {
       const agent = pick()
-      const up = command === 'start' ? await ensureRunning(agent) : await restart(agent)
+      const up = command === 'start' ? await ensureRunning(agent) : await restart(agent, { force: options.force })
+      if (up === 'answering') {
+        return console.log(`${agent.name} answers on port ${agent.port}; not restarted (that would close every session's tabs). If its pages still hang, run: agent-chrome restart ${agent.name} --force`)
+      }
       console.log(`${agent.name}: ${up ? `up on port ${agent.port}` : 'still down after 20 s'}`)
       return up ? undefined : process.exit(2)
     }

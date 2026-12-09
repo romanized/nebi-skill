@@ -411,9 +411,54 @@ test('CLI status, resolve, start and restart against a registry with one live po
   assert.ok(!fs.existsSync(log) || !fs.readFileSync(log, 'utf8').includes('kickstart'), 'start does not kick launchd when the browser already answers');
   r = runCli(home, ['restart'], { cwd: home, extraEnv: { ...serve, FAKE_LAUNCHCTL_LOG: log } });
   assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, new RegExp(`main answers on port ${livePort}; not restarted \\(that would close every session's tabs\\)`), r.stdout);
+  assert.match(r.stdout, /restart main --force/, 'the message names the way out for hung pages');
+  assert.ok(!fs.existsSync(log) || !fs.readFileSync(log, 'utf8').includes('kickstart'), 'restart leaves a browser that answers alone');
+  r = runCli(home, ['restart', 'main', '--force'], { cwd: home, extraEnv: { ...serve, FAKE_LAUNCHCTL_LOG: log } });
+  assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.includes(`main: up on port ${livePort}`), r.stdout);
-  assert.match(fs.readFileSync(log, 'utf8'), /launchctl kickstart -k gui\/\d+\/com\.nebi\.agent-chrome\.main/, 'restart kills and kickstarts the job');
+  assert.match(fs.readFileSync(log, 'utf8'), /launchctl kickstart -k gui\/\d+\/com\.nebi\.agent-chrome\.main/, 'restart --force kills and kickstarts the job');
   r = runCli(home, ['start', 'ghost']);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /no agent browser named "ghost"/);
+});
+
+test('restart kicks launchd only when the port is silent or --force is given', { skip: process.platform === 'win32' }, async () => {
+  const { restart } = await import('../claude-home/nebi/agent-chrome.mjs');
+  const server = await devtoolsServerOn();
+  const port = server.address().port;
+  const log = path.join(temp, 'restart-unit.log');
+  process.env.FAKE_LAUNCHCTL_LOG = log;
+  try {
+    const agent = { name: 'unit', port, launchLabel: 'com.nebi.agent-chrome.unit' };
+    assert.equal(await restart(agent), 'answering');
+    assert.ok(!fs.existsSync(log), 'no launchctl call while the browser answers');
+    assert.equal(await restart(agent, { force: true }), true);
+    assert.match(fs.readFileSync(log, 'utf8'), /kickstart -k gui\/\d+\/com\.nebi\.agent-chrome\.unit/);
+  } finally {
+    delete process.env.FAKE_LAUNCHCTL_LOG;
+    server.close();
+  }
+});
+
+test('CLI seed keeps a browser added to the registry meanwhile, writes atomically, and stops on a registry that does not parse', { skip: NO_RSYNC || process.platform === 'win32' }, async () => {
+  const home = path.join(temp, 'cli-seed-registry');
+  write(path.join(home, 'Chrome Data', 'Default', 'Preferences'), JSON.stringify({ profile: { name: 'Me' } }));
+  const registryFile = path.join(home, '.agents', 'nebi', 'agent-chrome', 'agents.json');
+  write(registryFile, '{ not json');
+  const port = await freePort();
+  let r = runCli(home, ['seed', 'second', '--profile', 'Default', '--port', String(port)]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /does not parse as a browser registry; fix or move it/);
+  assert.equal(fs.readFileSync(registryFile, 'utf8'), '{ not json', 'a broken registry is never overwritten');
+  write(registryFile, JSON.stringify({ version: 1, default: 'first', browsers: { first: { profile: 'Profile 1', port: port + 1, label: 'First' } } }));
+  const log = path.join(home, 'launchctl.log');
+  r = runCli(home, ['seed', 'second', '--profile', 'Default', '--port', String(port), '--force'], { extraEnv: { FAKE_LAUNCHCTL_LOG: log, FAKE_LAUNCHCTL_START_SERVER: '1' } });
+  const pidFile = `${log}.serverpid`;
+  if (fs.existsSync(pidFile)) { try { process.kill(Number(fs.readFileSync(pidFile, 'utf8').trim()), 'SIGKILL') } catch {} }
+  assert.equal(r.status, 0, r.stderr);
+  const saved = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+  assert.deepEqual(Object.keys(saved.browsers).sort(), ['first', 'second']);
+  assert.equal(saved.default, 'first');
+  assert.deepEqual(fs.readdirSync(path.dirname(registryFile)).filter((f) => f.endsWith('.tmp')), [], 'no temp file left behind');
 });
