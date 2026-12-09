@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { check, problemWith } from '../claude-home/hooks/kill-guard.mjs';
+import { check, mayKill, parseProcessList, problemWith } from '../claude-home/hooks/kill-guard.mjs';
 
 const HOOK = fileURLToPath(new URL('../claude-home/hooks/kill-guard.mjs', import.meta.url));
 
@@ -403,6 +406,7 @@ test('unterminated quotes, adjacent quoted parts and line continuations do not s
 test('hook main(): full deny payload, allow silence, and malformed stdin never blocks', () => {
   const run = (input) => spawnSync('node', [HOOK], {
     input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8',
+    env: { ...process.env, NEBI_KILL_GUARD_PS: os.devNull }, // an empty process list, not this machine's
   });
   const denied = run({ tool_name: 'Bash', tool_input: { command: "sh -c 'pkill -f cat'" } });
   assert.equal(denied.status, 0);
@@ -431,4 +435,117 @@ test('hook main(): full deny payload, allow silence, and malformed stdin never b
     assert.equal(r.status, 0, JSON.stringify(junk));
     assert.equal(r.stdout, '', JSON.stringify(junk));
   }
+});
+
+test('shared names hidden in wildcards, alternations or cut short are too broad (g1-2)', () => {
+  for (const cmd of [
+    'pkill -f "node.*"', 'pkill -f .claude', 'pkill -f chrom', 'pkill -f claud', 'pkill -if "Claude Code|node"',
+    'pkill -f "vite-dev-server|node"', 'pkill -f "ab|cdefgh"', 'pkill -f "ghost"',
+  ]) assert.match(check(cmd) ?? '', /too broad/, cmd);
+  for (const cmd of [
+    'pkill -f "kernel-a/game.*vite"', 'pkill -f "smoke-c1.mjs"', 'pkill -f "vitest run|playwright test"',
+    'pkill -x code', // exact: "code" is not codex
+  ]) assert.equal(check(cmd), null, cmd);
+});
+
+test('kill -1 and a kill fed by a process list filtered on a shared name are blocked (g1-2)', () => {
+  for (const cmd of ['kill -9 -1', 'kill -- -1', 'kill -s KILL -1', 'sudo kill -TERM -1']) {
+    assert.match(check(cmd) ?? '', /Blocked kill: "-1" as a PID signals every process you own.*Kill the exact PID/, cmd);
+  }
+  for (const cmd of [
+    "ps aux | grep -i claude | grep -v grep | awk '{print $2}' | xargs kill -9",
+    "kill $(ps -axo pid,comm | awk '/node/{print $1}')",
+    "ps aux | grep '[c]laude' | awk '{print $2}' | while read p; do kill $p; done",
+  ]) assert.match(check(cmd) ?? '', /Blocked kill: the process list is filtered on "(claude|node)".*Kill the exact PID/, cmd);
+  for (const cmd of [
+    'kill -1 1234', // HUP for one PID
+    'kill -l',
+    'ps aux | grep node; kill 1234', // looks at the list, then kills one literal PID
+    "ps aux | grep 'wdb-k24/node_modules/vitest' | grep -v grep | awk '{print $2}' | xargs kill",
+    'ps aux | grep -i claude',
+    'echo kill -9 -1',
+  ]) assert.equal(check(cmd), null, cmd);
+});
+
+test('killall matches whole names: a short exact name passes, a shared one or a -m pattern does not (g1-6)', () => {
+  for (const cmd of ['killall Dock', 'killall Finder', 'killall -HUP mDNSResponder', 'killall -9 Dock', 'killall -u nobody -c my-specific-server']) {
+    assert.equal(check(cmd), null, cmd);
+  }
+  assert.match(check('killall node') ?? '', /name "node" is too broad: killall kills every process named "node"/);
+  assert.match(check('killall -m Doc') ?? '', /pattern "Doc" is too broad/);
+  assert.match(check('killall -c node') ?? '', /name "node" is too broad/, 'the -c value is a name to match too');
+  assert.match(check('killall "$APP"') ?? '', /too broad/);
+});
+
+test('interpreter code that only prints a string passes; a variable-only pattern says what to do (g1-7)', () => {
+  assert.equal(check(`python3 -c 'print("pkill -f node is blocked")'`), null);
+  assert.equal(check(`node -e 'console.log("pkill -f node")'`), null);
+  assert.match(check('pkill -f "$SERVER_SCRIPT"') ?? '', /no literal part to judge.*Kill the PID \(kill "\$PID"\), or put the literal script path in the pattern/);
+});
+
+// 2026-12-06: `pkill -f "smoke-c1.mjs"` killed three sibling lanes whose briefs named that file.
+const PROCESSES = parseProcessList([
+  '    1     0 /sbin/launchd',
+  '  100     1 claude --resume abc',
+  '  400   100 /bin/zsh -c node smoke-c1.mjs',
+  '  500   400 node /x/hooks/kill-guard.mjs',
+  '  201     1 claude -p Lane hub-b: run smoke-c1.mjs after each step',
+  'and report the result',
+  '  202     1 claude -p Lane kernel-b: do not touch smoke-c1.mjs',
+  '  203     1 /usr/local/bin/claude -p hold lane, see smoke-c1.mjs',
+  '  300     1 node smoke-c1.mjs',
+].join('\n'));
+const lookup = () => ({ pid: 500, list: PROCESSES });
+
+test('a -f pattern that also matches other Claude sessions is blocked, with the count (g8-4)', () => {
+  assert.equal(PROCESSES.length, 8, 'a prompt\'s second line stays with its process');
+  const reason = check('pkill -f "smoke-c1.mjs" ; pkill -f "kernel-a/game.*vite"', 0, lookup);
+  assert.match(reason, /Blocked pkill: pattern "smoke-c1\.mjs" also matches 3 other Claude sessions \(PID 201, 202, 203\)/);
+  assert.match(reason, /Kill by PID instead: `kill <pid>`/);
+  assert.match(check('pgrep -f smoke-c1.mjs | xargs kill', 0, lookup), /Blocked pgrep: .*3 other Claude sessions/);
+  assert.match(check('bash -c "pkill -f smoke-c1.mjs"', 0, lookup), /3 other Claude sessions/);
+  assert.match(check('pkill -f "report the result"', 0, lookup), /also matches 1 other Claude session \(PID 201\)/);
+  for (const cmd of [
+    'pkill -f "kernel-a/game.*vite"',
+    'pkill -f "claude --resume abc"', // only the caller's own session, an ancestor pkill leaves alone
+    'pkill -P 400 -f smoke-c1.mjs', // already narrowed to one parent's children
+    'pgrep -f smoke-c1.mjs', // looking is not killing
+    'pkill -f "$DIR/smoke-c1.mjs"', // not known until the shell runs it
+    'pkill -f "smoke-c1.mjs["', // a pattern JavaScript cannot read
+    'pkill smoke-c1.mjs', // without -f only process names match
+  ]) assert.equal(check(cmd, 0, lookup), null, cmd);
+});
+
+test('the process lookup fails open: an error, an empty list or no lookup never blocks (g8-4)', () => {
+  assert.equal(check('pkill -f smoke-c1.mjs', 0, () => { throw new Error('ps failed'); }), null);
+  assert.equal(check('pkill -f smoke-c1.mjs', 0, () => ({ pid: 500, list: [] })), null);
+  assert.equal(check('pkill -f smoke-c1.mjs', 0, () => null), null);
+  assert.equal(check('pkill -f smoke-c1.mjs'), null);
+});
+
+test('as a hook process: the process list is read, and an unreadable one never blocks (g8-4)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-kill-guard-'));
+  try {
+    const list = path.join(dir, 'ps.txt');
+    fs.writeFileSync(list, '  201     1 claude -p Lane hub-b: run smoke-c1.mjs after each step\n  300     1 node smoke-c1.mjs\n');
+    const run = (command, file) => spawnSync(process.execPath, [HOOK], {
+      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env: { ...process.env, NEBI_KILL_GUARD_PS: file },
+    });
+    const denied = run('pkill -f "smoke-c1.mjs"', list);
+    assert.equal(denied.status, 0, denied.stderr);
+    assert.match(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecisionReason, /also matches 1 other Claude session \(PID 201\)/);
+    const open = run('pkill -f "smoke-c1.mjs"', path.join(dir, 'missing.txt'));
+    assert.equal(open.status, 0);
+    assert.equal(open.stdout, '');
+    assert.equal(run('pkill -f "node smoke-c1.mjs"', list).stdout, '');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the gate lets every kill form through and skips the rest', () => {
+  for (const cmd of ['pkill x', 'kill -9 -1', 'k"il"l -9 -1', 'ps aux | grep claude | xargs kill', "kill $(ps -axo pid,comm | awk '/node/{print $1}')"]) {
+    assert.equal(mayKill(cmd), true, cmd);
+  }
+  for (const cmd of ['kill 1234', 'ls -la', 'cat SKILL.md', 'ps aux', 'node skill-usage.mjs -1']) assert.equal(mayKill(cmd), false, cmd);
 });

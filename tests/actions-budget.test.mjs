@@ -206,3 +206,71 @@ test('--break-glass opens one repo for the UTC day, only from a terminal, and dr
   assert.match(run.stderr, /only in a terminal/);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))), ['nebi/shop']);
 });
+
+// A gh that knows no repos and has no billing scope: the script falls back to its estimate, which is 0.
+const fakeGh = (dir) => {
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$1" in\n  repo) echo "[]" ;;\n  *) exit 1 ;;\nesac\n', { mode: 0o755 });
+  return `${bin}${path.delimiter}${process.env.PATH}`;
+};
+
+test('--help and -h print the usage and measure nothing', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-budget-'));
+  try {
+    for (const flag of ['--help', '-h']) {
+      const r = spawnSync(process.execPath, [SCRIPT, flag], { encoding: 'utf8', env: { ...process.env, NEBI_STATE_DIR: dir } });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /^GitHub Actions minutes used this month/);
+      assert.match(r.stdout, /Usage: node actions-budget\.mjs/);
+      assert.doesNotMatch(r.stdout, /Verdict:/);
+    }
+    assert.deepEqual(fs.readdirSync(dir), [], 'no cache was written');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a number or date that does not parse exits 2 and writes no verdict', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-budget-'));
+  try {
+    for (const [flag, value] of [['--quota', 'abc'], ['--quota', '0'], ['--quota', '-5'], ['--used', 'lots'], ['--now', 'next tuesday']]) {
+      const given = flag === '--used' ? [] : ['--used', '10']; // the script reads the first --used it finds
+      const r = spawnSync(process.execPath, [SCRIPT, ...given, flag, value, '--brief'], { encoding: 'utf8', env: { ...process.env, NEBI_STATE_DIR: dir } });
+      assert.equal(r.status, 2, `${flag} ${value}`);
+      assert.equal(r.stdout, '', `${flag} ${value}`);
+      assert.match(r.stderr, new RegExp(`actions-budget: ${flag} needs`), `${flag} ${value}`);
+    }
+    assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('only a whole-account measurement writes the pace cache; a --repo run leaves it alone', { skip: process.platform === 'win32' ? 'needs a shell script named gh' : false }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-budget-'));
+  try {
+    const state = path.join(dir, 'state');
+    fs.mkdirSync(state);
+    const env = { ...process.env, NEBI_STATE_DIR: state, PATH: fakeGh(dir) };
+    const run = (...flags) => spawnSync(process.execPath, [SCRIPT, '--owner', 'someone', ...flags], { encoding: 'utf8', env });
+    const cache = path.join(state, 'actions-pace.json');
+    const real = JSON.stringify(buildRecord({ used: 714, perRepo: {}, source: 'estimate' }, { quota: 3000, now: new Date() }));
+    fs.writeFileSync(cache, real);
+
+    const scoped = run('--repo', 'zz-no-such-repo', '--brief');
+    assert.equal(scoped.status, 0, scoped.stderr);
+    assert.match(scoped.stdout, /^Actions OK: 0\/3000 min used/, 'the one repo is measured, not read from the account cache');
+    assert.match(scoped.stderr, /no private repo named "zz-no-such-repo"/);
+    assert.equal(fs.readFileSync(cache, 'utf8'), real, 'a --repo run must not replace the account verdict');
+
+    assert.equal(run('--used', '5', '--brief').status, 0);
+    assert.equal(fs.readFileSync(cache, 'utf8'), real, 'a --used run must not replace it either');
+
+    const whole = run('--refresh', '--json');
+    assert.equal(whole.status, 0, whole.stderr);
+    assert.equal(JSON.parse(fs.readFileSync(cache, 'utf8')).used, 0, 'the whole-account run is the one that writes');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

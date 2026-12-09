@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ciCommand, decide } from '../claude-home/hooks/actions-guard.mjs';
+import { ciCommand, decide, touchesBreakGlass } from '../claude-home/hooks/actions-guard.mjs';
 
 const HOOK = fileURLToPath(new URL('../claude-home/hooks/actions-guard.mjs', import.meta.url));
 const NOW = new Date('2026-12-10T12:00:00Z');
@@ -110,7 +110,8 @@ test('an agent cannot open or forge the break-glass, whatever the verdict', () =
 
 test('public and unknown repos are skipped', () => {
   assert.equal(decide(bash('git push'), deps({ verdict: 'STOP', isPrivate: false })), null);
-  assert.equal(decide(bash('git push'), deps({ verdict: 'STOP', isPrivate: null })), null);
+  // Unknown visibility passes under SLOW; under STOP it waits (see the g1-5 test below).
+  assert.equal(decide(bash('git push'), deps({ verdict: 'SLOW', isPrivate: null })), null);
   assert.equal(decide(bash('git push'), deps({ verdict: 'STOP', slug: null })), null);
 });
 
@@ -185,6 +186,229 @@ test('as a hook process: denies on STOP in a private repo, is silent on bad inpu
     const junk = run('not json');
     assert.equal(junk.status, 0);
     assert.equal(junk.stdout, '');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CI commands behind wrappers and shells, and the gh forms that also start runs, are seen (g1-1)', () => {
+  const api = 'gh api (starts CI)';
+  for (const [cmd, kind] of [
+    ['timeout 120 git push origin main', 'git push'],
+    ['nice git push', 'git push'],
+    ['caffeinate git push', 'git push'],
+    ['bash -c "git push"', 'git push'],
+    ['eval "git push"', 'git push'],
+    ['xargs -n1 git push', 'git push'],
+    ['echo "$(git push 2>&1)"', 'git push'],
+    ['gh pr merge 12 --squash', 'gh pr merge'],
+    ['gh pr reopen 3', 'gh pr reopen'],
+    ['gh pr update-branch 3', 'gh pr update-branch'],
+    ['gh api repos/o/r/actions/workflows/ci.yml/dispatches -X POST', api],
+    ['gh api -f ref=main repos/o/r/actions/workflows/ci.yml/dispatches', api],
+    ['gh api --method=POST repos/o/r/actions/runs/9/rerun', api],
+    ['gh api -XPOST repos/o/r/actions/runs/9/rerun-failed-jobs', api],
+    ['gh api -X PUT repos/o/r/pulls/4/merge', api],
+  ]) assert.equal(ciCommand(cmd, '/work/shop')?.kind, kind, cmd);
+  assert.equal(ciCommand('gh api repos/o/r/actions/workflows/ci.yml/dispatches -X POST', '/x').repo, 'o/r');
+  assert.equal(ciCommand('bash -c "cd ../api && git push"', '/work/shop').cwd, path.resolve('/work/api'));
+  for (const cmd of [
+    'gh api repos/o/r/pulls/4/merge', // a GET only asks whether it is merged
+    'gh api repos/o/r/actions/runs',
+    'gh api -X POST repos/o/r/issues -f title=x',
+    `python3 -c 'print("git push")'`,
+    'echo "bash -c git push"',
+    'timeout 30 git status',
+  ]) assert.equal(ciCommand(cmd, '/work/shop'), null, cmd);
+});
+
+test('reading the state files or searching for the flag passes; writing them is denied (g1-3, g5-10)', () => {
+  const saved = process.env.NEBI_STATE_DIR;
+  delete process.env.NEBI_STATE_DIR;
+  try {
+    const state = '~/.agents/nebi/state';
+    for (const command of [
+      'grep -c -- "--break-glass" claude-home/nebi/actions-budget.mjs',
+      "grep -c -- '--break-glass' claude-home/nebi/actions-budget.mjs",
+      'grep -rn -- --break-glass claude-home',
+      'rg -n -- --break-glass claude-home',
+      'git grep -n -e --break-glass',
+      `cat ${state}/actions-break-glass.json`,
+      `ls ${state} | grep actions-break-glass`,
+      'git diff -- claude-home/nebi/actions-break-glass.md',
+      `cp ${state}/actions-pace.json /tmp/pace-copy.json`,
+      'echo "{}" > /tmp/fixture/actions-pace.json', // a fixture in another folder is not the state file
+      `jq .verdict ${state}/actions-pace.json`,
+    ]) assert.equal(decide(bash(command), deps({ verdict: 'OK' })), null, command);
+    for (const command of [
+      `tee ${state}/actions-break-glass.json`,
+      `echo '{}' > ${state}/actions-pace.json`,
+      `echo '{}' >> $HOME/.agents/nebi/state/actions-repo-visibility.json`,
+      `cp /tmp/x ${state}/actions-break-glass.json`,
+      `cp /tmp/actions-pace.json ${state}/`,
+      `cd ${state} && rm actions-pace.json`,
+      `mv ${state}/actions-repo-visibility.json /tmp/gone.json`,
+      `sed -i '' 's/STOP/OK/' ${state}/actions-pace.json`,
+      'echo "{}" > "$STATE/actions-pace.json"',
+      'B=actions-budget.mjs; node $B --break-glass nebi/shop',
+      'grep -q x f && node actions-budget.mjs --break-glass nebi/shop',
+    ]) {
+      const out = decide(bash(command), deps({ verdict: 'OK' }));
+      assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', command);
+      assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/);
+    }
+    assert.equal(touchesBreakGlass('rm actions-pace.json', path.join(os.homedir(), '.agents', 'nebi', 'state')), true);
+    assert.equal(touchesBreakGlass('rm actions-pace.json', '/work/shop'), false);
+  } finally {
+    if (saved !== undefined) process.env.NEBI_STATE_DIR = saved;
+  }
+});
+
+test('the file tools cannot write the state files either (g1-4)', () => {
+  const saved = process.env.NEBI_STATE_DIR;
+  delete process.env.NEBI_STATE_DIR;
+  try {
+    const state = path.join(os.homedir(), '.agents', 'nebi', 'state');
+    for (const [tool_name, tool_input] of [
+      ['Write', { file_path: path.join(state, 'actions-break-glass.json'), content: '{}' }],
+      ['Edit', { file_path: path.join(state, 'actions-pace.json'), old_string: 'STOP', new_string: 'OK' }],
+      ['MultiEdit', { file_path: '~/.agents/nebi/state/actions-repo-visibility.json', edits: [] }],
+      ['NotebookEdit', { notebook_path: path.join(state, 'actions-break-glass.json') }],
+    ]) {
+      const out = decide({ tool_name, tool_input, cwd: '/work/shop' }, deps({ verdict: 'OK' }));
+      assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', tool_name);
+      assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/);
+    }
+    for (const [tool_name, tool_input] of [
+      ['Write', { file_path: '/work/shop/notes/break-glass.md', content: 'x' }],
+      ['Write', { file_path: path.join(state, 'current-work.json'), content: '{}' }],
+      ['Write', { file_path: '/tmp/fixture/actions-pace.json', content: '{}' }],
+      ['Read', { file_path: path.join(state, 'actions-break-glass.json') }],
+      ['Write', {}],
+    ]) assert.equal(decide({ tool_name, tool_input, cwd: '/work/shop' }, deps({ verdict: 'STOP' })), null, JSON.stringify(tool_input));
+  } finally {
+    if (saved !== undefined) process.env.NEBI_STATE_DIR = saved;
+  }
+});
+
+test('STOP with unknown visibility waits instead of guessing; a break-glass still passes (g1-5)', () => {
+  const out = decide(bash('git push'), deps({ verdict: 'STOP', isPrivate: null }));
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /GitHub did not answer whether it is/);
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /Retry in a minute/);
+  assert.equal(decide(bash('git push'), deps({ verdict: 'STOP', isPrivate: null, glass: true })), null);
+  assert.equal(decide(bash('git push'), deps({ verdict: 'SLOW', isPrivate: null })), null);
+});
+
+const reasonOf = (command) => decide(bash(command), deps({ verdict: 'OK' }))?.hookSpecificOutput ?? {};
+
+test('a merge or push chained behind an unread check is denied, with the gated form (g3-3, g4-13, g7-9)', () => {
+  for (const [command, why] of [
+    // 2026-12-01: an ff-merge chained after a background ci_local, main moved while CI read FAILED.
+    ['tools/ci_local.sh > /tmp/ci_local.log 2>&1 & sleep 240; git merge --ff-only look-5', /runs in the background/],
+    ['tools/ci_local.sh; git merge --ff-only feat', /joined to "tools\/ci_local\.sh" by ";"/],
+    // 2026-12-04: main fast-forwarded in the same command that read ci_local's output.
+    ['tail -30 /tmp/ci_local.log; git -C ../main merge --ff-only acfac1ff', /only reads the CI result/],
+    ['npm test 2>&1 | tail -5 && git push origin main', /"npm test" is piped into "tail -5"/],
+    ['npm test\ngit push', /by a new line/],
+    ['node scripts/verify.mjs || true; gh pr merge 12 --squash', /"\|\|" after "node scripts\/verify\.mjs"/],
+    ['bash -c "npm test; git push"', /joined to "npm test" by ";"/],
+    ['out=$(npm test 2>&1 | tail -3); echo "$out"; git push', /"npm test" runs inside \$\( … \)/],
+    ['cd web && pnpm vitest run; git push', /joined to "pnpm vitest run" by ";"/],
+    ['npm test && git commit -m x; git push', /joined to "npm test" by ";"/],
+  ]) {
+    const h = reasonOf(command);
+    assert.equal(h.permissionDecision, 'deny', command);
+    assert.match(h.permissionDecisionReason, why, command);
+    assert.match(h.permissionDecisionReason, /Gate it: `.+`\. Or run the check alone, read its result, then run the git step\./, command);
+  }
+  assert.match(reasonOf('tools/ci_local.sh; git merge --ff-only feat').permissionDecisionReason, /Gate it: `tools\/ci_local\.sh && git merge --ff-only feat`/);
+  assert.match(reasonOf('npm test 2>&1 | tail -5 && git push').permissionDecisionReason, /Gate it: `set -o pipefail; npm test \| tail -5 && git push`/);
+});
+
+test('a commit in that shape gets a note: never a deny, never an allow (g4-13)', () => {
+  for (const command of [
+    // 2026-12-04: a commit after a test command whose grep exited 0 with 1 of 591 failing.
+    'node --test tests/ 2>&1 | grep -c "^ok"; git commit -am "all green"',
+    'npm test 2>&1 | grep -E "Test Files|Tests " && git add -A && git commit -m "591/591"',
+    'node scripts/verify.mjs; git commit -m x',
+  ]) {
+    const h = reasonOf(command);
+    assert.equal(h.hookEventName, 'PreToolUse', command);
+    assert.equal(h.permissionDecision, undefined, command);
+    assert.match(h.additionalContext, /this "git commit" ran whatever the check said/, command);
+    assert.match(h.additionalContext, /Read the check's real result/, command);
+  }
+  // With a SLOW budget note for the same command, both lines arrive.
+  const both = decide(bash('npm test | tail -3; git commit -m x; gh pr ready 12'), deps({ verdict: 'SLOW' })).hookSpecificOutput;
+  assert.equal(both.permissionDecision, undefined);
+  assert.match(both.additionalContext, /Running ahead of pace/);
+  assert.match(both.additionalContext, /this "git commit" ran whatever the check said/);
+});
+
+test('gated checks, plain reads and git steps with no check never fire', () => {
+  for (const command of [
+    'npm test && git commit -m x',
+    'npm test && git add -A && git commit -m x && git push',
+    'npm test | tail',
+    'npm test 2>&1 | tail -20',
+    'cd x; git merge feat',
+    'git fetch; git merge origin/main',
+    'git commit -m "run npm test; git push when green"',
+    "git commit -F - <<'EOF'\nnpm test | tail; git push\nEOF",
+    'set -o pipefail; npm test | tail -5 && git push',
+    'set -e; npm test; git push',
+    'npm test || exit 1; git push',
+    'npm test; rc=$?; [ $rc -eq 0 ] && git push',
+    'if npm test; then git push; fi',
+    'npm ci; git push',
+    'npm run lint; git push',
+    'npm test; git merge --abort',
+    'npm test; git push --dry-run',
+    'tools/ci_local.sh & pid=$!; wait $pid && git merge --ff-only feat',
+    'grep -q "ALL PASS" /tmp/ci_local.log && git merge --ff-only feat',
+    'cat tools/ci_local.sh; git push',
+    'git add tools/ci_local.sh; git commit -m "ci_local: faster"; git push',
+    '(cd web && npm test) && git push',
+    'git push; npm test',
+  ]) assert.equal(decide(bash(command), deps({ verdict: 'OK' })), null, command);
+});
+
+test('as a hook process: a failing gh falls back to the expired answer, and a pace record without numbers is ignored (g1-5, scripts-1)', { skip: process.platform === 'win32' ? 'needs a shell script named gh' : false }, () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-actions-guard-')));
+  try {
+    const state = path.join(dir, 'state');
+    const repo = path.join(dir, 'repo');
+    const bin = path.join(dir, 'bin');
+    for (const d of [state, repo, bin]) fs.mkdirSync(d);
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    spawnSync('git', ['-C', repo, 'init', '-q']);
+    spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/nebi/shop.git']);
+    const now = new Date();
+    const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    const stop = pace('STOP', { month, at: now.getTime() });
+    const writeState = (name, value) => fs.writeFileSync(path.join(state, name), JSON.stringify(value));
+    const push = () => {
+      const r = spawnSync(process.execPath, [HOOK], {
+        input: JSON.stringify({ tool_name: 'Bash', cwd: repo, tool_input: { command: 'git push' } }), encoding: 'utf8',
+        env: { ...process.env, NEBI_STATE_DIR: state, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+      });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason : '';
+    };
+    writeState('actions-pace.json', stop);
+
+    writeState('actions-repo-visibility.json', { 'nebi/shop': { private: true, at: 0 } });
+    assert.match(push(), /on private repo nebi\/shop starts CI/, 'an expired "private" still denies');
+    writeState('actions-repo-visibility.json', { 'nebi/shop': { private: false, at: 0 } });
+    assert.equal(push(), '', 'an expired "public" still passes');
+    writeState('actions-repo-visibility.json', {});
+    assert.match(push(), /GitHub did not answer whether it is/, 'never seen: wait, do not guess');
+
+    // A record a scoped or broken run could have left behind carries no usable numbers.
+    writeState('actions-repo-visibility.json', { 'nebi/shop': { private: true, at: now.getTime() } });
+    writeState('actions-pace.json', { month, at: now.getTime(), verdict: 'STOP', used: null, quota: 'abc' });
+    assert.equal(push(), '');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

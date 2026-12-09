@@ -29,6 +29,17 @@ export const HEADLESS = /^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT ?? '');
 export const HEADLESS_NOTE =
   ' This is a headless run: its caller receives only your last message, so end with the full final reply, not an addendum.';
 
+/**
+ * True when the module at `metaUrl` is the script Node was started with. Node builds
+ * import.meta.url with fs.realpathSync, so argv[1] is resolved the same way (a symlinked
+ * ~/.claude still counts). An argv[1] that is no real path, as when the module is imported
+ * from stdin (`node -`), means it was not the entry: false, never a throw.
+ */
+export function isEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  try { return fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(metaUrl); } catch { return false; }
+}
+
 export function safeSessionId(value) {
   return String(value || 'unknown').replace(/[^A-Za-z0-9._-]/g, '_');
 }
