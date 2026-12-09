@@ -124,8 +124,12 @@ const NON_SKILL_FILES = [
   'nebi/browser-open',
   // Denies pkill calls that would kill other sessions and Chrome (Claude Bash only).
   'hooks/kill-guard.mjs',
-  // Paces GitHub Actions minutes: warns or denies CI-starting pushes on private repos (Claude Bash only).
+  // Paces GitHub Actions minutes: warns or denies CI-starting pushes on private repos, keeps agents
+  // from writing its state files, and stops a merge or push that a failed check did not gate.
   'hooks/actions-guard.mjs',
+  // Shell parsing shared by kill-guard and actions-guard; the chained-check rule actions-guard uses.
+  'hooks/shell-words.mjs',
+  'hooks/check-chain.mjs',
   // Carries ids, commits, background jobs and promises across a compaction (Claude only).
   'hooks/compact-guard.mjs',
   // Advises when a workflow's agent() calls set no agentType or effort (Claude Workflow only).
@@ -650,6 +654,7 @@ function isOurHook(hook, relPath, targetDir = TARGET_DIR) {
  * strip any entry running our exact script path from every group, keep everything else
  * intact, then append the fresh group.
  */
+// freshGroup may be an array when one script is registered under several matchers.
 function mergeHookEvent(eventGroups, relPath, freshGroup, targetDir = TARGET_DIR) {
   const groups = eventGroups ?? [];
 
@@ -668,7 +673,7 @@ function mergeHookEvent(eventGroups, relPath, freshGroup, targetDir = TARGET_DIR
         !(group && typeof group === 'object' && Array.isArray(group.hooks) && group.hooks.length === 0),
     );
 
-  cleaned.push(freshGroup);
+  cleaned.push(...[freshGroup].flat());
   return cleaned;
 }
 
@@ -753,10 +758,14 @@ function mergeHooks(existingHooks) {
     buildNodeHookGroup('hooks/kill-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'kill-guard' }),
   );
   // Actions guard reads a cached verdict and refreshes it in the background, so it answers fast.
+  // The second group stops Write/Edit from creating its state files (break-glass, pace, visibility).
   hooks.PreToolUse = mergeHookEvent(
     hooks.PreToolUse,
     'hooks/actions-guard.mjs',
-    buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'actions-guard' }),
+    [
+      buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Bash', TARGET_DIR, { name: 'actions-guard' }),
+      buildNodeHookGroup('hooks/actions-guard.mjs', 5, 'Write|Edit|MultiEdit|NotebookEdit', TARGET_DIR, { name: 'actions-guard-files' }),
+    ],
   );
   // Workflow lint reads only the Workflow call's own script and never blocks it.
   hooks.PreToolUse = mergeHookEvent(

@@ -530,6 +530,16 @@ test('workflow lint is wired to Claude PreToolUse on Workflow, once after a seco
   assert.equal(JSON.stringify(readJson(path.join(home, '.codex', 'hooks.json'))).includes('workflow-lint'), false);
 });
 
+test('actions guard is wired for Bash and for Write/Edit on its state files, once each after a second deploy', () => {
+  const home = tempDir();
+  for (let i = 0; i < 2; i += 1) assert.equal(run(home).status, 0);
+  const settings = readJson(path.join(home, '.claude', 'settings.json'));
+  const guard = path.join(home, '.claude', 'hooks', 'actions-guard.mjs');
+  const groups = settings.hooks.PreToolUse.filter((group) => group.hooks.some((hook) => hook.command.includes(guard)));
+  assert.deepEqual(groups.map((group) => group.matcher), ['Bash', 'Write|Edit|MultiEdit|NotebookEdit']);
+  for (const file of ['shell-words.mjs', 'check-chain.mjs']) assert.equal(fs.existsSync(path.join(home, '.claude', 'hooks', file)), true, file);
+});
+
 test('model receipt is wired to Claude Agent/Workflow PostToolUse, UserPromptSubmit and Stop, once each', () => {
   const home = tempDir();
   for (let i = 0; i < 2; i += 1) assert.equal(run(home).status, 0);

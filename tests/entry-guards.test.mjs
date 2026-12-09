@@ -41,7 +41,7 @@ test('every entry guard fires when its script is reached through a symlink (hook
 
   const captured = run(links['feedback-capture.mjs'], [], {
     input: JSON.stringify({ session_id: 's1', cwd: '/work/shop', prompt: "that's not what I asked" }),
-    env: { ...env, NEBI_FEEDBACK_CAPTURE: '' },
+    env: { ...env, NEBI_FEEDBACK_CAPTURE: '', CLAUDE_CODE_ENTRYPOINT: 'cli' },
   });
   assert.equal(captured.status, 0, captured.stderr);
   const inbox = path.join(home, '.agents/nebi/feedback/inbox.jsonl');
