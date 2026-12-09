@@ -1,6 +1,7 @@
 // How the latest finished check-like Bash command went. `unknown`: it was
-// sent to the background, so no exit status came back.
-export type CheckOutcome = 'passed' | 'failed' | 'unknown'
+// sent to the background, so no exit status came back. `hidden`: it ran, but
+// a pipe, `||` or `;` after it decided the command's exit status.
+export type CheckOutcome = 'passed' | 'failed' | 'unknown' | 'hidden'
 
 export type ReceiptCheck = {
   // The cleaned check part of the command (`npm test`).

@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 
-import { checkLabel, isCheck } from '../hooks/parts'
+import { checkLabel, exitHidden, isCheck } from '../hooks/parts'
 
 const CWD = '/work/nebi-skill'
 const HOME = '/Users/test'
@@ -26,7 +26,7 @@ const CHECKS: readonly [string, boolean][] = [
   ['cat tests/hero.test.ts', false],
   ['ls -la tests/', false],
   ['git status', false],
-  ['node scripts/check-pack.mjs', false],
+  ['node scripts/check-pack.mjs', true],
   ['npm install vitest-dom', false],
   // Checks the first port missed (F12)
   ['node scripts/verify.mjs', true],
@@ -37,6 +37,55 @@ const CHECKS: readonly [string, boolean][] = [
   ['cat scripts/verify.mjs', false],
   ['ruff format .', false],
   ['cat mypy.ini', false],
+  // Readers, printers, file commands and git are no check (g2-2, g3-10)
+  ['grep -rn test src', false],
+  ['git commit -m "fix build"', false],
+  ['git commit -m "add build step"', false],
+  ['git commit -m "Fix the cart\n\nVerified: node scripts/verify.mjs, 168/168"', false],
+  ["git commit -F - <<'EOF'\nfix build\n\nVerified: npm test, 12/12\nEOF", false],
+  ['git push origin build', false],
+  ['git log --grep test', false],
+  ['echo build done', false],
+  ['echo verify', false],
+  ['ls tests', false],
+  ['ls build', false],
+  ['rm -rf build', false],
+  ['rg verify claude-home', false],
+  ['cat package.json | grep test', false],
+  ['cat > notes.md <<EOF\nrun npm test\nEOF', false],
+  ['/usr/bin/grep -r test .', false],
+  ['docker build -t x .', true],
+  ['npm run typecheck', true],
+  ['node scripts/check.mjs', true],
+  ['npm test 2>&1 | tail -5', true],
+  ['npm test || true', true],
+  ['FOO="a b" npm test', true],
+  ["cat > a.ts <<'EOF'\nx\nEOF\nnpm test", true],
+]
+
+// Every first word the receipt never counts, each with a check word after it.
+const NOT_CHECKS = 'grep egrep fgrep rg ag ack echo printf ls cat head tail less find fd sed awk wc git open which type rm mv cp'.split(' ')
+
+// [command, is the last check's exit status hidden] (g2-1, g3-9)
+const HIDDEN: readonly [string, boolean][] = [
+  ['npm test 2>&1 | tail -5', true],
+  ['npm test | tee log', true],
+  ['npm test || true', true],
+  ['npm test || echo failed', true],
+  ['npm run build; echo ok', true],
+  ['npm test\necho done', true],
+  ['set -o pipefail; npm test | tail; echo x', true],
+  ['npm test && echo ok', false],
+  ['npm test && echo ok | tail -1', false],
+  ['set -o pipefail; npm test 2>&1 | tail -5', false],
+  ['set -euo pipefail\nnpm test 2>&1 | tail -5', false],
+  ['npm test', false],
+  ['npm test;', false],
+  ['cd mods && npm test', false],
+  ['npm run build | tail; npm test', false],
+  ['npm test # then; echo', false],
+  ['echo "a | b; c" && npm test', false],
+  ['git status', false],
 ]
 
 // [command, the label the receipt shows]
@@ -46,6 +95,9 @@ const LABELS: readonly [string, string][] = [
   ['node --test tests/*.test.mjs > /tmp/out.txt', 'node --test tests/*.test.mjs'],
   ['npm run build && npm test', 'npm run build && npm test'],
   ['npx -y -p typescript tsc -p /Users/test/Documents/GitHub/nebi-skill/mods/x', 'npx -y -p typescript tsc -p /Users/test…'],
+  ['npm test -- -t "cart total" 2>&1 | tail -5', 'npm test -- -t "cart total"'],
+  ['FOO="a b" npm test', 'npm test'],
+  ['npm test && git commit -m "fix build"', 'npm test'],
 ]
 
 // A Bash command the test lets finish later: `started` resolves once the
@@ -106,6 +158,11 @@ const answered = (turnId: string, extra: object = {}) =>
 describe('nebi-receipt', () => {
   test(`isCheck reads standalone check words per command part and counts node --test (${CHECKS.length} cases)`, () => {
     for (const [command, expected] of CHECKS) expect(isCheck(command), command).toBe(expected)
+    for (const word of NOT_CHECKS) expect(isCheck(`${word} build test verify`), word).toBe(false)
+  })
+
+  test(`a pipe, || or ; after the last check hides its exit status; && does not (${HIDDEN.length} cases)`, () => {
+    for (const [command, expected] of HIDDEN) expect(exitHidden(command), command).toBe(expected)
   })
 
   test('a check reads as its own part of the command', () => {
@@ -115,7 +172,7 @@ describe('nebi-receipt', () => {
   for (const surface of ['terminal', 'desktop'] as const) {
     const start = ($: any) => $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
 
-    test(`edits and a passing check give one line with a tick, on ${surface}`, async ($, on) => {
+    test(`edits and a piped check give one line that says the exit was hidden, on ${surface}`, async ($, on) => {
       world(on)
       await start($)
       await $.turn.start({ text: 'fix the status line', turnId: 't1' } as any)
@@ -124,7 +181,40 @@ describe('nebi-receipt', () => {
       await $.tool.call(edit(`${CWD}/claude-home/nebi/statusline.mjs`))
       await $.tool.call(bash('cd tests && node --test hooks.test.mjs 2>&1 | tail -3'))
 
-      expect(await $.turn.complete(answered('t1'))).toMatchObject({ text: 'changed statusline.mjs, nebi.md · checked node --test hooks.test.mjs ✓' })
+      expect(await $.turn.complete(answered('t1'))).toMatchObject({ text: 'changed statusline.mjs, nebi.md · check ran, exit hidden: node --test hooks.test.mjs' })
+    })
+
+    test(`a check whose exit is hidden never ticks nor fails; && keeps the tick, on ${surface}`, async ($, on) => {
+      const w = world(on)
+      // grep -c exits 1 when it finds nothing: the Bash call errors, the tests passed.
+      w.failing.add('npm test | grep -c FAIL')
+      await start($)
+      for (const [n, command, shown] of [
+        [1, 'npm test || true', 'check ran, exit hidden: npm test'],
+        [2, 'npm run build; echo ok', 'check ran, exit hidden: npm run build'],
+        [3, 'npm test | tee log', 'check ran, exit hidden: npm test'],
+        [4, 'npm test | grep -c FAIL', 'check ran, exit hidden: npm test'],
+        [5, 'npm test && echo ok', 'checked npm test ✓'],
+        [6, 'set -o pipefail; npm test 2>&1 | tail -5', 'checked npm test ✓'],
+      ] as const) {
+        await $.turn.start({ text: 'check it', turnId: `t${n}` } as any)
+        await $.tool.call(edit(`${CWD}/src/a.ts`))
+        await $.tool.call(bash(command))
+        expect(await $.turn.complete(answered(`t${n}`)), command).toMatchObject({ text: `changed a.ts · ${shown}` })
+      }
+    })
+
+    test(`a failed check stays failed after a later git commit, grep or echo, on ${surface}`, async ($, on) => {
+      const w = world(on)
+      w.failing.add('npm test')
+      await start($)
+      await $.turn.start({ text: 'fix the build', turnId: 't1' } as any)
+      await $.tool.call(edit(`${CWD}/src/cart.ts`))
+      await $.tool.call(bash('npm test'))
+      await $.tool.call(bash('git commit -m "fix build"'))
+      await $.tool.call(bash('grep -rn test src'))
+      await $.tool.call(bash('echo build done'))
+      expect(await $.turn.complete(answered('t1'))).toMatchObject({ text: 'changed cart.ts · check failed: npm test' })
     })
 
     test(`an edit with no check after it says so, on ${surface}`, async ($, on) => {
