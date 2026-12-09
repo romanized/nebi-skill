@@ -11,7 +11,7 @@ Bindings as of **2026-11-19**. Model names live only here and in the harness cor
 | Fast scan / cheap grunt | Sonnet 5.5 |
 | Checker (fresh context) | Opus 5.5 |
 
-A sub-agent or workflow agent dispatched without a model runs the default-builder binding, not the session's model, so a session on another model does not move a fleet with it. If the session itself isn't on the lead binding because Nebi chose something else, note it once and carry on. If a tier throttles or hits a limit, tell Nebi before substituting. Nothing in the table is metered on Nebi's accounts; the limit is plan usage, and he says when it runs low.
+A sub-agent or workflow agent dispatched without a model runs the default-builder binding, not the session's model, so a session on another model does not move a fleet with it. If the session itself isn't on the lead binding because Nebi chose something else, note it once and carry on. If a tier throttles or hits a limit, tell Nebi before substituting. The limit is plan usage, and Nebi says when it runs low; on an account that bills usage credits, ask before picking Fable or Mythos.
 
 ## Mythos dispatch
 
@@ -31,3 +31,4 @@ Measured on Nebi's sessions (2026-12-06): a workflow agent with no `agentType` s
 - Scout and checker skip CLAUDE.md (Nebi's and the project's), so put what they need from it in the brief.
 - A looping agent is the most expensive failure there is: stop it early instead of waiting, and never re-dispatch an unchanged brief. The lean agents also stop at a turn cap.
 - Every loop in a workflow has a cap and logs what it dropped.
+- A lean agent that hits its turn cap inside a workflow throws, which aborts the whole workflow: wrap each lane's `agent()` call (for example `.catch(() => null)`) so one capped lane does not stop the others.
