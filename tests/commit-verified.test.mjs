@@ -20,5 +20,6 @@ test('merges, fixups and reverts are exempt', () => {
 test('the commit-msg hook is wired to the checker', () => {
   const hook = fs.readFileSync(new URL('../.githooks/commit-msg', import.meta.url), 'utf8');
   assert.match(hook, /scripts\/commit-verified\.mjs/);
-  assert.ok(fs.statSync(new URL('../.githooks/commit-msg', import.meta.url)).mode & 0o111, 'hook must be executable');
+  // NTFS has no exec bit, so Windows reports mode & 0o111 as 0 for every file.
+  if (process.platform !== 'win32') assert.ok(fs.statSync(new URL('../.githooks/commit-msg', import.meta.url)).mode & 0o111, 'hook must be executable');
 });

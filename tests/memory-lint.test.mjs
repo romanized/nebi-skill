@@ -74,14 +74,14 @@ test('lint: lists matching memories older than N days once each, oldest first, n
   assert.match(text, /^Memory lint: 7 memory files; 6 state .*; 5 of those are older than 21 days \(4 on models, accounts, access or limits, 1 with never\/always rules only\)/);
   assert.ok(text.indexOf('== Models, accounts, access, limits (4') < text.indexOf('== Never/always rules only (1'));
   assert.match(text, /edited\.md {2}\(25 days, written 2026-11-11, file last touched 2026-12-03; limit\)/);
-  assert.match(text, /~\/\.claude\/projects\/-Users-x-repo\/memory\/old-access\.md/);
+  assert.match(text, /~[\\/]\.claude[\\/]projects[\\/]-Users-x-repo[\\/]memory[\\/]old-access\.md/);
 });
 
 test('CLI: reads every account once, edits nothing, rejects an unknown kind', () => {
   const { home, dir } = fixture();
   const before = Object.fromEntries(fs.readdirSync(dir).map(name => [name, fs.readFileSync(path.join(dir, name), 'utf8') + fs.statSync(path.join(dir, name)).mtimeMs]));
   const script = path.join(root, 'claude-home/nebi/memory-lint.mjs');
-  const run = args => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HOME: home } });
+  const run = args => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home } });
   const all = run(['--days', '0', '--json']);
   assert.equal(all.status, 0, all.stderr);
   const result = JSON.parse(all.stdout);

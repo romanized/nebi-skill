@@ -19,14 +19,17 @@ Opus 5.5 at xhigh, all run the same evening.
 | Real-task score, mean of 0–20 (2 tasks × 3 runs, probes + blinded judge) | 17.3 | 16.8 | 17.8 | 18.5 |
 | Cost per real task | $0.62 | $0.65 | **$0.54** | $0.52 |
 
-- L scored at least as well as A on every preference case, and 14% cheaper per real task. No version beat another on real tasks by the 2-point margin set before the run.
+- Behaviour: L had 8 more full passes than A, all from cases 5, 6 and 12 (0 to 2, 0 to 3, 2 to 5). A one-sided stratified permutation test gives p = 0.054 for a 10-point gap. That is short of the 20-point gap `scripts/eval-decide.mjs` asks of skills, so read it as "not worse, maybe better". L matched or beat A on full passes in every case, though not on every expectation (case 10: 22/30 against A's 24/30).
+- Real tasks: no version beat another by the 2-point margin set before the run, which under `../prune-ablation/PREREG.md` means the larger A does not earn its extra text.
+- Cost: L was 14% cheaper per real task and 4% dearer on the behaviour eval ($7.77 against $7.50).
 - B is cheapest but scores zero on the cases that need Nebi's own facts: passing a named model, picking the top model for a repeat bug, messaging another session, installing a named skill.
 - X's Mythos wording made the agent check Mythos access before diagnosing a repeat bug (case 8 went from 4/6 to 0/6). Audit suggestions get measured before they are taken.
 - Cases 7 and 9 fail in every version because the eval says "decide only, do not execute". That is a flaw in the eval itself.
 
-Decision: L adopted as `claude-home/CLAUDE.md`, with one clause from A restored: the Mythos standing permission still yields to the ask-first rule on accounts that bill usage credits.
+Decision: L adopted as `claude-home/CLAUDE.md` (not worse on behaviour, tied on real tasks, cheaper on real tasks), with one clause from A restored: the Mythos standing permission still yields to the ask-first rule on accounts that bill usage credits.
 
 ## Files
 
 - `behaviour-eval.md`: per-case table and each failed expectation, from the 4 December doctrine-eval harness.
+- `../doctrine-eval/`: that harness (`eval.mjs`) and its frozen cases (`cases.json`, checked against `cases.sha256`). Raw transcripts, grades and the blind key stay out of git; they are archived at `~/.agents/nebi/backups/doctrine-eval-2026-12-08.tar.gz`.
 - `ablation-scorecard.json`: per-run probe, judge, cost, turns and time from `../prune-ablation/harness.mjs` (now takes extra versions through `ABLATION_CONDS` and `ABLATION_ROOT_<cond>`).

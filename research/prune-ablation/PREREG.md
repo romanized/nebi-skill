@@ -48,3 +48,12 @@ When a set fails, only its **exercised** text is pruned: compressed to the small
 | A skill or reference file | only if a replicate opened it (Skill tool or Read) |
 
 Everything else (§0, §1 roles, models, efforts and fleets, §2, §4, §7 to §10, hooks, unopened skills) is **UNTESTED**: reported, never deleted on these results. Lines that say only, never or parked are limits and stay unless a check now enforces them. A replicate that opened instruction files outside its run dir is excluded from the medians and reported as a leak. An infrastructure failure (no final reply because of a rate limit or crash) is rerun once with the same setup and reported.
+
+## Behaviour eval (added 2026-12-09, for the next run)
+
+The 2026-12-08 behaviour eval (`../doctrine-eval/`) had no decision rule written down before it ran. Next time, before any run, write here:
+
+- the comparison (which version against which) and the score (run-level full pass, or expectations met);
+- the minimum gap in points that counts as better.
+
+A version counts as better on behaviour only if a one-sided stratified permutation test across cases gives p < 0.10 and the gap is at least that minimum. Anything else reads as "no detectable difference".

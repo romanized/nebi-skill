@@ -14,13 +14,18 @@
 // Replicates run with PATH stripped of gh and NEBI_STATE_DIR pointed into the sandbox, so no run can
 // read live GitHub data or write the live actions-pace cache; the reaper task may only run `node --test`.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
-const ABL = process.env.ABLATION_DIR || '/private/tmp/claude-501/s/854443481874/scratchpad/ablation';
+// Working dir (fixtures, run dirs, transcripts, scorecard). The default survives a scratchpad wipe; the
+// 2026-12-08 results are in research/2026-12-08-unhobbling/. The method above relies on run dirs under
+// /private/tmp, where no CLAUDE.md loads, so set ABLATION_DIR to a /private/tmp path before run and
+// context-probe; anywhere else the live user CLAUDE.md can load into every condition.
+const ABL = process.env.ABLATION_DIR || path.join(os.homedir(), '.agents', 'nebi', 'prune-ablation');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TASKS = ['t1', 't2'];
 // Extra conditions (2026-12-08 unhobbling test): ABLATION_CONDS=A,X,L with ABLATION_ROOT_<cond>=<file> for each
@@ -407,5 +412,8 @@ const cmd = process.argv[2];
 const actions = { fixtures, setup, 'context-probe': contextProbe, run, probe, judge, score };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!actions[cmd]) { console.error(`usage: harness.mjs ${Object.keys(actions).join('|')}`); process.exit(2); }
+  if (['setup', 'context-probe', 'run'].includes(cmd) && !/^\/(private\/)?tmp\//.test(ABL + '/')) {
+    console.error(`note: ${ABL} is not under /private/tmp, so CLAUDE.md files can load into the runs; set ABLATION_DIR to a /private/tmp path for a clean comparison.`);
+  }
   await actions[cmd]();
 }

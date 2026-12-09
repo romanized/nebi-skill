@@ -79,7 +79,8 @@ export function checkActions(destination) {
   return errors;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// realpath: import.meta.url is the real path, so a symlinked entry would otherwise run nothing.
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   try {
     if (process.argv[2] === '--check') { const errors = checkActions(process.argv[3]); console.log(JSON.stringify({ errors })); process.exitCode = errors.length ? 1 : 0; }
     else console.log(JSON.stringify(prepareActions(process.argv[2]), null, 2));
