@@ -1235,7 +1235,7 @@
           "name": "stripe@claude-plugins-official",
           "path": "providers/claude/plugin",
           "installed": [
-            "~/.claude/plugins/cache/claude-plugins-official/stripe/0.10.3"
+            "~/.claude/plugins/cache/claude-plugins-official/stripe"
           ]
         }
       ],
@@ -1248,7 +1248,7 @@
       "pin": "6ccd1852dddbd46f5ca1a8544fb30fb97f747b06",
       "decision": "installed Claude plugin (user scope); 2026-11-10 updated 4.0.512 -> 4.0.542 through its marketplace without a diff review (first-party plugin). Kept: capability routing sends code-built motion graphics to it.",
       "installed": [
-        "~/.claude/plugins/cache/remotion/remotion/4.0.542"
+        "~/.claude/plugins/cache/remotion/remotion"
       ],
       "notes": "Last used 84 days before 2026-11-10 per /skill-doctor; 12 skills in the listing.",
       "update": "claude plugin marketplace update remotion && claude plugin update remotion@remotion"
@@ -1263,7 +1263,7 @@
           "name": "claude-security@claude-plugins-official",
           "path": "plugins/claude-security",
           "installed": [
-            "~/.claude/plugins/cache/claude-plugins-official/claude-security/0.10.2"
+            "~/.claude/plugins/cache/claude-plugins-official/claude-security"
           ]
         }
       ],
@@ -1311,7 +1311,7 @@
           "name": "mattpocock-skills@claude-plugins-official",
           "path": "",
           "installed": [
-            "~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.2.3"
+            "~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills"
           ]
         }
       ],
@@ -1563,7 +1563,7 @@
           "name": "code-modernization@claude-plugins-official",
           "path": "plugins/code-modernization",
           "installed": [
-            "~/.claude/plugins/cache/claude-plugins-official/code-modernization/1.0.0"
+            "~/.claude/plugins/cache/claude-plugins-official/code-modernization"
           ]
         }
       ],
@@ -2110,7 +2110,7 @@
       "update": "claude plugin marketplace update claude-community && claude plugin update eli5@claude-community",
       "why": "Nebi's standing complaint is walls of text; this is a one-word way to ask for the picture version.",
       "installed": [
-        "~/.claude/plugins/cache/claude-community/eli5/1.0.0"
+        "~/.claude/plugins/cache/claude-community/eli5"
       ]
     },
     {
@@ -3760,7 +3760,7 @@
           "name": "mcp@forgegui",
           "path": "plugins/forgegui-roblox-builder",
           "installed": [
-            "~/.claude/plugins/cache/forgegui/mcp/1.9.7"
+            "~/.claude/plugins/cache/forgegui/mcp"
           ]
         }
       ],
@@ -3850,7 +3850,7 @@
           "name": "roblox-skills@roblox-skills",
           "path": "plugin",
           "installed": [
-            "~/.claude/plugins/cache/roblox-skills/roblox-skills/1.1.4"
+            "~/.claude/plugins/cache/roblox-skills/roblox-skills"
           ]
         }
       ],
@@ -4112,7 +4112,7 @@
           "name": "openaeo:openaeo",
           "path": "skills/openaeo",
           "installed": [
-            "~/.claude/plugins/cache/jam/openaeo/1.2.1"
+            "~/.claude/plugins/cache/jam/openaeo"
           ]
         }
       ],
@@ -5369,6 +5369,42 @@
       "use_when": "Ideas for an agent rulebook (one-way vs two-way doors, ground truth), a one-variable UI mock comparison page, or PR-making rules; read it, never copy it (no license).",
       "decision": "2026-12-06 (user named the repo: check it is safe, take what is useful): every file reviewed at 73ec3b6; nothing installed. Safe as text: Markdown plus one static HTML template (skills/mock/harness.html: no network calls, only localStorage and iframe srcdoc), no scripts, no hidden Unicode, no instructions aimed at a reader. The author's own files (AGENTS.md, CLAUDE.md, mock, model-roster, astra-loop, dara-pr-making-rules) carry no license, and the README asks readers to take the ideas and write them in their own words, so the useful ideas went to the doctrine lane as own-words proposals (audit 2026-12-06, lane L2) instead of an install. writing-for-agents is byte-identical to mattpocock/skills HEAD c31e169 (folder tree ad29258), already on disk in the disabled mattpocock-skills plugin. unslop adapts poteto/noodle .agents/skills/unslop (MIT, 82d2921) and overlaps stop-slop, humanizer and no-ai-slop.",
       "notes": "Per item. AGENTS.md: skip; auto-merge and continuous deploy without asking, one question at a time, a Windows drive layout and T3 tools conflict with the doctrine; its 'goodhart' check was proposed for doctrine section 6. CLAUDE.md: skip; it routes review and debugging to OpenAI models, and its claim that a sub-agent which ends its turn never wakes for its own background work is contradicted by the 2026-11-20 and 2026-12-03 failure-log entries. README.md: index only. writing-for-agents: skip the install (see the mattpocock/skills entry: 0 loads in the month the plugin was enabled); its negation, leading-word and completion-criterion levers were proposed for nebi-maintenance. unslop: skip, a fourth slop skill; its jargon-noun check and the 'could sit unchanged in another project's docs' test were proposed for rules/writing.md. mock: skip, no license plus Tailscale and personal delivery steps; prototype covers divergent variants and impeccable generate covers in-browser variants; its baseline-as-control, one-change-per-option method was proposed for doctrine section 3. model-roster: skip, a multi-vendor fleet sheet (Codex parked). astra-loop: skip, it needs a second model family. dara-pr-making-rules: skip, built on T3 watch tools, an uploader skill the repo leaves out, and auto-merge; its test-tautology definition was proposed for rules/code-quality.md. The two agents/openai.yaml files are inert Codex metadata."
+    },
+    {
+      "name": "kenryu42/cc-safety-net",
+      "repo": "kenryu42/cc-safety-net",
+      "kind": "tool",
+      "status": "declined",
+      "pin": "d5bd1522190d2700da4192eae7456ff3d539d9a2",
+      "decision": "2026-12-09 (audit, hook-pack review; pin is HEAD when registered): DECLINED. A widely used (about 2,200 stars) destructive-command guard: git reset --hard, git push --force, rm -rf on risky targets, curl piped to bash. nebi-red-button already holds the same rules and unwraps env, xargs, exec, npx, bash -c and sh -c. Only its README was read.",
+      "use_when": "Only if a red-button bypass is logged: diff its test corpus for spellings red-button lacks and add those as tests."
+    },
+    {
+      "name": "bram-wq/agent-guardrails",
+      "repo": "bram-wq/agent-guardrails",
+      "kind": "tool",
+      "status": "saved",
+      "pin": "550dcb8d8835b8334892671f66d53c63496adb99",
+      "decision": "2026-12-09 (audit, hook-pack review; pin is HEAD when registered): SAVED as the idea source for the chained-check guard (a test or CI verdict lost in a pipe or an ungated chain before git merge, commit or push). Not installed: 0 stars, last commit 2026-09-14, and its piped-verdict-guard covers only git push, merge and rebase, not the test-runner shapes in the failure log. Its goal-guard (Stop waits for an armed done command) was read from the README only.",
+      "use_when": "When building or widening the chained-check guard, or a done-command hold on Stop; read hooks/piped-verdict-guard.mjs for the rule shape."
+    },
+    {
+      "name": "eliferres/claude-code-guardrails",
+      "repo": "eliferres/claude-code-guardrails",
+      "kind": "tool",
+      "status": "declined",
+      "pin": "f37805683dd1e030964aec5ea7cf5a42abcb4088",
+      "decision": "2026-12-09 (audit, hook-pack review; pin is HEAD when registered): DECLINED. Barely used: 1 star, 88 commits, last commit 2026-12-04. Its claims-guard (first writer claims a file, others are refused) was not adopted: resumed copies of one agent share its pid, so a claim misses the common case and leaves stale locks; worktree isolation in nebi-orchestration was proposed instead. Its liveness check (prove each installed guard can still go red) was read as a shim only.",
+      "use_when": "Before proposing a per-file or per-worktree claim hook again; a new reason is needed."
+    },
+    {
+      "name": "Omupp/claude-code-guards",
+      "repo": "Omupp/claude-code-guards",
+      "kind": "tool",
+      "status": "declined",
+      "pin": "7dc6e43ad94eec3023dece1da948960490ac8b69",
+      "decision": "2026-12-09 (audit, hook-pack review; pin is HEAD when registered): DECLINED. New and unused: 0 stars, 4 commits, last commit 2026-11-30. Its secrets rule denies reading protected files, which clashes with the standing rule that agents may read stored secrets; its secret-shapes report (locations, never values) was README-only.",
+      "use_when": "None current; re-check only if it gains real use."
     }
   ],
   "docs": [
