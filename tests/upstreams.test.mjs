@@ -42,7 +42,7 @@ function run(label, register, ...extra) {
   const file = path.join(temp, `register-${label}.json`);
   fs.writeFileSync(file, JSON.stringify(register));
   const result = spawnSync(process.execPath, [script, '--register', file, '--json', ...extra], {
-    encoding: 'utf8', env: { ...process.env, NEBI_UPSTREAM_CACHE: path.join(temp, 'cache'), ...env },
+    encoding: 'utf8', env: { ...process.env, NEBI_UPSTREAM_CACHE: path.join(temp, 'cache'), NEBI_CLAUDE_DIR: path.join(temp, 'no-claude-dir'), ...env },
   });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
@@ -163,6 +163,78 @@ test('a project lock cannot pass git an option, use a local transport or name a 
   assert.match(rows.local, /^local source file:/);
   assert.equal(fs.existsSync(path.join(temp, 'cache', up.url.replace(/[^A-Za-z0-9._-]+/g, '__'))), false, 'a file:// project source was cloned');
   assert.equal(rows['../../../../etc'], 'refused: skill name has a path separator or ..');
+});
+
+test('plugins resolve through installed_plugins.json by key, so an update never reads as missing', () => {
+  const cfg = path.join(temp, 'claude-cfg');
+  const cache = path.join(cfg, 'plugins', 'cache');
+  fs.mkdirSync(path.join(cache, 'mkt', 'demo', '2.0.0'), { recursive: true });
+  fs.writeFileSync(path.join(cache, 'mkt', 'demo', '2.0.0', 'plugin.json'), '{}\n');
+  fs.mkdirSync(path.join(cache, 'mkt', 'old', '1.0.0'), { recursive: true });
+  const record = (installPath, extra = {}) => [{ scope: 'user', installPath, version: path.basename(installPath), gitCommitSha: 'a'.repeat(40), ...extra }];
+  fs.writeFileSync(path.join(cfg, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: {
+    'demo@mkt': record(path.join(cache, 'mkt', 'demo', '2.0.0')),
+    'old@mkt': record(path.join(cache, 'mkt', 'old', '1.0.0'), { gitCommitSha: 'b'.repeat(40) }),
+    'gone@mkt': record(path.join(cache, 'mkt', 'gone', '3.0.0')),
+    'stray@mkt': record(path.join(cache, 'mkt', 'stray', '1.0.0')),
+    'off@mkt': record(path.join(cache, 'mkt', 'off', '1.0.0')),
+    'proj@mkt': [{ scope: 'project', projectPath: '/x', installPath: path.join(cache, 'mkt', 'proj', '1.0.0'), version: '1.0.0' }],
+    'mine@local-mods': record(path.join(cache, 'local-mods', 'mine', '0.1.0')),
+    'viaupdate@mkt': record(path.join(cache, 'mkt', 'viaupdate', '1.0.0')),
+  } }));
+  fs.writeFileSync(path.join(cfg, 'settings.json'), JSON.stringify({ enabledPlugins: {
+    'demo@mkt': true, 'old@mkt': false, 'gone@mkt': true, 'stray@mkt': true, 'off@mkt': false, 'proj@mkt': true, 'mine@local-mods': true, 'viaupdate@mkt': true,
+  } }));
+  fs.writeFileSync(path.join(cfg, 'plugins', 'known_marketplaces.json'), JSON.stringify({
+    mkt: { source: { source: 'github', repo: 'o/mkt' } }, 'local-mods': { source: { source: 'directory', path: '/repo/mods' } },
+  }));
+  const out = run('plugins', {
+    sources: [
+      // A stale versioned path (1.0.0, while 2.0.0 is installed) and a versionless one both resolve.
+      { name: 'demo', repo: 'o/demo', kind: 'plugin', pin: 'a'.repeat(40), skills: [{ name: 'demo@mkt', path: '', installed: [path.join(cache, 'mkt', 'demo', '1.0.0')] }] },
+      { name: 'old', repo: 'o/old', kind: 'plugin', pin: 'c'.repeat(40), installed: [path.join(cache, 'mkt', 'old')] },
+      { name: 'gone', repo: 'o/gone', kind: 'plugin', installed: [path.join(cache, 'mkt', 'gone')] },
+      { name: 'unknown', repo: 'o/unknown', kind: 'plugin', installed: [path.join(cache, 'mkt', 'unknown')] },
+      { name: 'viaupdate', repo: 'o/viaupdate', kind: 'plugin', update: 'claude plugin update viaupdate@mkt' },
+    ],
+  }, { NEBI_CLAUDE_DIR: cfg }, '--offline');
+  const rows = Object.fromEntries(out.results.map((r) => [r.name, r.rows[0].status]));
+  assert.equal(rows.demo, `upstream not checked; installed (plugin demo@mkt 2.0.0, commit ${'a'.repeat(12)} = pin)`);
+  assert.equal(rows.old, `upstream not checked; installed (plugin old@mkt 1.0.0, commit ${'b'.repeat(12)}, pin ${'c'.repeat(12)}, disabled)`);
+  assert.match(rows.gone, /^upstream not checked; missing .*gone\/3\.0\.0 \(plugin gone@mkt\)$/);
+  assert.equal(rows.unknown, 'upstream not checked; plugin unknown@mkt not in installed_plugins.json');
+  // Enabled, user scope, from a remote marketplace and named by no entry: only stray.
+  assert.deepEqual(out.unregisteredPlugins, ['stray@mkt']);
+  const text = spawnSync(process.execPath, [script, '--register', path.join(temp, 'register-plugins.json'), '--offline'], {
+    encoding: 'utf8', env: { ...process.env, NEBI_CLAUDE_DIR: cfg },
+  });
+  assert.match(text.stdout, /^unregistered plugin stray@mkt /m);
+});
+
+test('--help prints usage fast with no fetch; an unknown flag prints usage and exits 1', () => {
+  const file = path.join(temp, 'register-help.json');
+  const cacheDir = path.join(temp, 'help-cache');
+  fs.writeFileSync(file, JSON.stringify({ sources: [{ name: 'remote', repo: 'https://invalid.example.invalid/none.git', pin: 'abc', skills: [{ name: 'x', path: 'x' }] }] }));
+  const cli = (...extra) => spawnSync(process.execPath, [script, '--register', file, ...extra], {
+    encoding: 'utf8', timeout: 10000, env: { ...process.env, NEBI_UPSTREAM_CACHE: cacheDir },
+  });
+  for (const flag of ['--help', '-h']) {
+    const started = Date.now();
+    const r = cli(flag);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(Date.now() - started < 5000, `${flag} took ${Date.now() - started} ms`);
+    assert.match(r.stdout, /^Usage: node upstreams\.mjs /);
+    assert.match(r.stdout, /--park-candidates/);
+    assert.doesNotMatch(r.stdout, /Upstream register:/);
+  }
+  const bad = cli('--offlien');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /^upstreams: unknown flag --offlien\nUsage: /);
+  assert.equal(bad.stdout, '');
+  assert.equal(fs.existsSync(cacheDir), false, 'help or a bad flag started a fetch');
+  // Values of value-taking flags are not flags.
+  const ok = cli('--library', '--project', '-weird-name', '--json');
+  assert.equal(ok.status, 0, ok.stderr);
 });
 
 test('offline mode checks installs only and never touches the network', () => {

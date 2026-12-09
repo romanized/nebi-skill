@@ -12,6 +12,16 @@
 // automatically and also checked for being visible to only one client.
 // It never installs, updates or edits a skill. Its only writes are a blobless
 // Git cache under ~/.agents/nebi/cache/upstreams/ used to compare trees.
+// --help (-h) prints this usage and exits 0; an unknown flag prints it and exits 1.
+//
+// Plugins: an installed path under plugins/cache/<marketplace>/<plugin> is read
+// through the config dir's plugins/installed_plugins.json by its key
+// (<plugin>@<marketplace>), so a plugin auto-update never makes it "missing".
+// Register those paths without the version folder. The row names the installed
+// version and commit next to the pin, and says when the plugin is disabled.
+// Enabled user-scope plugins that no entry names print as "unregistered plugin
+// <key>"; a local-folder marketplace (nebi-mods, built from this repo) is skipped.
+// The config dir is ~/.claude ($NEBI_CLAUDE_DIR overrides it, for tests).
 //
 // --docs does the same for the documentation pages the doctrine is built from
 // (the register's `docs` list). Each page is fetched and hashed after
@@ -75,6 +85,86 @@ const registerPath = path.resolve(expand(option('--register') ?? path.join(here,
 const cacheRoot = expand(process.env.NEBI_UPSTREAM_CACHE ?? '~/.agents/nebi/cache/upstreams');
 const offline = flag('--offline');
 const firstLine = (err) => String(err?.message ?? err).split('\n')[0];
+
+// Flags that take the next argument as their value; --find takes every word up to the next flag.
+const VALUE_FLAGS = new Set(['--register', '--mark-reviewed', '--project', '--days']);
+const KNOWN_FLAGS = new Set([...VALUE_FLAGS, '--offline', '--json', '--all', '--docs', '--library', '--here', '--find', '--park-candidates', '--help', '-h']);
+
+/** The first argument that looks like a flag but is not one, or null. */
+export function unknownFlag(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    if (VALUE_FLAGS.has(argv[i])) { i++; continue; }
+    if (argv[i].startsWith('-') && !KNOWN_FLAGS.has(argv[i])) return argv[i];
+  }
+  return null;
+}
+
+/** The usage lines from this file's header. */
+const usage = () => fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n')
+  .filter((line) => /^\/\/ (?:Usage:| {7}node )/.test(line))
+  .map((line) => line.slice(3))
+  .join('\n');
+
+// Plugins are resolved through Claude Code's own install record, not a fixed versioned folder.
+// ~/.claude is the home the register describes; other account dirs link their plugins folder to it.
+const claudeDir = expand(process.env.NEBI_CLAUDE_DIR ?? '~/.claude');
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+let pluginState;
+function plugins() {
+  pluginState ??= {
+    installed: readJson(path.join(claudeDir, 'plugins', 'installed_plugins.json'))?.plugins ?? {},
+    enabled: readJson(path.join(claudeDir, 'settings.json'))?.enabledPlugins ?? {},
+    marketplaces: readJson(path.join(claudeDir, 'plugins', 'known_marketplaces.json')) ?? {},
+  };
+  return pluginState;
+}
+
+const PLUGIN_PATH = /(?:^|\/)plugins\/cache\/([^/]+)\/([^/]+)(?:\/[^/]+)?\/?$/;
+/** The plugin key (<plugin>@<marketplace>) of a plugin cache path, versioned or not, or null. */
+export const pluginKey = (p) => { const m = PLUGIN_PATH.exec(p.replaceAll('\\', '/')); return m ? `${m[2]}@${m[1]}` : null; };
+
+/** The install record for a plugin key: the user-scope one first. */
+function pluginRecord(key) {
+  const records = plugins().installed[key];
+  if (!Array.isArray(records) || !records.length) return null;
+  return records.find((r) => r?.scope === 'user') ?? records[0];
+}
+
+const short = (sha) => sha.slice(0, 12);
+/** "stripe@mkt 0.11.17, commit deae744bc0cb, pin d8e14797c726, disabled" */
+function pluginNote(key, record, pin) {
+  const parts = [`${key} ${record.version ?? '?'}`];
+  const sha = record.gitCommitSha;
+  if (sha && pin) parts.push(sha.startsWith(pin) || pin.startsWith(sha) ? `commit ${short(sha)} = pin` : `commit ${short(sha)}, pin ${short(pin)}`);
+  else if (sha) parts.push(`commit ${short(sha)}, no pin`);
+  if (plugins().enabled[key] === false) parts.push('disabled');
+  return parts.join(', ');
+}
+
+/** Every plugin key an entry names: a skill or source name, a plugin cache path, or its update command. */
+function namedPlugins(register) {
+  const keys = new Set();
+  const KEY = /[\w.-]+@[\w.-]+/g;
+  for (const source of register.sources ?? []) {
+    for (const item of [source, ...(source.skills ?? [])]) {
+      if (/^[\w.-]+@[\w.-]+$/.test(item.name ?? '')) keys.add(item.name);
+      for (const p of [...(item.installed ?? []), ...(item.parked ? [item.parked] : [])]) { const key = pluginKey(p); if (key) keys.add(key); }
+    }
+    for (const [key] of (source.update ?? '').matchAll(KEY)) keys.add(key);
+  }
+  return keys;
+}
+
+/** Enabled user-scope plugins that no register entry names (local-folder marketplaces skipped). */
+export function unregisteredPlugins(register) {
+  const { installed, enabled, marketplaces } = plugins();
+  const named = namedPlugins(register);
+  return Object.keys(installed).filter((key) => {
+    if (enabled[key] !== true || named.has(key)) return false;
+    if (!Array.isArray(installed[key]) || !installed[key].some((r) => r?.scope === 'user')) return false;
+    return marketplaces[key.split('@').pop()]?.source?.source !== 'directory';
+  }).sort();
+}
 
 function git(cwd, ...gitArgs) {
   return execFileSync('git', gitArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 });
@@ -192,20 +282,29 @@ export function localTreeHash(dir) {
   return gitObject('tree', Buffer.concat(entries.flatMap((e) => [Buffer.from(`${e.mode} ${e.name}\0`), Buffer.from(e.id, 'hex')])));
 }
 
-function installState(item, pinTree, upstream, label = 'pin') {
+function installState(item, pinTree, upstream, label = 'pin', pinRef = null) {
   if (item.kind === 'reference') return 'reference only';
   if (!item.installed?.length) return item.parked ? `parked in ${item.parked}` : 'not installed';
   const states = item.installed.map((p) => {
-    const real = expand(p);
-    if (!fs.existsSync(real)) return `missing ${p}`;
+    let real = expand(p);
+    let note = '';
+    const key = pluginKey(p);
+    if (key) {
+      // A plugin's folder is whatever version Claude Code installed last.
+      const record = pluginRecord(key);
+      if (!record?.installPath) return `plugin ${key} not in installed_plugins.json`;
+      real = expand(record.installPath);
+      if (!fs.existsSync(real)) return `missing ${tilde(real)} (plugin ${key})`;
+      note = ` (plugin ${pluginNote(key, record, pinRef)})`;
+    } else if (!fs.existsSync(real)) return `missing ${p}`;
     if (upstream) {
       const edited = editedFiles(localFiles(fs.realpathSync(real)), upstream);
-      if (edited.length === 0) return `matches ${label}`;
+      if (edited.length === 0) return `matches ${label}${note}`;
       // Without a pin, a difference from HEAD may be an older install rather than an edit.
-      return label === 'upstream HEAD' ? `differs from upstream HEAD, behind or edited, in ${p} (${fileList(edited)})` : `local edits in ${p} (${fileList(edited)})`;
+      return `${label === 'upstream HEAD' ? `differs from upstream HEAD, behind or edited, in ${p} (${fileList(edited)})` : `local edits in ${p} (${fileList(edited)})`}${note}`;
     }
-    if (!pinTree) return 'installed';
-    return localTreeHash(fs.realpathSync(real)) === pinTree ? `matches ${label}` : `local edits in ${p}`;
+    if (!pinTree) return `installed${note}`;
+    return `${localTreeHash(fs.realpathSync(real)) === pinTree ? `matches ${label}` : `local edits in ${p}`}${note}`;
   });
   return [...new Set(states)].join('; ');
 }
@@ -235,7 +334,7 @@ function checkSkill(repo, skill, sourcePin, label) {
     if (treeish) { try { files = upstreamFiles(repo.dir, treeish, folder); } catch { files = null; } }
   }
   const matchLabel = pin || skill.tree ? label : 'upstream HEAD';
-  return `${upstream}; ${installState(skill, pinTree, files, matchLabel)}`;
+  return `${upstream}; ${installState(skill, pinTree, files, matchLabel, ref)}`;
 }
 
 function checkSource(source) {
@@ -246,7 +345,7 @@ function checkSource(source) {
     let upstream = 'upstream not checked';
     if (repo?.error) upstream = `upstream unreachable: ${repo.error}`;
     else if (repo?.head) upstream = repo.head === source.pin ? 'current' : `upstream moved to ${repo.head.slice(0, 12)}`;
-    rows.push({ source: source.name, item: `(${source.kind ?? 'source'})`, status: `${upstream}; ${installState(source)}` });
+    rows.push({ source: source.name, item: `(${source.kind ?? 'source'})`, status: `${upstream}; ${installState(source, null, null, 'pin', source.pin)}` });
   }
   for (const skill of skills) rows.push({ source: source.name, item: skill.name, status: checkSkill(repo, skill, source.pin, 'pin') });
   const behind = rows.some((r) => /changed upstream|upstream moved|removed or renamed/.test(r.status));
@@ -318,9 +417,10 @@ function main() {
   const register = JSON.parse(fs.readFileSync(registerPath, 'utf8'));
   const results = register.sources.map((source) => ({ name: source.name, ...checkSource(source) }));
   const strays = unregistered(register);
+  const strayPlugins = unregisteredPlugins(register);
   const projects = checkProjects(register);
   if (flag('--json')) {
-    process.stdout.write(`${JSON.stringify({ register: registerPath, offline, results, unregistered: strays, projects }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ register: registerPath, offline, results, unregistered: strays, unregisteredPlugins: strayPlugins, projects }, null, 2)}\n`);
     return;
   }
   console.log(`Upstream register: ${registerPath}${offline ? ' (offline: install checks only)' : ''}`);
@@ -332,6 +432,7 @@ function main() {
     console.log('In the global lock but not in the register (add them or remove them deliberately):');
     for (const s of strays) console.log(`  ${s.name.padEnd(30)} ${s.source}  [${s.lock}]`);
   }
+  for (const key of strayPlugins) console.log(`unregistered plugin ${key} (enabled, user scope: add a register entry or disable it)`);
   const cleanCount = projects.rows.filter(clean).length;
   const shown = flag('--all') ? projects.rows : projects.rows.filter((row) => !clean(row));
   console.log(`Project installs: ${projects.rows.length} skills in ${projects.locks} project locks; ${cleanCount} clean${flag('--all') ? '' : ' (hidden; --all shows them)'}.`);
@@ -749,7 +850,10 @@ async function docsMain() {
 // Node builds import.meta.url with fs.realpathSync, so the entry check must too.
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const fail = (err) => { console.error(`upstreams: ${err.message}`); process.exitCode = 1; };
-  if (flag('--mark-reviewed') && !flag('--docs')) fail(new Error('--mark-reviewed only works with --docs'));
+  const unknown = unknownFlag(args);
+  if (flag('--help') || flag('-h')) console.log(usage());
+  else if (unknown) { console.error(`upstreams: unknown flag ${unknown}\n${usage()}`); process.exitCode = 1; }
+  else if (flag('--mark-reviewed') && !flag('--docs')) fail(new Error('--mark-reviewed only works with --docs'));
   else if (flag('--docs')) docsMain().catch(fail);
   else if (flag('--library')) libraryMain().catch(fail);
   else if (flag('--find')) { try { findMain(); } catch (err) { fail(err); } }

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { projectsDirs, scanReads, skillFrom, skillFromReadPath } from '../claude-home/nebi/skill-usage.mjs';
+import { installedSkills, projectsDirs, scanReads, skillFrom, skillFromReadPath } from '../claude-home/nebi/skill-usage.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOW = Date.parse('2026-12-04T12:00:00Z');
@@ -53,7 +53,7 @@ test('the live path ignores Read; the scan path recognizes installed and parked 
   assert.equal(skillFrom({ tool_name: 'Read', tool_input: { file_path: '/Users/x/.claude/skills/a/SKILL.md' } }), null);
   assert.equal(skillFromReadPath('/Users/x/.claude/skills/a/SKILL.md'), 'a');
   assert.equal(skillFromReadPath('/Users/x/.agents/skills-project-packs/eval-hooks/SKILL.md'), 'eval-hooks');
-  assert.equal(skillFromReadPath('~/.claude/plugins/cache/m/p/1.0.0/skills/b/SKILL.md'), 'b');
+  assert.equal(skillFromReadPath('~/.claude/plugins/cache/m/p/1.0.0/skills/b/SKILL.md'), 'p:b', 'a plugin skill keeps its plugin prefix');
   assert.equal(skillFromReadPath('/repo/claude-home/skills/nebi-tools/SKILL.md'), null);
   assert.equal(skillFromReadPath('/Users/x/.claude/skills/a/references/x.md'), null);
 });
@@ -99,6 +99,73 @@ test('the report adds scanned Read loads to logged loads and says which part cam
     assert.match(out.stdout, /1 {2}eval-hooks {2}\(claude 0, codex 0, read 1 from scan/);
     assert.match(out.stdout, /1 {2}nebi-tools {2}\(claude 1, codex 0, read 0 from scan/);
     assert.match(out.stdout, /Scan: \d+ transcripts .* in \d+\.\d s/);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('shell loops and globs are not skill names: $n, ${n}, $s and * return null', () => {
+  const bash = (command) => skillFrom({ tool_name: 'Bash', tool_input: { command } });
+  assert.equal(bash('for s in a b; do head -5 ~/.claude/skills/$s/SKILL.md; done'), null);
+  assert.equal(bash('cat ~/.claude/skills/${n}/SKILL.md'), null);
+  assert.equal(bash('sed -n 1,20p ~/.claude/skills/*/SKILL.md'), null);
+  assert.equal(bash('cat ~/.claude/skills/tikhub/SKILL.md'), 'tikhub');
+  assert.equal(bash('cat ~/.claude/plugins/cache/mkt/remotion/4.0.545/skills/remotion-render/SKILL.md'), 'remotion:remotion-render');
+  assert.equal(skillFromReadPath('/x/.claude/skills/$n/SKILL.md'), null);
+  assert.equal(skillFromReadPath('/x/.claude/skills/*/SKILL.md'), null);
+  assert.equal(skillFrom({ tool_name: 'Skill', tool_input: { skill: 'exa:search' } }), 'exa:search');
+});
+
+/** A home with ~/.claude/skills, one enabled and one disabled plugin, and a Codex-only skill. */
+function pluginHome() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-usage-'));
+  const skill = (dir) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: x\n---\n'); };
+  const claude = path.join(home, '.claude');
+  skill(path.join(claude, 'skills', 'tikhub'));
+  skill(path.join(claude, 'skills', 'search'));
+  const cache = path.join(claude, 'plugins', 'cache');
+  skill(path.join(cache, 'mkt', 'exa', '3.4.1', 'skills', 'search'));
+  skill(path.join(cache, 'mkt', 'mobbin', '1.5.0', 'skills', 'search'));
+  skill(path.join(cache, 'mkt', 'off', '1.0.0', 'skills', 'quiet'));
+  const user = (p) => [{ scope: 'user', installPath: p, version: path.basename(p) }];
+  fs.writeFileSync(path.join(claude, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: {
+    'exa@mkt': user(path.join(cache, 'mkt', 'exa', '3.4.1')),
+    'mobbin@mkt': [{ scope: 'project', projectPath: home, installPath: path.join(cache, 'mkt', 'mobbin', '1.5.0') }],
+    'off@mkt': user(path.join(cache, 'mkt', 'off', '1.0.0')),
+  } }));
+  fs.writeFileSync(path.join(claude, 'settings.json'), JSON.stringify({ enabledPlugins: { 'exa@mkt': true, 'mobbin@mkt': true, 'off@mkt': false } }));
+  skill(path.join(home, '.agents', 'skills', 'tikhub'));
+  skill(path.join(home, '.agents', 'skills', 'codex-only'));
+  return home;
+}
+
+test('installed = ~/.claude/skills plus enabled plugin skills as plugin:skill; ~/.agents/skills is Codex-only', () => {
+  const home = pluginHome();
+  try {
+    const { claude, codexOnly } = installedSkills(home, path.join(home, '.claude'));
+    assert.deepEqual([...claude].sort(), ['exa:search', 'mobbin:search', 'search', 'tikhub']);
+    assert.deepEqual([...codexOnly], ['codex-only']);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('the report keeps plugin prefixes, drops junk rows and lists Codex-only skills on their own line', () => {
+  const home = pluginHome();
+  try {
+    const log = path.join(home, '.agents', 'nebi', 'skill-usage.jsonl');
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    const ts = new Date().toISOString();
+    const row = (skill, session) => JSON.stringify({ ts, harness: 'claude', skill, session });
+    fs.writeFileSync(log, [row('exa:search', 's1'), row('$n', 's2'), row('*', 's3'), row('${s}', 's4'), row('tikhub', 's5')].join('\n'));
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
+    delete env.NEBI_CLAUDE_DIR;
+    const out = spawnSync(process.execPath, [path.join(root, 'claude-home', 'nebi', 'skill-usage.mjs')], { encoding: 'utf8', env });
+    assert.equal(out.status, 0, out.stderr);
+    assert.match(out.stdout, /1 {2}exa:search {2}\(claude 1/);
+    assert.doesNotMatch(out.stdout, /\$n|\$\{s\}| \* /);
+    assert.match(out.stdout, /never loaded in this window \(2\):\n {2}mobbin:search, search\n/);
+    assert.match(out.stdout, /Only in ~\/\.agents\/skills \(Codex, parked; not on Claude's listing\), never loaded \(1\):\n {2}codex-only/);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
