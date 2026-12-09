@@ -93,7 +93,10 @@ function installClaudeHome(name) {
 }
 
 // Must mirror the hook's own plain() clamp.
-const plain = (value, max = 60) => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const plain = (value, max = 60) => {
+  const flat = String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
 
 test('session start emits exactly one JSON line with the SessionStart hookSpecificOutput contract', () => {
   const home = bareHome('contract');

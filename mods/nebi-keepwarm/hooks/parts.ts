@@ -77,6 +77,16 @@ export function cachedTokens(result: unknown): number {
   return typeof read === 'number' && Number.isFinite(read) ? read : 0
 }
 
+/**
+ * Output tokens a fork spent, its thinking included: Opus 5.5 always thinks, at the
+ * session's effort, so a one-word ping is not free. 0 when it carried no usage.
+ */
+export function outputTokens(result: unknown): number {
+  const out = (result as { usage?: { output_tokens?: unknown } } | null)?.usage?.output_tokens
+
+  return typeof out === 'number' && Number.isFinite(out) ? out : 0
+}
+
 export const stateDir = (home: string) => `${home}/.claude/nebi/keepwarm`
 export const statePath = (home: string, sessionId: string) => `${stateDir(home)}/${sessionId}.json`
 
@@ -93,10 +103,12 @@ export type KeepwarmFile = {
   maxPings: number
   armed: boolean
   updatedAt: number
+  /** Output tokens every answered ping spent since this load, thinking included. */
+  pingOutputTokens: number
 }
 
-export function keepwarmFile(sessionId: string, warmAt: number | null, pings: number, maxPings: number, armed: boolean, now: number): KeepwarmFile {
-  return { version: 1, sessionId, warmAt, pings, maxPings, armed, updatedAt: now }
+export function keepwarmFile(sessionId: string, warmAt: number | null, pings: number, maxPings: number, armed: boolean, now: number, pingOutputTokens = 0): KeepwarmFile {
+  return { version: 1, sessionId, warmAt, pings, maxPings, armed, updatedAt: now, pingOutputTokens }
 }
 
 /** The idle-compaction size from CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS, as Claude Code reads it: default 200k, never under 100k. */

@@ -40,6 +40,7 @@ import {
   keepwarmFile,
   maxPingsFrom,
   namesMod,
+  outputTokens,
   pingAfterFrom,
   plan,
   statePath,
@@ -53,6 +54,8 @@ let config: { off: boolean; maxPings: number; pingAfterMs: number; idleCompactAt
 let lastCallAt: number | null = null
 let lastContext = 0
 let pings = 0
+// Output tokens answered pings spent this load: a fork leaves no transcript row to count them from.
+let pingOutput = 0
 let inFlight = false
 let gaveUp = false
 let timer: { cancel(): void } | null = null
@@ -159,11 +162,12 @@ async function tick($: EngineInterface) {
   try {
     const reply = await $.model.fork({ prompt: PING_PROMPT })
     const read = cachedTokens(reply)
+    if (reply.isAnswered) pingOutput += outputTokens(reply)
     if (reply.isAnswered && read >= MIN_HIT_TOKENS) {
       lastCallAt = await $.clock.now()
       pings += 1
       await writeState($, pings < maxPings)
-      log($, `ping ${pings}/${maxPings}: ${read} cached tokens renewed`)
+      log($, `ping ${pings}/${maxPings}: ${read} cached tokens renewed, ${outputTokens(reply)} output tokens spent`)
     } else if (reply.isAnswered) {
       // It answered without the cache: the entry had lapsed or the model changed.
       gaveUp = true
@@ -186,7 +190,7 @@ async function writeState($: EngineInterface, armed: boolean) {
     const sessionId = await $.session.id()
     if (home === '' || sessionId === '') return
     const { maxPings } = await settings($)
-    const file = keepwarmFile(sessionId, lastCallAt, pings, maxPings, armed && maxPings > 0, await $.clock.now())
+    const file = keepwarmFile(sessionId, lastCallAt, pings, maxPings, armed && maxPings > 0, await $.clock.now(), pingOutput)
     await $.fs.write(statePath(home, sessionId), `${JSON.stringify(file, null, 2)}\n`)
   } catch {
     // The status line falls back to the transcript: a failed write is harmless.
