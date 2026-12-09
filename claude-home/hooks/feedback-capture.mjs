@@ -8,11 +8,12 @@
 // this capture does not. It is silent: nothing is added to the model's context
 // and a prompt is never blocked. Patterns come from the user's own transcripts
 // and stay tight so normal instructions do not turn the inbox into a message log.
-// Set NEBI_FEEDBACK_CAPTURE=off for probes and test runs.
+// Set NEBI_FEEDBACK_CAPTURE=off for probes and test runs. Headless runs (claude -p) are
+// skipped: their prompts are agent briefs, not Nebi's words (g8-1).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EVAL_RUN, HARNESS, HARNESS_HOME, PLUGIN_SIDECALL } from './runtime.mjs';
+import { EVAL_RUN, HARNESS, HARNESS_HOME, HEADLESS, PLUGIN_SIDECALL } from './runtime.mjs';
 
 export const INBOX = path.join(path.dirname(HARNESS_HOME), '.agents', 'nebi', 'feedback', 'inbox.jsonl');
 
@@ -42,7 +43,7 @@ const COMPLAINT = [
 ];
 const IDEA = [
   /^(?:idea|idee|note to self|for later)\s*[:\-]/i,
-  /\b(?:it would be (?:nice|great|cool)|would be (?:nice|great) if|i wish (?:you|it|we)|what if we|in the future (?:we|you)|remember (?:this|that) for (?:later|next time))\b/i,
+  /\b(?:it would be (?:nice|great|cool)|would be (?:nice|great) if|i wish (?:you|it|we)|in the future (?:we|you)|remember (?:this|that) for (?:later|next time))\b/i,
   /\b(?:zou (?:mooi|leuk|handig) zijn|in de toekomst)\b/i,
 ];
 // A public repo or catalog link next to integrate wording: the user naming something to install.
@@ -145,7 +146,7 @@ function append(input, kind, text, repos = []) {
 
 /** Called by the Stop hook: record a reply that concedes a mistake (first line only). */
 export function recordConcession(input) {
-  if (process.env.NEBI_FEEDBACK_CAPTURE === 'off' || PLUGIN_SIDECALL || EVAL_RUN) return;
+  if (process.env.NEBI_FEEDBACK_CAPTURE === 'off' || PLUGIN_SIDECALL || EVAL_RUN || HEADLESS) return;
   const raw = input.last_assistant_message ?? input.lastAssistantMessage ?? '';
   const message = typeof raw === 'string' ? raw.trim() : '';
   if (!CONCESSION.test(message)) return;
@@ -227,7 +228,7 @@ export function recentComplaints(project, now = Date.now()) {
 }
 
 function main() {
-  if (process.env.NEBI_FEEDBACK_CAPTURE === 'off' || PLUGIN_SIDECALL || EVAL_RUN) return;
+  if (process.env.NEBI_FEEDBACK_CAPTURE === 'off' || PLUGIN_SIDECALL || EVAL_RUN || HEADLESS) return;
   const input = JSON.parse(readFileSync(0, 'utf8'));
   const prompt = input.prompt ?? input.user_prompt ?? '';
   const kind = classify(prompt);

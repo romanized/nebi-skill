@@ -23,7 +23,7 @@ function submit(home, prompt, env = {}, session = 's1') {
   ].join('\n');
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
     input: JSON.stringify({ session_id: session, cwd: '/work/shop', prompt }), encoding: 'utf8',
-    env: { ...process.env, NEBI_FEEDBACK_CAPTURE: '', ...env },
+    env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', NEBI_FEEDBACK_CAPTURE: '', ...env },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '', 'capture must add nothing to the model context');
@@ -68,6 +68,10 @@ test('ignores ordinary instructions, commands, quotes and pasted briefs', () => 
     '## Goal\nFix six issues; the text is too much text right now\n## Constraints\nkeep the theme',
     `## Brief\n${'context '.repeat(120)}\nwhy did you pick this vendor last year\n${'details '.repeat(120)}`,
     '> why did you do this\nthat was the old reviewer comment, summarize it',
+    // g8-6: in-task planning questions, not setup ideas (paraphrased real prompts).
+    'and what if we push that to the end of next year',
+    'what if we use the other supplier for the rugs instead?',
+    'so what if we split the store into two themes',
     '```\nError: why did you fail\n```\nfix this',
   ]) assert.equal(classify(text), null, text);
 });
@@ -102,6 +106,7 @@ test('the Stop hook records agent concessions once, and nothing for ordinary rep
     ].join('\n');
     const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
       input: JSON.stringify({ session_id: 's2', cwd: '/work/site', last_assistant_message: message }), encoding: 'utf8',
+      env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', NEBI_FEEDBACK_CAPTURE: '', TE_SIDECALL: '', NEBI_EVAL: '' },
     });
     assert.equal(result.status, 0, result.stderr);
   };
@@ -109,6 +114,16 @@ test('the Stop hook records agent concessions once, and nothing for ordinary rep
   runStop('Here is the updated hero section.');
   const lines = fs.readFileSync(path.join(home, '.agents/nebi/feedback/inbox.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(lines.map((l) => [l.kind, l.text]), [['concession', "You're right — I skipped the skill you named. Installing it now."]]);
+});
+
+test('a headless run (sdk-cli) files nothing: its prompts are agent briefs, not Nebi (g8-1)', () => {
+  const home = path.join(temp, 'headless-home');
+  submit(home, 'You did not write it; you are reviewing it. Read the diff and report what breaks.', { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' });
+  assert.equal(fs.existsSync(path.join(home, '.agents/nebi/feedback/inbox.jsonl')), false, 'no inbox line from a headless brief');
+  callCapture(home, `(() => { mod.recordConcession(${JSON.stringify({ session_id: 's', cwd: '/w', last_assistant_message: "You're right, fixing it." })}); return 'ok'; })()`, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' });
+  assert.equal(fs.existsSync(path.join(home, '.agents/nebi/feedback/inbox.jsonl')), false, 'no concession from a headless reply');
+  submit(home, 'You did not write it; you are reviewing it.');
+  assert.equal(fs.existsSync(path.join(home, '.agents/nebi/feedback/inbox.jsonl')), true, 'the same words in an interactive session are still captured');
 });
 
 test('redaction keeps repo links whole and masks keys and phone numbers, not dates', () => {
@@ -206,7 +221,7 @@ function callCapture(home, expr, env = {}) {
   ].join('\n');
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
     encoding: 'utf8',
-    env: { ...process.env, NEBI_FEEDBACK_CAPTURE: '', TE_SIDECALL: '', NEBI_EVAL: '', ...env },
+    env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', NEBI_FEEDBACK_CAPTURE: '', TE_SIDECALL: '', NEBI_EVAL: '', ...env },
   });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
@@ -225,7 +240,7 @@ function submitPayload(home, payload, env = {}) {
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
     input: typeof payload === 'string' ? payload : JSON.stringify(payload),
     encoding: 'utf8',
-    env: { ...process.env, NEBI_FEEDBACK_CAPTURE: '', ...env },
+    env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', NEBI_FEEDBACK_CAPTURE: '', ...env },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '', 'capture must add nothing to the model context');

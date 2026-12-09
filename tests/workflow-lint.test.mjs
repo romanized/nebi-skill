@@ -62,6 +62,13 @@ test('names only the missing option when the other is set everywhere', () => {
   assert.doesNotMatch(line, /agentType\./);
 });
 
+test('nebi-scout and nebi-checker set their own effort, so a call to them without one is not counted (g2-13)', () => {
+  assert.equal(lintLine("await agent('review', { agentType: 'nebi-checker', model: 'opus' })"), null);
+  assert.equal(lintLine("await agent('look', { agentType: \"nebi-scout\" })"), null);
+  assert.match(lintLine("await agent('x', { agentType: 'nebi-builder' })"), /1 set no effort/, 'nebi-builder sets no effort of its own');
+  assert.match(lintLine("await agent('x', { agentType: pick() })"), /1 set no effort/, 'a computed agentType is not trusted');
+});
+
 test('reads a scriptPath file and skips a saved workflow run by name', () => {
   const file = path.join(dir, 'lanes.js');
   writeFileSync(file, SLOPPY);
@@ -87,6 +94,7 @@ test('agentCalls reads each call\'s model and marks options it cannot read', () 
   const calls = agentCalls(CLEAN);
   assert.equal(calls.length, 3, 'the commented call, the string and ctx.agent are not calls');
   assert.equal(calls[0].model, 'opus');
+  assert.equal(calls[0].agentType, 'nebi-builder', 'a quoted key still yields its value');
   assert.deepEqual([...calls[0].keys].sort(), ['agentType', 'effort', 'model']);
   assert.equal(calls[1].spread, true);
   assert.equal(calls[2].readable, false);

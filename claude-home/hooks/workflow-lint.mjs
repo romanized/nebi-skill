@@ -123,7 +123,7 @@ function labelPattern(value) {
  * Every agent(prompt, options) call in a workflow script, with what its options
  * say: `readable` is false when they are not an inline object (a variable or a
  * call); `spread` when the object spreads another; `keys` holds its own keys,
- * `model` the model it names as a plain string (null when absent or computed)
+ * `model` and `agentType` the names it gives as plain strings (null when absent or computed)
  * and `label` a regex source for the labels it can carry (null when unknown).
  */
 export function agentCalls(src) {
@@ -135,7 +135,7 @@ export function agentCalls(src) {
     const closeAt = closing(code, openAt);
     if (closeAt < 0) continue;
     const [, options] = topLevelParts(code, openAt + 1, closeAt);
-    const call = { readable: true, spread: false, keys: new Set(), model: null, label: null };
+    const call = { readable: true, spread: false, keys: new Set(), model: null, agentType: null, label: null };
     calls.push(call);
     if (!options) continue;
     const text = code.slice(options[0], options[1]).trim();
@@ -152,6 +152,7 @@ export function agentCalls(src) {
       if (key[4] !== ':') continue;
       const value = prop.slice(key[0].length);
       if (name === 'model') call.model = value.match(STRING_VALUE)?.[2] ?? null;
+      if (name === 'agentType') call.agentType = value.match(STRING_VALUE)?.[2] ?? null;
       if (name === 'label') call.label = labelPattern(value);
     }
   }
@@ -168,11 +169,15 @@ export function workflowScript(input) {
   return null; // a saved workflow (`name`) was linted when it was written
 }
 
+// Agent definitions that set effort in their own frontmatter (claude-home/agents/*.md):
+// a call to one of them without effort does not inherit the session level (g2-13).
+const OWN_EFFORT = new Set(['nebi-scout', 'nebi-checker']);
+
 /** The advisory line for one script, or null when every readable call names both. */
 export function lintLine(src) {
   const calls = agentCalls(src).filter((call) => call.readable && !call.spread);
   const noType = calls.filter((call) => !call.keys.has('agentType')).length;
-  const noEffort = calls.filter((call) => !call.keys.has('effort')).length;
+  const noEffort = calls.filter((call) => !call.keys.has('effort') && !OWN_EFFORT.has(call.agentType)).length;
   if (!noType && !noEffort) return null;
   const missing = [
     noType ? `${noType} set no agentType` : '',

@@ -79,6 +79,11 @@ async function libraryLines(project) {
  * failure-log classes that keep recurring (failure-lint.mjs).
  * Other projects return before any import or git call, so they pay nothing.
  */
+// Other active tasks are listed only when touched in the last 30 days: older ones are
+// usually forgotten, and each line costs every session in the project.
+const RECENT_TASK_MS = 30 * 86_400_000;
+const recent = (task) => Date.parse(task.updatedAt) >= Date.now() - RECENT_TASK_MS;
+
 async function harnessRepoLines(project) {
   if (HARNESS !== 'claude' || project.name !== 'nebi-skill') return [];
   const lines = [];
@@ -122,15 +127,13 @@ try {
       ? `Selected task: ${context.taskId} [${context.checkpoint.status}]. Checkpoint: ${context.file}`
       : `No checkpoint selected for this session. New work uses task ${context.taskId || '(supply a session id)'}.`,
     ...(context.checkoutChanged || context.headChanged ? ['The checkout or HEAD differs from the checkpoint; reverify its claims.'] : []),
-    ...context.candidates.map(task => `Other task in this project: ${task.taskId} [${task.status}] ${plain(task.goal.replace(/[\r\n]/g, ' '), 160)} — ${task.file}`),
+    ...context.candidates.filter(recent).map(task => `Other task in this project: ${task.taskId} [${task.status}] ${plain(task.goal.replace(/[\r\n]/g, ' '), 100)}`),
     'END SAVED CONTEXT DATA',
     ...(complaints.length ? ['Recent complaints from Nebi in this project (some may be fixed; check before acting):', ...complaints.map(line => `- ${line}`)] : []),
     ...browser,
     ...library,
     ...harnessRepo,
-    `Context helper: run node ${helper} show --cwd <directory> --session <id> for this task; node ${helper} list --all only for a requested cross-project overview.`,
-    'For a resume, match the user’s intended task before selecting an existing checkpoint; never choose the newest note merely because it is newest. For new work, keep this session’s separate task.',
-    'Use nebi-sessions for substantial ongoing work and handoffs. The lead saves meaningful checkpoints with the helper; hooks only record repository facts. Simple questions need no bookkeeping.',
+    `Context helper: run node ${helper} show --cwd <directory> --session <id> for this task; show --task <id> opens another, list --all a cross-project view on request. On a resume pick the task the user means, not the newest note. Use nebi-sessions for ongoing work and handoffs; simple questions need no checkpoint.`,
   ].join('\n');
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }) + '\n');
 } catch (error) {

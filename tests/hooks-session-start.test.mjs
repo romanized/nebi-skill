@@ -241,14 +241,25 @@ test('a bound session sees its checkpoint, a moved-HEAD warning and one-line can
   };
   save(null, { expectedRevision: null, goal: 'Main task', lastState: 'state', nextStep: 'next' });
   save('other-task', { expectedRevision: null, goal: 'Other\ntask goal', lastState: 's', nextStep: 'n' });
+  save('old-task', { expectedRevision: null, goal: 'Forgotten task', lastState: 's', nextStep: 'n' });
+  save('long-task', { expectedRevision: null, goal: `Long goal ${'word '.repeat(40)}`, lastState: 's', nextStep: 'n' });
+  // An active task untouched for over 30 days is left out of the start text (g6-10).
+  const projects = path.join(home, '.agents', 'nebi', 'projects');
+  const oldFile = path.join(projects, readdirSync(projects)[0], 'tasks', 'old-task', 'checkpoint.json');
+  const old = JSON.parse(readFileSync(oldFile, 'utf8'));
+  writeFileSync(oldFile, JSON.stringify({ ...old, updatedAt: new Date(Date.now() - 31 * 86_400_000).toISOString() }));
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'move HEAD');
   const text = context(home, { cwd: repo, session_id: 'cp-1' });
   assert.match(text, /Selected task: claude-[0-9a-f]{24} \[active\]\. Checkpoint: /);
   assert.ok(text.includes('The checkout or HEAD differs from the checkpoint; reverify its claims.'), text);
   assert.ok(text.includes('Session: cp-1'), text);
-  const candidate = text.split('\n').find((line) => line.startsWith('Other task in this project:'));
+  const candidate = text.split('\n').find((line) => line.startsWith('Other task in this project: other-task '));
   assert.ok(candidate, text);
-  assert.match(candidate, /^Other task in this project: other-task \[active\] Other task goal — /, 'a newline in the goal is flattened to one line');
+  assert.equal(candidate, 'Other task in this project: other-task [active] Other task goal', 'a newline in the goal is flattened; no checkpoint path');
+  assert.ok(!text.includes('old-task'), 'an active task older than 30 days is not listed');
+  const long = text.split('\n').find((line) => line.includes('long-task'));
+  assert.ok(long && long.endsWith('…') && long.length < 150, `a long goal is clipped near 100 chars: ${long}`);
+  assert.ok(text.includes('show --task <id> opens another'), 'the helper line says how to open another task');
 
   const worktree = path.join(fixtureRoot, 'cp-worktree');
   git(repo, 'worktree', 'add', '-q', worktree, '-b', 'side');
