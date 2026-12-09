@@ -140,7 +140,11 @@ test('the lean agents carry the guarantees the bindings reference relies on: rea
   }
   assert.equal(agentFrontmatter('nebi-builder').omitClaudeMd, undefined, 'the builder loads CLAUDE.md');
   for (const name of ['nebi-scout', 'nebi-checker', 'nebi-builder']) {
-    assert.ok(Number(agentFrontmatter(name).maxTurns) > 0, `${name} needs a turn cap`);
+    const fm = agentFrontmatter(name);
+    assert.ok(Number(fm.maxTurns) > 0, `${name} needs a turn cap`);
+    const tools = fm.tools.split(/,\s*/);
+    assert.ok(!tools.includes('Agent'), `${name} is a terminal worker and must not spawn agents`);
+    assert.ok(!tools.some((tool) => tool.startsWith('mcp__')), `${name} stays lean: no connector tools`);
   }
 });
 

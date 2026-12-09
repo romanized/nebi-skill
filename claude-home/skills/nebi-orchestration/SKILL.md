@@ -8,7 +8,7 @@ description: "Read this before splitting work across sub-agents, not after. How 
 
 The active harness's core override always wins, including any model, mode, or method Nebi named. Carry an explicit model choice through the dispatch tool when the harness exposes that control.
 
-Before picking a model or effort for a dispatch, read [models and effort](references/models-and-effort.md): the bindings, how to dispatch the top tier, per-dispatch effort and what each agent costs.
+Before picking a model or effort for a dispatch, read [models and effort](references/models-and-effort.md): the bindings, how to dispatch the top tier, per-dispatch effort and what each agent costs. Ultracode is this playbook run at `xhigh`: size the work, use the lean agents with per-dispatch effort, and load `workflow-authoring` before writing a workflow script.
 
 ## Choose from dependencies and collision risk
 
@@ -30,7 +30,7 @@ When a fleet processes untrusted inbound content at scale (scraped sites, suppor
 
 For a game build (Roblox, web or native), read [game builds](references/game-builds.md) first: brief by playable slice, focused tests while editing, a total agent budget per session, and Nebi playing after every slice.
 
-Starting sizes, for the lead to adjust: 1 agent for a simple bounded question, 2-4 lanes for a comparison or a few disjoint pieces, 3-5 for a peer team, 10+ only with explicitly divided responsibilities. Every added lane multiplies token cost and coordination. An agent costs something before it starts: the default agent re-reads its whole preamble (tool definitions, skill and connector listings) on every turn. Use the lean native agents the core names, a builder with files, the shell, the web and skills and a read-only scout and checker, and keep the default agent for lanes that need a browser, a connector or their own sub-agents.
+Starting sizes, for the lead to adjust: 1 agent for a simple bounded question, 2-4 lanes for a comparison or a few disjoint pieces, 3-5 for a peer team, 10+ only with explicitly divided responsibilities. Every added lane multiplies token cost and coordination. An agent costs something before it starts: the default agent re-reads its whole preamble (tool definitions, skill and connector listings) on every turn. Use the lean agents from [models and effort](references/models-and-effort.md): `nebi-builder` with files, the shell, the web and skills, and the read-only `nebi-scout` and `nebi-checker`, and keep the default agent for lanes that need a browser, a connector or their own sub-agents.
 
 Use only available slots, models, and tools. Queue ready lanes in waves when capacity is smaller than the work map; do not invent a dispatch control or silently substitute a requested model. Mixed work can use staged waves. Re-evaluate readiness and collisions between waves instead of forcing one mode across the whole task.
 
@@ -55,7 +55,7 @@ Before parallel writing, record a compact work map:
 `ID | owner | write scope | read-only interfaces | dependencies | acceptance check | shared-resource owner`
 
 - Give every file, shared resource, and cross-cutting decision one write owner. If ownership overlaps, serialize it or assign one owner.
-- When parallel writers share one repo and the harness offers isolation, give each lane its own worktree or branch; the lead owns the merge. A worktree made by hand goes in `~/Documents/GitHub/.worktrees/<repo>/<lane>`, never beside the repo (the harness's own `.claude/worktrees/` is fine), and comes out once its branch is merged: `node ~/.claude/nebi/worktrees.mjs tidy` plans it, `--apply` does it.
+- When parallel writers share one repo and the harness offers isolation, give each lane its own worktree or branch (the Agent tool's `isolation: "worktree"` branches from the lead's local HEAD, so commit first); the lead owns the merge. One writer per worktree: stop a capped or resumable agent before its worktree changes hands. A worktree made by hand goes in `~/Documents/GitHub/.worktrees/<repo>/<lane>`, never beside the repo (the harness's own `.claude/worktrees/` is fine), and comes out once its branch is merged: `node ~/.claude/nebi/worktrees.mjs tidy` plans it, `--apply` does it.
 - When outputs connect, the lead owns and stabilizes the minimum interface contract first: schema, signature, format, behavior, and compatibility check. Workers implement against it; only the lead approves a contract change.
 - Start a lane only when its dependencies are satisfied. Reserve time and context for reconciliation and combined proof.
 - Workers are terminal: they complete their lane and return the deliverable and receipts this turn. They do not hide work behind re-delegation; only the lead changes routing.

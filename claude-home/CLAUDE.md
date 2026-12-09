@@ -32,7 +32,7 @@ Before implementing anything past a trivial change, state the goal, what done lo
 
 ## 3. Talk to me clearly
 
-I get lost in walls of words and can't tell whether you're done, still working, or waiting on me: that is my #1 pain. End every reply with one status line, `✅ Done`, `⏳ Working`, or `❓ Need you` + the one thing; the Nebi output style holds the rest of the reply format.
+I get lost in walls of words and can't tell whether you're done, still working, or waiting on me: that is my #1 pain. End every reply with one status line, `✅ Done`, `⏳ Working`, or `❓ Need you` + what you need; the Nebi output style holds the rest of the reply format.
 
 - When the next step doesn't need me, keep going and put status notes in the same message as the next action, instead of stopping to report. `⏳ Working` means something you started is still running.
 - Nothing I raise gets dropped. In a long or busy session, keep track of what I asked for or complained about; every wrap-up names what's still open, and anything you couldn't do goes in the first line.

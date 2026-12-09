@@ -92,3 +92,8 @@ How items change: add one when a failure happened at least twice, or once with r
 - **Trigger:** a hook, mod or rule that can block, hold or prompt.
 - **Check:** the gate starts in observe mode, or its tests replay real past commands including known false positives, and it never prompts under bypass permissions without saying why.
 - **Behind it:** gates that changed under the agent: a classifier that started refusing one Saturday, and a safety hook that held a harmless temp-folder cleanup for 10 minutes (2026-10-03 to 2026-11-16).
+
+**R17. A second writer in a worktree or a running agent.**
+- **Trigger:** resuming, re-dispatching or messaging an agent, or handing a worktree to a new builder.
+- **Check:** never SendMessage a workflow agent that is still running (it starts a duplicate): put the follow-up in the next stage's brief or stop the workflow first. Before a worktree changes hands, the old agent has given its final report or been stopped, since a capped agent with background work can resume itself.
+- **Behind it:** duplicate agents and two writers in one worktree overwrote each other's work (2026-11-14 to 2026-12-04).

@@ -53,7 +53,7 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 
 ## Keys
 
-Scripts read their key from the environment first, then from `tools.env`. To hand a CLI the keys, load them in that command's own shell: `set -a; . ~/.agents/nebi/secrets/tools.env; set +a; <command>`. Never print a value, cat the file, or copy a key into a project file, commit or report. A new key goes in as `NAME=value`, and its name goes in the catalog. For any other key, token, login or permission, start at [references/secrets.md](references/secrets.md), which also covers adding a new credential file. nebi-skill is public and its pre-commit hook blocks a commit that contains a hub value; never put values, account IDs, client IDs or emails in this skill.
+Scripts read their key from the environment first, then from `tools.env`. To hand a CLI the keys, load them in that command's own shell: `set -a; . ~/.agents/nebi/secrets/tools.env; set +a; <command>`. Never print a value, cat the file, or copy a key into a project file, commit or report. For a dump such as `railway variables`, print only the names you need (an allow-list), never everything minus a hide-list. A new key goes in as `NAME=value`, and its name goes in the catalog. For any other key, token, login or permission, start at [references/secrets.md](references/secrets.md), which also covers adding a new credential file. nebi-skill is public and its pre-commit hook blocks a commit that contains a hub value; never put values, account IDs, client IDs or emails in this skill.
 
 ## Logins
 
