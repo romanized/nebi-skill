@@ -346,17 +346,17 @@
           "name": "scrapling-official",
           "path": "agent-skill/Scrapling-Skill",
           "installed": [
-            "~/.agents/skills/scrapling-official",
             "~/.claude/skills/scrapling-official",
             "~/Documents/GitHub/ecommerce-workspace/.agents/skills/scrapling-official",
             "~/Documents/GitHub/ecommerce-workspace/.claude/skills/scrapling-official"
-          ]
+          ],
+          "tree": "80c213940e44f1791f1841ecc5c9ed163ae9b9f4"
         }
       ],
-      "pin": "c5121c7c06a8595ed3a0a9b7b7dcd6802b5ebfc5",
-      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add d4vinci/scrapling#<SHA> --skill scrapling-official -g -a claude-code codex -y ; uv tool install --force \"scrapling[all]==<version>\" && scrapling install",
+      "pin": "d36a41dcd85902b546d896a5497804ee33f1ff8f",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add d4vinci/scrapling#<SHA> --skill scrapling-official -g -a claude-code -y ; uv tool install --force --python /opt/homebrew/bin/python3.14 \"scrapling[all]==<version>\" && scrapling install ; uv pip install --python ~/.agents/nebi/venv/bin/python \"scrapling[fetchers]==<version>\" (and bump scrapling in nebi-tools requirements.txt)",
       "decision": "installed, global (2026-09-27, user: the scraper to use most of the time); the ecommerce-workspace project copies predate it",
-      "notes": "CLI + MCP server: uv tool install \"scrapling[all]==0.5.1\" (~/.local/bin/scrapling, scrapling-mcp), browsers via scrapling install. For Python code outside ecommerce-workspace/tools/.venv, run: uv run --with \"scrapling[all]==0.5.1\" python script.py. Use it for protected or JS-heavy pages; plain pages do not need a browser fetch. 2026-11-10: skill updated to c5121c7, which documents 0.5.1; CLI upgraded to 0.5.1 with uv and `scrapling install`. 0.5 has breaking changes for remote (CDP) sessions only; ecommerce-workspace tools/scrapling/scrape.py passes plain and stealth on 0.5.1. Re-checked later on 2026-11-10 (MeiMei-Roblox docs/proofs/K-skill-fixes.md): c5121c7 is still upstream HEAD, 0.5.1 still the latest on PyPI, the skill names no DynamicFetcher, and a real fetch of quotes.toscrape.com returned 200 with 10 quotes through Fetcher, AsyncFetcher, FetcherSession (sync and async), StealthyFetcher, StealthySession, AsyncStealthySession, RemoteSession and AsyncRemoteSession (against a local headless Chrome for Testing over CDP), plus the CLI's extract get and extract fetch."
+      "notes": "CLI + MCP server: uv tool install --python /opt/homebrew/bin/python3.14 \"scrapling[all]==0.5.3\" (~/.local/bin/scrapling, scrapling-mcp), browsers via scrapling install. For Python code outside ecommerce-workspace/tools/.venv, run: uv run --with \"scrapling[all]==0.5.3\" python script.py. Use it for protected or JS-heavy pages; plain pages do not need a browser fetch. 2026-11-10: skill updated to c5121c7, which documents 0.5.1; CLI upgraded to 0.5.1 with uv and `scrapling install`. 0.5 has breaking changes for remote (CDP) sessions only; ecommerce-workspace tools/scrapling/scrape.py passes plain and stealth on 0.5.1. Re-checked later on 2026-11-10 (MeiMei-Roblox docs/proofs/K-skill-fixes.md): c5121c7 is still upstream HEAD, 0.5.1 still the latest on PyPI, the skill names no DynamicFetcher, and a real fetch of quotes.toscrape.com returned 200 with 10 quotes through Fetcher, AsyncFetcher, FetcherSession (sync and async), StealthyFetcher, StealthySession, AsyncStealthySession, RemoteSession and AsyncRemoteSession (against a local headless Chrome for Testing over CDP), plus the CLI's extract get and extract fetch. 2026-12-09: skill updated c5121c7 → d36a41d (documents 0.5.3) and the tool 0.5.1 → 0.5.3 (PyPI 2026-12-06) in both places it lives: the uv tool (~/.local/bin/scrapling) and the nebi-tools venv (~/.agents/nebi/venv, fetchers extra). Read the skill diff (9 files) and the 0.5.2/0.5.3 breaking commits: a browser executable is now set only through SCRAPLING_EXECUTABLE_PATH, browser state files are confined to SCRAPLING_STATE_DIR, stream and multipart upload objects are refused, and spider response.follow() no longer copies headers, proxy or meta from the parent request. No local script uses any of those (grep of nebi-tools, ecommerce-workspace and Karpet24 tools). New option: SCRAPLING_INTERNAL_REQUESTS=0 blocks requests to non-public IPs written in URLs (MCP always does). New dependency playwright-blocker 1.1.0 (same author, needs only netaddr). The uv tool was moved from uv's own Python 3.13 to Homebrew Python 3.14: curl_cffi takes Python's default CA file, which on uv's Python is macOS /etc/ssl/cert.pem, and that bundle lacks the SSL.com 2022 root behind Cloudflare's new issuing CA, so the CLI failed on https://example.com with curl error 60 (the venv on Homebrew's OpenSSL bundle was fine). Proof: scrapling --version 0.5.3; `scrapling extract get https://example.com` 200 with the page text; nebi-tools scrape.py on example.com 200 (plain). The parked ~/.agents/skills/scrapling-official (Codex) copy and the ecommerce-workspace copies stay at c5121c7."
     },
     {
       "name": "dig1t/skills",
@@ -882,16 +882,16 @@
           "name": "ffmpeg-skill",
           "path": "",
           "installed": [
-            "~/.agents/skills/ffmpeg-skill",
             "~/.claude/skills/ffmpeg-skill"
-          ]
+          ],
+          "tree": "bb8e3e98eae30d231b5520891094c60d7c3e2a25"
         }
       ],
-      "pin": "6e42a79247909659b3d80833120b272fb5e46aba",
-      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add https://github.com/kajisho5/ffmpeg-skill/tree/<SHA> --skill ffmpeg-skill -g -a claude-code codex -y",
+      "pin": "f282621d55f25e8ded02afb369e7b996918b6854",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add https://github.com/kajisho5/ffmpeg-skill/tree/<SHA> --skill ffmpeg-skill -g -a claude-code -y",
       "decision": "installed (named), global",
       "why": "Deterministic local video/audio edits (cut, fit, captions, loudness, exports) with probe-first and verify-last scripts.",
-      "notes": "FFMPEG_SKILL_NO_OVERWRITE=1 is set in ~/.zshenv. Homebrew ffmpeg-full 9.0.2 is first on PATH via ~/.zshenv and ~/.zprofile; doctor 42/42 on 2026-09-23 (was 39/42 on plain ffmpeg). The mcp/server.py is not registered. Replaces the 2026-09-22 local-media adaptation. 2026-11-10: updated to 6e42a79. New script host johnvansickle.com (static FFmpeg builds, named in doctor output); the rest is tests and docs."
+      "notes": "FFMPEG_SKILL_NO_OVERWRITE=1 is set in ~/.zshenv. Homebrew ffmpeg-full 9.0.2 is first on PATH via ~/.zshenv and ~/.zprofile; doctor 42/42 on 2026-09-23 (was 39/42 on plain ffmpeg). The mcp/server.py is not registered. Replaces the 2026-09-22 local-media adaptation. 2026-11-10: updated to 6e42a79. New script host johnvansickle.com (static FFmpeg builds, named in doctor output); the rest is tests and docs. 2026-12-09: updated 3.2.3 (6e42a79) → 4.40.11 (f282621, 643 commits) with the update command, Claude Code only; ~/.claude/skills/ffmpeg-skill is now a real folder and the parked ~/.agents (Codex) copy stays at 3.2.3. Reviewed: invocation unchanged (python3 scripts/<tool>.py; 4.x keeps flags, JSON keys and exit codes for the 12 core tools, the other 29 are beta); join.py now joins end to end unless --transition is given (was a 0.5 s fade); FFMPEG_SKILL_NO_OVERWRITE is a no-op since refusing an existing output became the default, so the ~/.zshenv line is harmless. scripts/ and mcp/ import only the standard library (faster_whisper stays optional) and open no network connection; the usage log is local and off unless FFMPEG_SKILL_USAGE_LOG is set; the review page writes a static HTML folder. The skills CLI copies the whole repo (about 64 MB, was 27 MB: demos footage, benchmarks, CI scripts), including the maintainer's dev skills under .claude/skills/ and a generated plugin copy at skills/ffmpeg-skill/SKILL.md; neither is one level under ~/.claude/skills, so neither lists. New in the repo, not used here: a Claude Code marketplace (.claude-plugin/marketplace.json, plugin branch), Codex and Cursor plugin manifests, and `npx ffmpeg-skill setup`, which can run brew/winget/apt. Proof: `_contract.py doctor` exit 0, 95 capabilities, 0 required missing (1 optional: parakeet); cut.py on a 1 s lavfi testsrc+sine clip wrote a verified 0.72 s stream copy."
     },
     {
       "name": "nexscope-ai/eCommerce-Skills",
@@ -1209,16 +1209,17 @@
       "name": "railwayapp/railway-skills",
       "repo": "railwayapp/railway-skills",
       "kind": "skills",
-      "pin": "29b37e471cfd9530de411d79b3b2d1e28d955d05",
+      "pin": "daefbb79897835a2c3cd49be9599e340210c632d",
       "decision": "installed, global; 2026-10-07 updated ca21b2a → dab1c2a with the skills CLI (the old copy described a project-wide tracing toggle the docs no longer have)",
-      "notes": "Installed by the skills CLI as ~/.agents/skills/use-railway with ~/.claude/skills/use-railway symlinked to it. The Railway CLI (`railway skills update`) also manages it, but its own install record still says ca21b2a and it skips the update as \"local changes\"; the files match dab1c2a. Its description fires broadly (\"MCP\", \"deployments\") — shortlist: name-only via skillOverrides if it mis-triggers. 2026-11-10: updated to 526e955 (skill 1.7.0). It now asks for a `RAILWAY_CALLER=skill:use-railway@1.7.0` prefix and a `RAILWAY_AGENT_SESSION` id on CLI calls: a caller tag Railway sees, nothing else. 2026-11-21: forced update to 29b37e4 (skill 1.7.1) with the skills CLI after reading the diff: automatic eBPF tracing is documented as unavailable (project flag off everywhere), so the skill no longer offers it; caller tag now @1.7.1. Claude-only install made ~/.claude/skills/use-railway a real folder; ~/.agents/skills/use-railway (Codex copy) stays at 526e955.",
+      "notes": "Installed by the skills CLI as ~/.agents/skills/use-railway with ~/.claude/skills/use-railway symlinked to it. The Railway CLI (`railway skills update`) also manages it, but its own install record still says ca21b2a and it skips the update as \"local changes\"; the files match dab1c2a. Its description fires broadly (\"MCP\", \"deployments\") — shortlist: name-only via skillOverrides if it mis-triggers. 2026-11-10: updated to 526e955 (skill 1.7.0). It now asks for a `RAILWAY_CALLER=skill:use-railway@1.7.0` prefix and a `RAILWAY_AGENT_SESSION` id on CLI calls: a caller tag Railway sees, nothing else. 2026-11-21: forced update to 29b37e4 (skill 1.7.1) with the skills CLI after reading the diff: automatic eBPF tracing is documented as unavailable (project flag off everywhere), so the skill no longer offers it; caller tag now @1.7.1. Claude-only install made ~/.claude/skills/use-railway a real folder; ~/.agents/skills/use-railway (Codex copy) stays at 526e955. 2026-12-09: updated 29b37e4 → daefbb7 (skill 1.8.0) with the update command after reading the diff (one commit, #120; Markdown only: SKILL.md, references/operate.md, request.md, tracing.md and the new railql.md). It adds RailQL: when the Railway MCP server lists `railql-query`, logs, metrics, HTTP and traces are read through it (list-traces and get-trace are not served to those accounts), otherwise the CLI and GraphQL paths as before. Caller tag now @1.8.0. Installed copy diff-identical to daefbb7.",
       "skills": [
         {
           "name": "use-railway",
           "path": "plugins/railway/skills/use-railway",
           "installed": [
             "~/.claude/skills/use-railway"
-          ]
+          ],
+          "tree": "1bf33574360b47dfcb1b84d3b09405ace081b37b"
         }
       ],
       "update": "Managed by Railway tooling; to force: DISABLE_TELEMETRY=1 npx skills@1.7.0 add railwayapp/railway-skills#<SHA> --skill use-railway -g -a claude-code -y"
@@ -2938,7 +2939,7 @@
         {
           "name": "blender-core",
           "path": "skills/blender-core",
-          "tree": "9b69bfd151a5ba675dcfcf678453956d14ae59b1",
+          "tree": "2b1b356b60584fb6603ed9a9fe23553792b1251c",
           "installed": [
             "~/.claude/skills/blender-core"
           ]
@@ -2954,7 +2955,7 @@
         {
           "name": "blender-hardsurface-modeling",
           "path": "skills/blender-hardsurface-modeling",
-          "tree": "c56b59cfca55b01d643f920d3eb91c62b406f479",
+          "tree": "1c6109a10cd6b6d67ce960fc2ecaa9236521ff12",
           "installed": [
             "~/.claude/skills/blender-hardsurface-modeling"
           ]
@@ -2970,7 +2971,7 @@
         {
           "name": "blender-retopology-uv",
           "path": "skills/blender-retopology-uv",
-          "tree": "378cdd4c2e01932bcfcdee0e56b1daa131992a14",
+          "tree": "debff9ac27cf09a31df3fc68642dca8e1410115e",
           "installed": [
             "~/.claude/skills/blender-retopology-uv"
           ]
@@ -2986,7 +2987,7 @@
         {
           "name": "blender-texture-baking",
           "path": "skills/blender-texture-baking",
-          "tree": "d01d6ee5f0cc0739e6e594bc559202928c980fa4",
+          "tree": "13f907f4d377be96a67fe433ee959d000a67e63c",
           "installed": [
             "~/.claude/skills/blender-texture-baking"
           ]
@@ -2994,7 +2995,7 @@
         {
           "name": "blender-game-optimization",
           "path": "skills/blender-game-optimization",
-          "tree": "69fd89977f20d4514c8c53c41ca72a62f9e5d11b",
+          "tree": "86227213d1aee16451487202fc589705ab846740",
           "installed": [
             "~/.claude/skills/blender-game-optimization"
           ]
@@ -3002,7 +3003,7 @@
         {
           "name": "blender-export-pipelines",
           "path": "skills/blender-export-pipelines",
-          "tree": "1ca55159fa72e1d686f104d4599cdb10ca64ad05",
+          "tree": "0863f02e77a019cb3eaf9e68062a5f9e76f6c786",
           "installed": [
             "~/.claude/skills/blender-export-pipelines"
           ]
@@ -3010,7 +3011,7 @@
         {
           "name": "blender-asset-qa",
           "path": "skills/blender-asset-qa",
-          "tree": "4f12bbb4d6cd9d4c560ed3a4333530d60d32af1f",
+          "tree": "83e48884448ee8c11344c651f435d6b0e2c669f7",
           "installed": [
             "~/.claude/skills/blender-asset-qa"
           ]
@@ -3026,7 +3027,6 @@
         {
           "name": "blender-character-rigging",
           "path": "skills/blender-character-rigging",
-          "pin": "1a1cc6c49312f9f370aae86f52b7b907f29c94f6",
           "tree": "c72547f64ae71af650189cf85381dd532c0e2ea6",
           "installed": [
             "~/.claude/skills/blender-character-rigging"
@@ -3035,20 +3035,19 @@
         {
           "name": "blender-animation",
           "path": "skills/blender-animation",
-          "pin": "1a1cc6c49312f9f370aae86f52b7b907f29c94f6",
           "tree": "ddb804163871a5a058a3e4cac4c206bab3d5b298",
           "installed": [
             "~/.claude/skills/blender-animation"
           ]
         }
       ],
-      "pin": "9e7e04a603c125a0d17447ab97112fa70a865067",
+      "pin": "6a3a46fe136f07a00f27ac961d6cb3762057e7a0",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add EL4CTEO/blender-skills#<SHA> --skill blender-core blender-scene-setup blender-hardsurface-modeling blender-geometry-nodes blender-retopology-uv blender-pbr-materials blender-texture-baking blender-game-optimization blender-export-pipelines blender-asset-qa blender-workflow-recipes blender-character-rigging blender-animation -g -a claude-code -y; then re-copy the upstream root LICENSE into each skill folder",
       "use_when": "Any Blender craft job: bpy rules and 5.x API changes, modelling, geometry nodes, retopology and UVs, PBR, baking, game budgets, Roblox and web export presets, the asset QA gate, biped rigging and weights with a Roblox R15 check, and keyframe clips baked and exported per clip.",
       "decision": "2026-11-21 Blender skill hunt (lead brief: should nebi-blender exist?): 11 of 28 skills installed global at 9e7e04a (MIT, plugin v1.3.2, 2,572 stars, pushed 2026-11-17, Blender 5.2 LTS+ verified on 5.3). Read blender-core, -export-pipelines (with roblox.md and godot-web.md), -asset-qa, -game-optimization, -retopology-uv, -workflow-recipes and run_in_blender.py; a grep of every skill script found no network calls, and the only subprocess launches Blender. Its own suite on this Mac's Blender 5.3.0: 73 passed, 0 failed, 0 skipped. Installed copies are diff-identical to the reviewed clone. Chosen over scenario-labs, RobLe3, majidmanzarpour and the others below: the only pack that is current, tested in a real Blender, and covers Roblox and web export plus AI-mesh cleanup. nebi-blender was trimmed to the shell-only helper and the routing to these. 2026-11-21 (MeiMei-Roblox mm-art rigging hunt): blender-character-rigging and blender-animation added global at 1a1cc6c (release 1.3.3, same day; per-skill pin, the other 11 stay at 9e7e04a). Read both SKILL.md files and all 7 scripts at the pin: os is used for paths only, no network or subprocess. Upstream tests on this Mac's Blender 5.3.0: rigging 4/4 and animation 5/5 passed (filter 'animation' also ran one export test). Gap they fill: biped skinning with a heat-to-voxel-proxy fallback for AI meshes, 4-influence cleanup, rig_check --profile roblox (R15 names, no root weights), stress poses, control-rig to game-skeleton bake, loop pop/hitch check and per-clip FBX/glTF export. roblox-3d-model only rigs quadrupeds and roblox-animation bakes to the 16 R15 joints as KeyframeSequence data, not FBX. Chosen over scenario-blender-rigging, codepawl rig-characters and the others below: the only one with executable, tested scripts and a Roblox profile.",
       "why": "Deeper, tested Blender method than nebi-blender carried: a 5.x API-change table, Roblox (R15, cages, SurfaceAppearance) and web export presets, a QA gate with review sheets, budgets and LODs, retopology and baking for AI meshes.",
       "localEdits": "Added the upstream root LICENSE (MIT, EL4CTEO) byte for byte into each of the 13 skill folders; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update.",
-      "notes": "Left out on purpose (15, after the 2026-11-21 rigging add): sculpting, facial-shapekeys, clothing, hair-grooming, texturing, rendering, lighting-lookdev, stylized-npr, environment-kits, video-editing, simulation, time-of-day, weather-fx, addon-development, pipeline-automation. The skill listing is already over budget (skill-doctor 2026-11-21: 154 skills listed by name only), so only skills for Roblox, three.js and AI-mesh work went in; add one with the update command when a job needs it. Written for the community MCP server: look, search_assets, import_asset and generate_3d do not exist on the official Lab server, and nebi-blender maps them. Gaps found: auto_retopo.py --method decimate does not weld an imported AI GLB (on a 245,698-vert test mesh it left 9,988 loose pieces at 10,000 tris; welded first it stayed one piece). Its Roblox preset treats 1 Blender unit as 1 m, blendtool.py roblox as 1 stud. blender-core's description claims any 3D-asset request, so it may co-load on roblox-* and threejs-* tasks (trigger evals not run). Rigging hunt notes (2026-11-21): sculpting left out again (Sculpt Mode crashes headless; its procedural ops are remesh, multires and noise, which blender-geometry-nodes and retopology already reach). The 11 older skills are one release behind (1.3.3 fixes export_asset static FBX takes, qa_check mirrored objects, apply_stack, auto_retopo with shape keys); review and run the update command when convenient. rigify_build's Rigify path emits Rigify names, so an R15 skeleton is built by hand or from Roblox's template and then checked with rig_check --profile roblox."
+      "notes": "Left out on purpose (15, after the 2026-11-21 rigging add): sculpting, facial-shapekeys, clothing, hair-grooming, texturing, rendering, lighting-lookdev, stylized-npr, environment-kits, video-editing, simulation, time-of-day, weather-fx, addon-development, pipeline-automation. The skill listing is already over budget (skill-doctor 2026-11-21: 154 skills listed by name only), so only skills for Roblox, three.js and AI-mesh work went in; add one with the update command when a job needs it. Written for the community MCP server: look, search_assets, import_asset and generate_3d do not exist on the official Lab server, and nebi-blender maps them. Gaps found: auto_retopo.py --method decimate does not weld an imported AI GLB (on a 245,698-vert test mesh it left 9,988 loose pieces at 10,000 tris; welded first it stayed one piece). Its Roblox preset treats 1 Blender unit as 1 m, blendtool.py roblox as 1 stud. blender-core's description claims any 3D-asset request, so it may co-load on roblox-* and threejs-* tasks (trigger evals not run). Rigging hunt notes (2026-11-21): sculpting left out again (Sculpt Mode crashes headless; its procedural ops are remesh, multires and noise, which blender-geometry-nodes and retopology already reach). rigify_build's Rigify path emits Rigify names, so an R15 skeleton is built by hand or from Roblox's template and then checked with rig_check --profile roblox. 2026-12-09: all 13 updated to 6a3a46f (release 1.4.3; 11 were at 9e7e04a, rigging and animation at 1a1cc6c, which 1.4.3 does not change). Local edits checked first: only the copied LICENSE (plus __pycache__ from runs), so the 13 were reinstalled with the update command and the LICENSE copied back. Reviewed the 12 changed files: 1.3.3 to 1.4.3 fixes in export_asset (hidden LODs, static FBX takes), bake_maps (AO, curvature from the high mesh), mesh_stats (LOD and collision meshes not counted), make_lods (planar and unsubdiv modes), review_shots, qa_check, apply_stack and auto_retopo; run_in_blender.py gains argparse, WSL and Git Bash path handling (its only new subprocess is `wslpath`, on WSL only). No network calls. The smart_material fix in the 1.4.3 notes is in a skill not installed. Proof: python3 -m py_compile on the 9 changed scripts passed; run_in_blender.py --which and --expr returned Blender 5.3.0."
     },
     {
       "name": "blender/lab-blender_mcp",
