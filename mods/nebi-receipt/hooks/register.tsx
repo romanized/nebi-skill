@@ -3,6 +3,7 @@
 //   changed statusline.mjs, nebi.md · checked node --test ✓
 //   changed hero.tsx · no check since the last edit
 //   changed hero.tsx · check failed: npm test
+//   changed hero.tsx · check ran, exit hidden: npm test
 // It watches the turn's tool calls, its sub-agents' included, and is the only
 // nebi mod that returns text at turn.complete. Read-only, aborted and
 // sub-agent turns get no line.
@@ -14,7 +15,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { CheckOutcome, ReceiptTurn } from '../types'
-import { EDIT_TOOLS, checkLabel, isCheck, receiptLine } from './parts'
+import { EDIT_TOOLS, checkLabel, exitHidden, isCheck, receiptLine } from './parts'
 
 const NAME = 'nebi-receipt'
 const CLOSED: ReceiptTurn = { turnId: null, seq: 0, files: [], lastEditAt: 0, check: null }
@@ -57,7 +58,9 @@ export const register: Register = on => {
       return ran
     }
 
-    const check = { command: checkLabel(command), startedAt, outcome: outcomeOf(ran, args) }
+    // Only check-like commands get here, so a later `git commit` never
+    // replaces a failed check; a later check does, when it started later.
+    const check = { command: checkLabel(command), startedAt, outcome: outcomeOf(ran, args, exitHidden(command)) }
     await update($, turn, t => (t.turnId !== turnId || (t.check !== null && t.check.startedAt > startedAt) ? t : { ...t, check }))
 
     return ran
@@ -93,12 +96,16 @@ async function tick($: EngineInterface, turnId: string): Promise<number> {
   return (await update($, turn, t => (t.turnId === turnId ? { ...t, seq: t.seq + 1 } : t))).seq
 }
 
-/** Failed on an error result or an interrupt; unknown when sent to the background. */
-function outcomeOf(ran: { isError?: true; result?: unknown }, args: Readonly<Record<string, unknown>>): CheckOutcome {
-  if (ran.isError === true) return 'failed'
+/**
+ * Failed on an error result or an interrupt; unknown when sent to the
+ * background; hidden when the command's exit status is not the check's (an
+ * error then may come from `grep` or `tail`, so it is no failure either).
+ */
+function outcomeOf(ran: { isError?: true; result?: unknown }, args: Readonly<Record<string, unknown>>, hidden: boolean): CheckOutcome {
+  if (ran.isError === true && !hidden) return 'failed'
   const result = typeof ran.result === 'object' && ran.result !== null ? (ran.result as Readonly<Record<string, unknown>>) : {}
   if (result.interrupted === true) return 'failed'
   if (args.run_in_background === true || typeof result.backgroundTaskId === 'string') return 'unknown'
 
-  return 'passed'
+  return hidden ? 'hidden' : 'passed'
 }
