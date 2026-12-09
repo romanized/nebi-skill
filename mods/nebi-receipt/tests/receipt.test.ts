@@ -49,6 +49,9 @@ const CHECKS: readonly [string, boolean][] = [
   ['echo verify', false],
   ['ls tests', false],
   ['ls build', false],
+  ['npm i -D vitest', false],
+  ['pnpm add -D jest', false],
+  ['npm ci && npm test', true],
   ['rm -rf build', false],
   ['rg verify claude-home', false],
   ['cat package.json | grep test', false],
@@ -64,7 +67,7 @@ const CHECKS: readonly [string, boolean][] = [
 ]
 
 // Every first word the receipt never counts, each with a check word after it.
-const NOT_CHECKS = 'grep egrep fgrep rg ag ack echo printf ls cat head tail less find fd sed awk wc git open which type rm mv cp'.split(' ')
+const NOT_CHECKS = 'grep egrep fgrep rg ag ack echo printf ls cat head tail less find fd sed awk wc git open which type rm mv cp mkdir touch pip pip3 brew'.split(' ')
 
 // [command, is the last check's exit status hidden] (g2-1, g3-9)
 const HIDDEN: readonly [string, boolean][] = [
@@ -82,7 +85,11 @@ const HIDDEN: readonly [string, boolean][] = [
   ['npm test', false],
   ['npm test;', false],
   ['cd mods && npm test', false],
-  ['npm run build | tail; npm test', false],
+  ['npm run build | tail; npm test', true],
+  ['npm test | tail -5 && npm run lint', true],
+  ['npm test; npm run lint', true],
+  ['npm run lint && npm test', false],
+  ['set -o pipefail; npm test | tail -5 && npm run lint', false],
   ['npm test # then; echo', false],
   ['echo "a | b; c" && npm test', false],
   ['git status', false],

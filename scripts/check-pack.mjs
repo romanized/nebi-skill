@@ -81,7 +81,9 @@ export function checkPack(root = fileURLToPath(new URL('../', import.meta.url)),
     if (entry.isDirectory()) return leftovers(full);
     return /\.(?:orig|rej)$/.test(entry.name) ? [path.relative(root, full).split(path.sep).join('/')] : [];
   });
-  for (const file of leftovers(path.join(root, 'claude-home'))) errors.push(`${file}: patch leftover; delete it`);
+  for (const dir of ['claude-home', 'codex-home', 'mods']) {
+    if (fs.existsSync(path.join(root, dir))) for (const file of leftovers(path.join(root, dir))) errors.push(`${file}: patch leftover; delete it`);
+  }
   const template = fs.readFileSync(path.join(root, 'claude-home/nebi/current-work.template.md'), 'utf8');
   require(template.split('\n').slice(0, 4).every((line, i) => line.startsWith(['Project:', 'Goal:', 'Last state:', 'Next step:'][i])), 'Current-work template canonical fields differ');
   return { errors, metrics, listingChars: metrics.reduce((sum, s) => sum + s.listingChars, 0) };

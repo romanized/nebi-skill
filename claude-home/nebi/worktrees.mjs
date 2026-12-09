@@ -278,7 +278,12 @@ function main(argv) {
     console.log(`${status}${r.action.padEnd(6)} ${rel(r.path)}${to}  [${r.reason}]`);
   }
   const count = (a) => out.filter((r) => r.action === a).length;
-  console.log(`\n${out.length} worktrees: ${count('remove')} remove, ${count('move')} move, ${count('keep')} keep, ${count('ok')} in place.${doApply ? '' : ' Nothing changed (tidy --apply carries it out).'}`);
+  if (doApply) {
+    const done = out.filter((r) => r.done).length, skipped = out.filter((r) => r.skipped).length;
+    console.log(`\n${done} done, ${skipped} skipped, ${out.length - done - skipped} failed.`);
+    return;
+  }
+  console.log(`\n${out.length} worktrees: ${count('remove')} remove, ${count('move')} move, ${count('keep')} keep, ${count('ok')} in place. Nothing changed (tidy --apply carries it out).`);
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv);

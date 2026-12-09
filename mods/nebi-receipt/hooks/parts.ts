@@ -43,8 +43,12 @@ const CHECK =
 // printing and file commands, and git (a commit message is no test).
 const NOT_CHECKS: ReadonlySet<string> = new Set([
   'cd', 'pushd', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'echo', 'printf', 'ls', 'cat', 'head', 'tail', 'less',
-  'find', 'fd', 'sed', 'awk', 'wc', 'git', 'open', 'which', 'type', 'rm', 'mv', 'cp',
+  'find', 'fd', 'sed', 'awk', 'wc', 'git', 'open', 'which', 'type', 'rm', 'mv', 'cp', 'mkdir', 'touch',
+  'pip', 'pip3', 'brew',
 ])
+
+// Installing a package is no check, even when the package is a test runner.
+const INSTALL = /^(?:npm|pnpm|yarn|bun)\s+(?:i|install|add|ci)(?![\w-])/
 
 const ENV_PREFIX = /^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/
 const REDIRECTION = /\s*(?:\d*>&\d+|&>>?\s*\S+|\d*>>?\s*\S+|<\s*\S+)/g
@@ -161,7 +165,8 @@ function keepUnits(text: string, drop: readonly boolean[]): string {
 
 const firstWord = (bare: string) => (bare.split(/\s+/)[0] ?? '').split('/').pop() ?? ''
 
-const isCheckPart = (part: Part) => part.bare !== '' && !NOT_CHECKS.has(firstWord(part.bare)) && CHECK.test(part.bare)
+const isCheckPart = (part: Part) =>
+  part.bare !== '' && !NOT_CHECKS.has(firstWord(part.bare)) && !INSTALL.test(part.bare) && CHECK.test(part.bare)
 
 // The command's parts, cleaned: `cd mods && CI=1 npx vitest run 2>&1 | tail -5`
 // gives `npx vitest run` as its one check part.
@@ -178,9 +183,10 @@ export const checkLabel = (command: string) =>
     COMMAND_MAX,
   )
 
-// Whether the command's exit status may not be the last check's: a pipe right
-// after it (unless `set -o pipefail`), or a later `||`, `;` or newline with a
-// command after it. `&&` never hides one: a failed check stops the chain there.
+// Whether any check's exit status can be lost before the command ends: a pipe
+// right after a check (unless `set -o pipefail`), `||`, `;` or a newline after
+// a check with a command still to come, or any of those after the last check.
+// `&&` never hides one: a failed check stops the chain there.
 export function exitHidden(command: string): boolean {
   const all = parts(command)
   let last = -1
@@ -189,10 +195,14 @@ export function exitHidden(command: string): boolean {
   })
   if (last === -1) return false
 
+  const pipeHides = !PIPEFAIL.test(command)
   for (const [n, part] of all.entries()) {
-    if (n < last || !all.slice(n + 1).some(later => later.bare !== '')) continue
-    if (part.sep === '||' || part.sep === ';' || part.sep === '\n') return true
-    if (part.sep === '|' && n === last && !PIPEFAIL.test(command)) return true
+    if (!all.slice(n + 1).some(later => later.bare !== '')) continue
+    const sequence = part.sep === '||' || part.sep === ';' || part.sep === '\n'
+    const pipe = part.sep === '|' && pipeHides
+    if (n < last && isCheckPart(part) && (sequence || pipe)) return true
+    if (n >= last && sequence) return true
+    if (n === last && pipe) return true
   }
 
   return false

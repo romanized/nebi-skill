@@ -33,7 +33,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 ## Toasts and pushes
 
 - Toast allowlist: `nebi-constellation` (a peer session flips into need, batched within 10 s), `nebi-wispr` (at most one per prompt, only when it actually changed his words), `nebi-red-button` (a sub-agent's risky call was stopped), `nebi-model-lock` (a prompt of his set or changed the lock, or the lead changed it through `model_lock`; once per change). Otherwise a toast only answers a command Nebi typed.
-- Push (`$.tool.call('PushNotification', …)`): `nebi-beacon` at most once per open ask, skipped when the model already pushed that turn; `nebi-red-button` once per hold. The output style tells the model to push only the first time it asks a given question.
+- Push (`$.tool.call('PushNotification', …)`): `nebi-beacon` at most once per open ask, skipped when the model already pushed that turn; `nebi-red-button` once per hold. The output style no longer tells the model to push; the beacon covers every open ask.
 - Verification sessions (env `NEBI_VERIFY=1`, launched by `nebi-mod-verify` with pushes and Remote Control off) never push and never write a beacon or hold file; they still draw. The engine skips a push while Nebi is active in that terminal, which is the "only when needed" behaviour; never work around it.
 
 ## Status line text and the proof rule

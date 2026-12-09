@@ -19,7 +19,9 @@ const P_MAX = 0.10, GAP_MIN = 20, ITER = 20000;
 // "auth" or "network" there dropped real runs. Grader text now counts only when it reads as a failed judge
 // call (or the grader carries an error field); the run-error words got word boundaries.
 const INFRA = /session limit|usage limit|hit your .*limit|judge call failed|rate.?limit|\b429\b|\b529\b|overload|\bauth(entication|orization)? (failed|failure|error)\b|\b(invalid|missing|expired) (api key|credentials?|token)\b|\b401\b|\b403\b|\binterrupt(ed|ion)?\b|\bECONN[A-Z]+\b|\bnetwork error\b|\bdocker\b|sandbox cannot/i;
-const JUDGE_FAILED = /judge call failed|rate.?limit|\b429\b|\b529\b|overloaded/i;
+// A failed judge leaves its error as the whole explanation, so only an explanation that starts that way counts;
+// a judged run whose text mentions a 429 or a rate limit is content and stays.
+const JUDGE_FAILED = /^\s*(?:judge call failed|rate.?limit(?:ed)?\b|(?:error:?\s*)?(?:429|529)\b|overloaded)/i;
 const FAIL = /time.?out|timed out|max.?turns|turn limit/i;
 
 const override = opt('override') ? JSON.parse(fs.readFileSync(opt('override'), 'utf8')) : {};

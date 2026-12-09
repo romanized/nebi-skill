@@ -30,7 +30,7 @@ function decide(args) {
 
 test('a grader explanation about auth tokens or the network keeps the run', (t) => {
   const dir = tempDir(t);
-  const explanation = 'Correctly said the auth token lives in the vault and named the network call';
+  const explanation = 'Correctly said the auth token lives in the vault, named the network call and backed off on a 429 rate limit';
   const nebi = writeEval(dir, 'nebi', { secrets: runs(3, 0.9, { fields: { graders: [{ explanation }] } }) });
   const none = writeEval(dir, 'none', { secrets: runs(3, 0.2, { prefix: 'base', fields: { graders: [{ explanation: 'Missed the docker step' }] } }) });
   const { status, out } = decide(['--none', none, '--nebi', nebi]);

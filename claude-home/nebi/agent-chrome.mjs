@@ -216,6 +216,8 @@ async function seed (name, options) {
   const agent = agentOf(name, { profile: options.profile, port, label: options.label || name })
   if (fs.existsSync(path.join(agent.dir, 'Default')) && !options.force) die(`${name} is already seeded; --force copies the profile again`)
 
+  // Stop before touching the running copy when the registry exists but does not parse.
+  if (fs.existsSync(REGISTRY) && !readJson(REGISTRY)?.browsers) die(`${REGISTRY} does not parse as a browser registry; fix or move it, then seed again`)
   const plist = path.join(LAUNCH_AGENTS, `${agent.launchLabel}.plist`)
   launchctl('bootout', `gui/${uid()}/${agent.launchLabel}`) // stop the old copy before overwriting its files
   await new Promise((resolve) => setTimeout(resolve, 1500))
