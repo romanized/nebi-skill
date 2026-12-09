@@ -324,6 +324,7 @@ function importChrome(file, values) {
   const index = loadIndex();
   const store = secrets();
   const counts = { imported: 0, updated: 0, skipped: 0 };
+  const changed = new Set();
   try {
     for (const row of rows) {
       const password = row[column.password] ?? '';
@@ -349,10 +350,15 @@ function importChrome(file, values) {
         notes: row[column.note] ?? same?.[1].notes ?? '',
         updatedAt: new Date().toISOString(),
       };
+      changed.add(id);
       counts[same ? 'updated' : 'imported']++;
     }
   } finally {
-    saveIndex(index); // keep whatever was stored even if a later row failed
+    // Keep whatever was stored even if a later row failed. The Keychain calls above take a while,
+    // so merge into a fresh read: a login another session added meanwhile is not lost.
+    const latest = loadIndex();
+    for (const id of changed) latest.logins[id] = index.logins[id];
+    saveIndex(latest);
   }
   let tail = '';
   if (values.delete) {
@@ -402,10 +408,11 @@ function refuse(command, id, href, reason) {
 async function findPage(port, login, id, values, command) {
   let targets;
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+    // A hung Chrome can accept the connection and never reply: give up after 3 s instead of hanging the session.
+    const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000) });
     targets = await response.json();
   } catch {
-    throw notFound(`no Chrome DevTools on 127.0.0.1:${port}`);
+    throw notFound(`Chrome DevTools on 127.0.0.1:${port} did not answer; run node ~/.claude/nebi/agent-chrome.mjs restart, then retry`);
   }
   const pages = targets.filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
   const sso = login.sso ?? [];

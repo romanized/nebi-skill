@@ -419,7 +419,7 @@ test('fill and fill-otp drive a real headless Chrome', { skip: !chromeDrivesPage
   // The port also comes from NEBI_AGENT_CHROME_PORT; a dead port is a clean "not found".
   const dead = await runAsync(dir, ['fill', 'local'], { NEBI_AGENT_CHROME_PORT: '1' });
   assert.equal(dead.status, 2);
-  assert.match(dead.stderr, /^vault: no Chrome DevTools on 127\.0\.0\.1:1\n$/);
+  assert.match(dead.stderr, /^vault: Chrome DevTools on 127\.0\.0\.1:1 did not answer; run node ~\/\.claude\/nebi\/agent-chrome\.mjs restart, then retry\n$/);
 });
 
 // ---------- appended coverage: usage surface, update-in-place, malformed input, backend fallback, stubbed CDP ----------
@@ -792,7 +792,7 @@ test('fill and fill-otp against a stubbed DevTools endpoint: no page, http refus
   // The port also comes from NEBI_AGENT_CHROME_PORT; a dead port is a clean not-found.
   r = await fill(['fill', 'web'], { NEBI_AGENT_CHROME_PORT: '1' });
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^vault: no Chrome DevTools on 127\.0\.0\.1:1\n$/);
+  assert.match(r.stderr, /^vault: Chrome DevTools on 127\.0\.0\.1:1 did not answer; run node ~\/\.claude\/nebi\/agent-chrome\.mjs restart, then retry\n$/);
 
   // With no --port and no env port, a folder without an agent Chrome fails plainly.
   const chromeHome = path.join(temp, `chrome-home-${count++}`);
@@ -824,7 +824,7 @@ test('the guard: fills go only into the login\'s own site or an exact SSO host, 
   assert.equal(r.stderr, `vault: refusing to fill https://evil.test for web: ${allowed}\n`);
   assert.deepEqual(stub.state.calls, []);
   assert.deepEqual(log(), [{ command: 'fill', id: 'web', origin: 'https://evil.test', reason: allowed }]);
-  assert.equal(fs.statSync(logFile).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(logFile).mode & 0o777, 0o600, 'POSIX modes do not exist on Windows');
 
   // Without --tab an off-site tab is never a candidate; the one tab on the site is filled,
   // and the script runs in an isolated world made for that tab's frame.
@@ -1008,4 +1008,48 @@ test('the guard: a google.com login never fills a user-published Google page (si
   assert.equal(r.status, 2);
   assert.match(r.stderr, /refusing to fill https:\/\/sites\.google\.com for gmail: user-published pages \(sites\.google\.com\)/);
   assert.deepEqual(stub.state.calls, []);
+});
+
+test('import-chrome keeps a login another session added while the import ran', () => {
+  const dir = home();
+  // A Keychain stub whose first write also adds a login to the index, as a concurrent `vault add` would.
+  const stub = path.join(dir, 'racing-security.cjs');
+  fs.writeFileSync(stub, `'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+if (process.argv[2] === '-i') {
+  const file = path.join(process.env.NEBI_VAULT_HOME, 'vault.json');
+  let index = { version: 1, logins: {} };
+  try { index = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
+  index.logins.meanwhile ??= { domains: ['meanwhile.test'], sso: [], username: 'm', twoFactor: 'none', projects: [], notes: '', updatedAt: 'now' };
+  fs.writeFileSync(file, JSON.stringify(index));
+}
+`);
+  const csv = path.join(dir, 'export.csv');
+  fs.writeFileSync(csv, 'name,url,username,password,note\na,https://a.example.com/,ann,pw1,\nb,https://b.example.com/,bob,pw2,\n');
+  const r = spawnSync(process.execPath, [vault, 'import-chrome', csv], {
+    encoding: 'utf8', cwd: temp, env: { ...process.env, NEBI_VAULT_HOME: dir, NEBI_VAULT_BACKEND: '', NEBI_VAULT_SECURITY: stub },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'imported 2, updated 0, skipped 0');
+  const logins = JSON.parse(fs.readFileSync(path.join(dir, 'vault.json'), 'utf8')).logins;
+  assert.deepEqual(Object.keys(logins).sort(), ['a.example.com', 'b.example.com', 'meanwhile']);
+});
+
+test('fill gives up on a Chrome that accepts the connection but never answers', { timeout: 15_000 }, async () => {
+  const dir = home();
+  ok(dir, ['add', 'hung', '--domain', 'hung.test', '--username', 'u'], { input: 'pw\n' });
+  const server = http.createServer(() => {}); // accepts the request, never replies
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const started = Date.now();
+    const r = await runAsync(dir, ['fill', 'hung', '--port', String(port)]);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, new RegExp(`Chrome DevTools on 127\\.0\\.0\\.1:${port} did not answer; run node`));
+    assert.ok(Date.now() - started < 10_000, 'the 3 s timeout ends the wait');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });

@@ -23,7 +23,10 @@
 //
 // Gotchas:
 // - When pgrep or lsof cannot run at all, the open-folder lookup is unknown, not empty:
-//   every worktree then counts as open, so `tidy --apply` removes nothing.
+//   every worktree then counts as open, so `tidy --apply` removes nothing. pgrep exit 1 means none; any other
+//   failure is unknown. On macOS pgrep needs -a, or it hides the Claude session that runs this script.
+// - --apply inspects each worktree again right before acting and skips it ("changed since the plan") when the
+//   fresh plan differs, such as a session that opened it or a file that changed since the scan.
 // - Sub-agents cd inside one Claude process, so an open-folder check misses them; the 2-hour mtime check covers that.
 // - `git worktree remove` refuses a dirty worktree and `move` refuses one with submodules; both are reported, never forced.
 // - `git worktree remove` deletes ignored folders, nested worktrees included, so an ignored `.claude/` is never a cache,
@@ -100,10 +103,13 @@ function openFolders() {
   const out = new Set();
   let pids;
   try {
-    pids = execFileSync('pgrep', ['-f', 'claude'], { encoding: 'utf8' }).trim();
+    // macOS pgrep leaves out its own ancestors unless -a is given, so the calling session would be missed.
+    // procps pgrep reads -a as "print the command line", which would break the pid list, so only on darwin.
+    const args = process.platform === 'darwin' ? ['-a', '-f', 'claude'] : ['-f', 'claude'];
+    pids = execFileSync('pgrep', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch (err) {
-    if (err.code === 'ENOENT') return null; // pgrep missing: lookup unavailable
-    return out; // exit 1: no matching process
+    if (err.status === 1) return out; // exit 1: no matching process
+    return null; // pgrep missing, a bad option or any other failure: lookup unavailable
   }
   for (const pid of pids.split('\n').filter(Boolean)) {
     try {
@@ -144,6 +150,14 @@ function recentlyChanged(dir) {
 }
 
 function defaultBranch(dir) {
+  if (defaultBranches.has(dir)) return defaultBranches.get(dir);
+  const branch = findDefaultBranch(dir);
+  defaultBranches.set(dir, branch);
+  return branch;
+}
+const defaultBranches = new Map(); // one lookup per main repo, not one per worktree
+
+function findDefaultBranch(dir) {
   const head = git(dir, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
   if (head) return head;
   for (const b of ['origin/main', 'origin/master', 'main', 'master']) if (git(dir, ['rev-parse', '--verify', '-q', b])) return b;
@@ -159,17 +173,21 @@ function indexChanged(wtPath) {
 }
 
 function inspect(repo, mainPath, wtPath, branch, locked, ctx) {
-  const status = git(wtPath, ['status', '--porcelain', '--ignored']) ?? '';
-  const lines = status.split('\n').filter(Boolean);
-  const dirty = lines.filter((l) => !l.startsWith('!!')).length;
-  const keepers = lines.filter((l) => l.startsWith('!!')).map((l) => l.slice(3)).filter((p) => !CACHE_PATTERNS.some((re) => re.test(p)));
   const unpushed = Number(git(wtPath, ['rev-list', '--count', 'HEAD', '--not', '--remotes']) ?? 0);
   const def = defaultBranch(mainPath);
   const merged = def ? git(wtPath, ['merge-base', '--is-ancestor', 'HEAD', def]) !== null : false;
   const last = Number(git(wtPath, ['log', '-1', '--format=%ct']) ?? 0);
+  const ageDays = last ? Math.floor((Date.now() / 1000 - last) / 86400) : 0;
+  // Ignored files only matter for a worktree that could be removed. Listing them is the slowest step by far,
+  // so a worktree that can never be safe (unmerged, and unpushed or recent) gets the plain status instead.
+  const maybeSafe = merged || (unpushed === 0 && ageDays > STALE_DAYS);
+  const status = git(wtPath, maybeSafe ? ['status', '--porcelain', '--ignored'] : ['status', '--porcelain']) ?? '';
+  const lines = status.split('\n').filter(Boolean);
+  const dirty = lines.filter((l) => !l.startsWith('!!')).length;
+  const keepers = lines.filter((l) => l.startsWith('!!')).map((l) => l.slice(3)).filter((p) => !CACHE_PATTERNS.some((re) => re.test(p)));
   return {
     repo, main: mainPath, path: wtPath, branch, lane: laneName(repo, wtPath), dirty, unpushed, merged, keepers,
-    ageDays: last ? Math.floor((Date.now() / 1000 - last) / 86400) : 0,
+    ageDays,
     locked,
     open: ctx.open === null ? true : [...ctx.open].some((c) => under(c, real(wtPath))),
     railway: [...ctx.railway].some((k) => under(path.resolve(k), wtPath) || under(path.resolve(k), real(wtPath))),
@@ -182,10 +200,14 @@ export function markNested(rows) {
   return rows.map((r) => ({ ...r, nests: rows.some((o) => o.path !== r.path && under(o.path, r.path)) }));
 }
 
-export function discover(root) {
+function lookupContext() {
   const open = openFolders();
   if (open === null) console.error('WARNING: could not list open Claude folders (pgrep/lsof unavailable); treating every worktree as open.');
-  const ctx = { open, railway: railwayPaths() };
+  return { open, railway: railwayPaths() };
+}
+
+export function discover(root) {
+  const ctx = lookupContext();
   const found = [];
   for (const name of fs.readdirSync(root).sort()) {
     const mainPath = path.join(root, name);
@@ -205,11 +227,18 @@ export function discover(root) {
   return markNested(found);
 }
 
-function apply(root, rows) {
+function apply(root, rows, skip) {
   const results = [];
   const ordered = [...rows.filter((r) => r.action === 'move'), ...rows.filter((r) => r.action === 'remove')];
+  // The plan can be a minute old: look again (fresh open folders, recent changes, keeper files) right before acting.
+  const ctx = ordered.length ? lookupContext() : null;
   for (const r of ordered) {
     const mainPath = path.join(root, r.repo);
+    const fresh = { ...inspect(r.repo, r.main, r.path, r.branch, r.locked, ctx), nests: r.nests };
+    if (planAction(fresh, { root, skip }).action !== r.action) {
+      results.push({ ...r, done: false, skipped: true, error: 'changed since the plan' });
+      continue;
+    }
     try {
       if (r.action === 'remove') {
         execFileSync('git', ['-C', mainPath, 'worktree', 'remove', r.path], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -240,11 +269,11 @@ function main(argv) {
   const skip = new Set((value('--skip') || '').split(',').filter(Boolean));
   const rows = discover(root).map((wt) => ({ ...wt, ...planAction(wt, { root, skip }) }));
   const doApply = cmd === 'tidy' && flag('--apply');
-  const out = doApply ? apply(root, rows.filter((r) => r.action === 'remove' || r.action === 'move')) : rows;
+  const out = doApply ? apply(root, rows.filter((r) => r.action === 'remove' || r.action === 'move'), skip) : rows;
   if (flag('--json')) { console.log(JSON.stringify(out, null, 2)); return; }
   const rel = (p) => path.relative(root, p) || p;
   for (const r of out) {
-    const status = doApply ? (r.done ? 'done ' : `FAILED (${r.error}) `) : '';
+    const status = !doApply ? '' : r.done ? 'done ' : r.skipped ? `skipped (${r.error}) ` : `FAILED (${r.error}) `;
     const to = r.action === 'move' ? ` -> ${rel(r.target)}` : '';
     console.log(`${status}${r.action.padEnd(6)} ${rel(r.path)}${to}  [${r.reason}]`);
   }

@@ -32,6 +32,24 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const sep = argv.indexOf('--');
 const opts = sep < 0 ? argv : argv.slice(0, sep);
+
+// --help prints the Usage block of the header above and stops before anything else runs.
+if (opts.includes('--help') || opts.includes('-h')) {
+  const header = fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n');
+  const start = header.findIndex((line) => line.startsWith('// Usage:'));
+  const end = header.findIndex((line, i) => i > start && line === '//');
+  console.log(header.slice(start, end).map((line) => line.replace(/^\/\/ ?/, '')).join('\n'));
+  process.exit(0);
+}
+const WITH_VALUE = ['--dir', '--split'];
+const FLAGS = ['--window', '--tab', '--dry-run'];
+for (let i = 0; i < opts.length; i++) {
+  if (WITH_VALUE.includes(opts[i])) i++;
+  else if (!FLAGS.includes(opts[i])) {
+    console.error(`term.mjs: unknown option ${opts[i]}; see --help (a command goes after --)`);
+    process.exit(2);
+  }
+}
 // POSIX single quotes, left off a word that needs none.
 const shellQuote = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 const words = sep < 0 ? [] : argv.slice(sep + 1);

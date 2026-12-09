@@ -30,6 +30,9 @@ test('classify: each class has a real-shaped example and the tag list matches th
   // A closing "Asked Nebi to confirm." is the agent doing the right thing, not the failure.
   assert.equal(classify('- 2026-11-13 S17: the Fable sweep was left out of the opening plan. Asked Nebi before substituting Opus.'), 'other');
   assert.equal(classify('- 2026-11-13 S17: the end-of-session Fable 5.2 sweep was left out of the plan.'), 'other', 'a review "sweep" is not a commit sweep');
+  // A model env var named as the fix is not a model that ran wrong; a model field in a transcript still is.
+  assert.notEqual(classify('- 2026-11-10 repo: updated two plugins without reading the diff first; resolved by pinning CLAUDE_CODE_SUBAGENT_MODEL=opus in settings.'), 'model-mismatch');
+  assert.equal(classify('- 2026-11-12 app: the dispatch failed on a limit (meta.json model=fable); Nebi asked for Opus.'), 'model-mismatch');
 });
 
 test('entries: top-level dated lines only; an explicit tag beats the keyword guess; unknown tags are ignored', () => {

@@ -24,3 +24,22 @@ test('term.mjs refuses a command with a line break', () => {
   assert.equal(r.stdout, '');
   assert.match(r.stderr, /line break/);
 });
+
+// --dry-run rides along so a regression could never open a real tab.
+test('term.mjs --help and -h print the usage and exit 0 before building a tab', () => {
+  for (const flag of ['--help', '-h']) {
+    const r = spawnSync(process.execPath, [term, '--dry-run', flag], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^Usage: node ~\/\.claude\/nebi\/term\.mjs/);
+    assert.match(r.stdout, /--dry-run prints the AppleScript/);
+    assert.doesNotMatch(r.stdout, /tell application|Gotchas/);
+  }
+});
+
+test('term.mjs exits 2 on an unknown option; words after -- are the command, not options', () => {
+  const r = spawnSync(process.execPath, [term, '--dry-run', '--windw'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /unknown option --windw/);
+  assert.equal(dryRun('echo', '--weird').status, 0);
+});

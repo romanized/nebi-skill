@@ -500,3 +500,49 @@ test('worktrees: list on a missing root exits nonzero instead of printing a plan
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('worktrees: a pgrep failure other than "no match" (exit 2) is unknown, so every worktree counts as open', posixOnly, () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pgrep2-')));
+  const home = path.join(tmp, 'home'); fs.mkdirSync(home);
+  try {
+    const { gh, app } = makeGh(tmp);
+    const done = path.join(gh, 'app-done');
+    gitIn(app, 'worktree', 'add', '-q', '-b', 'done', done);
+    ageWorktree(app, done, 'app-done');
+    const bin = path.join(tmp, 'bin'); fakeBin(bin, { pgrep: 'echo "pgrep: bad option" >&2; exit 2' });
+    const rows = runDiscover(gh, home, bin);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].open, true, 'exit 2 must not read as "no session open"');
+    assert.equal(planAction(rows[0], { root: gh }).action, 'keep');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('worktrees: tidy --apply looks again before acting and skips a worktree a session opened after the plan', posixOnly, () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wt-stale-')));
+  const home = path.join(tmp, 'home'); fs.mkdirSync(home);
+  try {
+    const { gh, app } = makeGh(tmp);
+    const done = path.join(gh, 'app-done');
+    gitIn(app, 'worktree', 'add', '-q', '-b', 'done', done);
+    ageWorktree(app, done, 'app-done');
+    // The first pgrep call (the plan) finds nothing; the second (the re-check in apply) finds a session in the worktree.
+    const count = path.join(tmp, 'pgrep-count');
+    const bin = path.join(tmp, 'bin');
+    fakeBin(bin, {
+      pgrep: `n=$(cat '${count}' 2>/dev/null || echo 0); n=$((n + 1)); echo $n > '${count}'; [ $n -ge 2 ] || exit 1; echo 4242`,
+      lsof: `printf 'n%s\\n' '${done}'`,
+    });
+    const r = runCli(['tidy', '--apply', '--root', gh, '--json'], home, bin);
+    assert.equal(r.status, 0, r.stderr);
+    const rows = JSON.parse(r.stdout);
+    assert.deepEqual(rows.map((x) => [x.lane, x.action, x.done, x.skipped, x.error]), [['done', 'remove', false, true, 'changed since the plan']]);
+    assert.ok(fs.existsSync(done), 'the worktree a session just opened survives');
+    fs.rmSync(count); // the text report: same race again
+    const text = runCli(['tidy', '--apply', '--root', gh], home, bin);
+    assert.match(text.stdout, /skipped \(changed since the plan\) remove/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
