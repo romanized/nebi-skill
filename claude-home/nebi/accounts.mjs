@@ -156,7 +156,8 @@ function status () {
     const login = loginCheck(account)
     const drift = linkDrift(account).length + (plan.missing.find((entry) => entry.account === account)?.names.length ?? 0)
     const probe = probes[account.id]
-    rows.push([account.id, account.launcher, `${login.ok ? 'ok' : '!!'} ${login.text}`, account.plan ?? '',
+    const ending = loginEndWarning(account)
+    rows.push([account.id, account.launcher, `${login.ok && !ending ? 'ok' : '!!'} ${login.text}${ending ? ` · ${ending}` : ''}`, account.plan ?? '',
       String(Object.keys(userServers(account)).length), drift ? `${drift} (diff)` : 'none',
       probe?.total ?? '-', probe ? `${probe.mcpTools} / ${probe.servers}` : '-',
       probe ? String(probe.connectors.length) : '-', probe?.at?.slice(0, 16).replace('T', ' ') ?? 'never'])
@@ -175,6 +176,8 @@ function diff () {
     const lines = []
     const login = loginCheck(account)
     if (!login.ok) lines.push(`login: ${login.text}`)
+    const ending = loginEndWarning(account)
+    if (ending) lines.push(`login: ${ending}`)
     for (const link of linkDrift(account)) lines.push(`link ${link.name}: ${link.problem}${link.fixable ? ' (sync links it)' : ' (fix by hand)'}`)
     for (const name of plan.missing.find((entry) => entry.account === account).names) {
       lines.push(`MCP ${name}: missing at user scope (sync copies it from ${plan.union.get(name).from})`)
@@ -263,14 +266,32 @@ const keychainService = (account) => account.dir === MAIN
   ? 'Claude Code-credentials'
   : `Claude Code-credentials-${createHash('sha256').update(account.dir).digest('hex').slice(0, 8)}`
 
-// When the account's access token runs out (ms since epoch), or null when it has no login.
-// Reads the expiry only; the token itself never leaves this function.
-function tokenExpiry (account) {
+// The account's keychain login: when its access token runs out, when the login itself ends (the
+// refresh token's limit; renewing cannot move it, only `<launcher> auth login` can) and whether Claude
+// marked it ended. Null when there is no login. Reads dates only; no token leaves this function.
+function keychainLogin (account) {
   try {
     const raw = execFileSync('security', ['find-generic-password', '-a', os.userInfo().username, '-s', keychainService(account), '-w'],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-    return JSON.parse(raw).claudeAiOauth?.expiresAt ?? null
+    const oauth = JSON.parse(raw).claudeAiOauth
+    if (!oauth) return null
+    return { expiresAt: oauth.expiresAt ?? null, endsAt: oauth.refreshTokenExpiresAt ?? null, ended: oauth.loginEnded ?? null }
   } catch { return null }
+}
+const tokenExpiry = (account) => keychainLogin(account)?.expiresAt ?? null
+
+// A warning when the login has ended or ends within LOGIN_WARN_MS, else null.
+const LOGIN_WARN_MS = 3 * 24 * 3600 * 1000
+function loginEndWarning (account, now = Date.now()) {
+  const login = keychainLogin(account)
+  if (!login) return null
+  const fix = `run ${account.launcher} auth login`
+  if (login.ended || (login.endsAt && login.endsAt <= now)) return `login ended${login.ended ? ` (${login.ended})` : ''}; ${fix}`
+  if (login.endsAt && login.endsAt - now < LOGIN_WARN_MS) {
+    const hours = Math.round((login.endsAt - now) / 3600000)
+    return `login ends in ${hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`}; ${fix} before then`
+  }
+  return null
 }
 
 // An account with no open session never renews its access token (about 8 h), so dashboards that only
@@ -283,6 +304,9 @@ function refresh () {
   let failures = 0
   fs.mkdirSync(PROBE_CWD, { recursive: true })
   for (const account of loadAccounts()) {
+    const ending = loginEndWarning(account)
+    if (ending?.startsWith('login ended')) { failures++; console.log(`${account.id}: ${ending}`); continue }
+    if (ending) console.log(`${account.id}: ${ending}`)
     const before = tokenExpiry(account)
     if (!before) { console.log(`${account.id}: no login in the keychain, skipped`); continue }
     if (before - Date.now() > REFRESH_WINDOW_MS) { console.log(`${account.id}: token good until ${clock(before)}`); continue }
