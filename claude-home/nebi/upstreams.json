@@ -1442,7 +1442,7 @@
       "kind": "reference",
       "status": "installed",
       "pin": "15ffb50519e719dc791cdc750ce5ed1934c0a1ed",
-      "decision": "2026-10-10: user-scope MCP only (claude mcp add -s user --transport http exa https://mcp.exa.ai/mcp), anonymous free tier. Deviation from the exa@claude-plugins-official plugin: its two skills were skipped because `search` fires on any research request next to nebi-research and forbids falling back to web search on rate limits. Proven: search in a fresh headless session.",
+      "decision": "2026-10-10: user-scope MCP only (claude mcp add -s user --transport http exa https://mcp.exa.ai/mcp), anonymous free tier. Deviation from the exa@claude-plugins-official plugin: its two skills were skipped because `search` fires on any research request next to nebi-research and forbids falling back to web search on rate limits. Proven: search in a fresh headless session. 2026-12-10: the plugin stays on (3.4.1); it adds two listing entries next to the exa skills and changes no behaviour.",
       "notes": "Remote server, no local code. Paid key or OAuth only for higher limits and exa-agent. 2026-11-20 observed: the exa@claude-plugins-official plugin (3.4.1) is enabled and OAuth-signed-in by the owner via /mcp, so its skills exa:search and exa:exa-agent and the agent_run tool are live next to the anonymous user-scope server. EXA_API_KEY now sits in nebi-tools tools.env for the direct API (tools/exa/exa.py)."
     },
     {
@@ -5439,6 +5439,33 @@
       "pin": "remote https://mcp.fal.ai/mcp-relay (hosted, unversioned)",
       "decision": "2026-12-10 owner asked for it on every account: added at user scope with `claude-accounts mcp add --transport http --scope user fal https://mcp.fal.ai/mcp-relay --header \"Authorization: Key $FAL_KEY\"` (key from ~/.agents/nebi/secrets/tools.env, so no OAuth login per account). Verified: tools/list returns 45 tools with the key and fails without it; `claude mcp get fal` shows Connected. The server is free; runs bill fal credits on the key's account.",
       "why": "One fal surface for every session (search, schema, pricing, run, jobs, uploads) next to the genmedia CLI skill, which stays the route for terminal and scripted runs."
+    },
+    {
+      "name": "cloudflare@cloudflare",
+      "repo": "cloudflare/skills",
+      "kind": "plugin",
+      "status": "installed",
+      "pin": "5108325eccea (1.0.4)",
+      "decision": "2026-12-10 registered after the Mythos audit (upstreams-1) found it enabled but unregistered: kept on, user and project scope. Its skills list as cloudflare:*.",
+      "why": "Workers, Durable Objects, wrangler and Cloudflare One skills plus the Cloudflare MCP for any project on Cloudflare."
+    },
+    {
+      "name": "mobbin@mobbin",
+      "repo": "mobbin",
+      "kind": "plugin",
+      "status": "installed",
+      "pin": "cac338357d59 (1.5.0)",
+      "decision": "2026-12-10 registered after the Mythos audit (upstreams-1) found it enabled but unregistered: kept on, user and project scope.",
+      "why": "Searches real app screens and flows on Mobbin for UI references, next to the design skills."
+    },
+    {
+      "name": "exa@claude-plugins-official",
+      "repo": "exa-labs (claude-plugins-official)",
+      "kind": "plugin",
+      "status": "installed",
+      "pin": "15ffb50519e7 (3.4.1)",
+      "decision": "2026-12-10 registered after the Mythos audit (upstreams-1): kept on at user and project scope. It overlaps the exa-labs/agent-skills skills and the exa MCP; two extra listing entries, no behaviour change.",
+      "why": "Exa search and research skills from the official marketplace."
     }
   ],
   "docs": [
