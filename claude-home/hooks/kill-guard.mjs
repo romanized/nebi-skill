@@ -18,7 +18,7 @@
 // And to kill itself:
 //   4. no `kill … -1` (every process you own), and no pkill/killall by owner with no pattern (`pkill -U 501`);
 //   5. no kill fed by a process list filtered on a shared name (`ps | grep claude | xargs kill`), when
-//      that list reaches the kill: the same pipeline, or a $( … ) in it.
+//      that list reaches the kill: the same pipeline, a $( … ) in it, or a variable set from it earlier.
 // The command is read by the shared scanner in shell-words.mjs: only the command word counts,
 // so `grep -rn pkill .` searches for a word and `echo pkill -f cat` prints one;
 // comments and heredoc bodies are data, while $( … ), backticks, `sh -c`/`eval`
@@ -230,13 +230,31 @@ const sharedList = (pipeline) => (pipeline.some((words) => invocation(words).nam
  * Only a list that reaches the kill counts: the same pipeline, or a ps pipeline inside a $( … ) or
  * <( … ) of that pipeline, such as the kill's own. `lsof -ti:3000 | xargs kill; ps aux | grep node` only looks at the list afterwards.
  */
+/** Variables one level sets from a ps list filtered on a shared name: `pids=$(ps aux | grep node | awk …)` gives { pids: 'node' }. */
+function keptLists(level) {
+  const kept = {};
+  for (const words of level) {
+    const shared = pipelines(ownLevel(words.inner ?? [])).map(sharedList).find((name) => name !== undefined);
+    if (shared === undefined) continue;
+    for (const word of words) {
+      const name = /^([A-Za-z_]\w*)=/.exec(word)?.[1];
+      if (name && /\$\(|`/.test(word)) kept[name] = shared;
+    }
+  }
+  return kept;
+}
+
 function fedKillProblem(cmds, depth = 0) {
   if (depth > MAX_DEPTH) return null;
-  for (const pipeline of pipelines(ownLevel(cmds))) {
+  const level = ownLevel(cmds);
+  const kept = keptLists(level);
+  // A list kept in a variable reaches the kill later: `pids=$(ps … | grep node); kill $pids`.
+  const viaVariable = (pipeline) => kept[Object.keys(kept).find((name) => pipeline.some((words) => words.some((w) => new RegExp(`\\$\\{?${name}\\b`).test(w))))];
+  for (const pipeline of pipelines(level)) {
     const kills = pipeline.filter(isFedKill);
     // The list can also come in through a substitution: `kill $(ps … | grep node)`, `done < <(ps … | grep node)`.
     const fed = () => pipeline.flatMap((words) => pipelines(ownLevel(words.inner ?? []))).map(sharedList).find((name) => name !== undefined);
-    const shared = kills.length === 0 ? undefined : sharedList(pipeline) ?? fed();
+    const shared = kills.length === 0 ? undefined : sharedList(pipeline) ?? fed() ?? viaVariable(pipeline);
     if (shared !== undefined) {
       return `the process list is filtered on "${shared}", a name every Claude session, its MCP servers or the browser runs under, so this kills all of them. Kill the exact PID you started (kill <pid>), or filter on something only your process has, such as the script's full path.`;
     }

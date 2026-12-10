@@ -588,3 +588,21 @@ test('pkill -s and pgrep -d take a value, so the pattern after it is judged as a
   }
   for (const cmd of ['pkill -s 123 -f my-server.mjs', "pgrep -d ' ' -f my-server.mjs | xargs kill"]) assert.equal(check(cmd), null, cmd);
 });
+
+test('a filtered ps list kept in a variable still counts as feeding the kill', () => {
+  const deny = [
+    `pids=$(ps aux | grep node | awk '{print $2}'); kill $pids`,
+    "PIDS=$(ps aux | grep -i claude | awk '{print $2}')\nkill -9 $PIDS",
+    "export P=`ps aux | grep chrome | awk '{print $2}'`; echo \"$P\" | xargs kill -9",
+    `pids=$(ps aux | grep node | awk '{print $2}'); for p in $pids; do kill "$p"; done`,
+    `pids=$(ps aux | grep node | awk '{print $2}'); [ -n "$pids" ] && kill \${pids}`,
+    `bash -c 'pids=$(ps aux | grep node | awk "{print \\$2}"); kill $pids'`,
+  ];
+  for (const cmd of deny) assert.match(check(cmd) ?? '', /filtered on "/, cmd);
+  const pass = [
+    `pids=$(ps aux | grep "node server.js" | awk '{print $2}'); kill $pids`,
+    'n=$(ps aux | grep -c node); kill $SERVER_PID',
+    'pids=$(lsof -ti:3000); kill $pids',
+  ];
+  for (const cmd of pass) assert.equal(check(cmd), null, cmd);
+});
