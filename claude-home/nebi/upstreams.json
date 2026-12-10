@@ -5404,6 +5404,34 @@
       "pin": "7dc6e43ad94eec3023dece1da948960490ac8b69",
       "decision": "2026-12-09 (audit, hook-pack review; pin is HEAD when registered): DECLINED. New and unused: 0 stars, 4 commits, last commit 2026-11-30. Its secrets rule denies reading protected files, which clashes with the standing rule that agents may read stored secrets; its secret-shapes report (locations, never values) was README-only.",
       "use_when": "None current; re-check only if it gains real use."
+    },
+    {
+      "name": "DannyMac180/skills",
+      "repo": "DannyMac180/skills",
+      "kind": "skills",
+      "skills": [
+        {
+          "name": "be-delusional",
+          "path": "be-delusional",
+          "tree": "e6896ee405f4bc422a60402e16c13ae54e74b78a",
+          "installed": [
+            "~/.claude/skills/be-delusional"
+          ]
+        }
+      ],
+      "pin": "6ac2463d48e83bc68310cb305c3c3e7f59d80b0e",
+      "update": "S=$(mktemp -d) && curl -sL https://codeload.github.com/DannyMac180/skills/tar.gz/<SHA> | tar xz -C $S && rm -rf ~/.claude/skills/be-delusional && cp -R $S/skills-<SHA>/be-delusional ~/.claude/skills/be-delusional",
+      "decision": "2026-12-10 owner named it (X post by @daniel_mac8, 29 Nov): installed globally at 6ac2463. MIT, two Markdown files, no scripts or network. Only be-delusional is installed; the repo's other skills were not reviewed.",
+      "why": "Turns a tame improvement ask into an order-of-magnitude target on the same axis, with a hard invariant, a proof bar and an honest floor, then stops before running. nebi-prompting's superbrain pass references it. Best of its kind found (repo 1,073 stars; other 'delusional' skills 1-6 stars). It raises ambition; it is not divergent ideation."
+    },
+    {
+      "name": "fal MCP",
+      "repo": "https://fal.ai/mcp",
+      "kind": "mcp",
+      "status": "installed",
+      "pin": "remote https://mcp.fal.ai/mcp-relay (hosted, unversioned)",
+      "decision": "2026-12-10 owner asked for it on every account: added at user scope with `claude-accounts mcp add --transport http --scope user fal https://mcp.fal.ai/mcp-relay --header \"Authorization: Key $FAL_KEY\"` (key from ~/.agents/nebi/secrets/tools.env, so no OAuth login per account). Verified: tools/list returns 45 tools with the key and fails without it; `claude mcp get fal` shows Connected. The server is free; runs bill fal credits on the key's account.",
+      "why": "One fal surface for every session (search, schema, pricing, run, jobs, uploads) next to the genmedia CLI skill, which stays the route for terminal and scripted runs."
     }
   ],
   "docs": [

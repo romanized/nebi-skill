@@ -498,3 +498,13 @@ Proof: commits f8d65c2 and 815a62f; `research/2026-12-08-unhobbling/`.
 - `--verify` also compares each installed mod's shipped files with the repo and asks for a version bump when they differ at the same version.
 - The parked `codex-browser` SKILL.md deploys to `~/.claude/skills`, so `/codex-browser` shows the park notice.
 - Removed: the unused session-start sweep scripts, a stray `SKILL.md.orig`, and the October prompt-audit scratch copies.
+
+## 2026-12-10 Five posts Nebi sent, and the Mythos audit finish
+
+- **fal MCP:** added on all four accounts with the stored key (register entry "fal MCP").
+- **be-delusional** (DannyMac180/skills@6ac2463): installed globally; nebi-prompting's superbrain pass uses its escalation for asks with a number. It raises ambition on one axis; it is not divergent ideation.
+- **Async tools** (Messages API stable, Managed Agents beta, 9 Dec): opt-in per request for apps built on the API. Nothing to enable in Claude Code, which already backgrounds slow commands and MCP tasks.
+- **Code Mode:** the 16 Nov decision stands (left off). The docs still call it experimental; it still drops Claude in Chrome and Remote Control. PreToolUse hooks now see each inner call, plus `REPL` for the script itself, so a retest would need our Bash guards to also match `Grep|Glob|REPL`.
+- **Spotlight and agents:** no change. Spotlight already skips dot folders (`~/.claude*`, `.worktrees`) and `/tmp`; mds used about 157 CPU-minutes over 3.9 days (about 3% of one core). Excluding the repos would blind Raycast file search for little gain.
+- **Raycast:** its Pro MCP server (127.0.0.1:8267) is not connected. Agents search files faster with rg/find; Raycast AI credits only work inside Raycast.
+- **Model balance:** Nebi's words, 10 Dec: "you can use a swarm but not a million mythos agents, use balance". The core's Mythos line now gives Mythos the one or two lanes where a miss is costly, not the whole fleet.
