@@ -211,7 +211,7 @@ test('--break-glass opens one repo for the UTC day, only from a terminal, and dr
 const fakeGh = (dir) => {
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$1" in\n  repo) echo "[]" ;;\n  *) exit 1 ;;\nesac\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$1 $2" in\n  "api /user") echo \'{"login":"someone"}\' ;;\n  repo*) echo "[]" ;;\n  *) exit 1 ;;\nesac\n', { mode: 0o755 });
   return `${bin}${path.delimiter}${process.env.PATH}`;
 };
 
@@ -247,13 +247,13 @@ test('a number or date that does not parse exits 2 and writes no verdict', () =>
   }
 });
 
-test('only a whole-account measurement writes the pace cache; a --repo run leaves it alone', { skip: process.platform === 'win32' ? 'needs a shell script named gh' : false }, () => {
+test('only a default run writes the pace cache; --repo, --used, --quota, --now and --owner leave it alone (guard item 6)', { skip: process.platform === 'win32' ? 'needs a shell script named gh' : false }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nebi-budget-'));
   try {
     const state = path.join(dir, 'state');
     fs.mkdirSync(state);
     const env = { ...process.env, NEBI_STATE_DIR: state, PATH: fakeGh(dir) };
-    const run = (...flags) => spawnSync(process.execPath, [SCRIPT, '--owner', 'someone', ...flags], { encoding: 'utf8', env });
+    const run = (...flags) => spawnSync(process.execPath, [SCRIPT, ...flags], { encoding: 'utf8', env });
     const cache = path.join(state, 'actions-pace.json');
     const real = JSON.stringify(buildRecord({ used: 714, perRepo: {}, source: 'estimate' }, { quota: 3000, now: new Date() }));
     fs.writeFileSync(cache, real);
@@ -264,8 +264,11 @@ test('only a whole-account measurement writes the pace cache; a --repo run leave
     assert.match(scoped.stderr, /no private repo named "zz-no-such-repo"/);
     assert.equal(fs.readFileSync(cache, 'utf8'), real, 'a --repo run must not replace the account verdict');
 
-    assert.equal(run('--used', '5', '--brief').status, 0);
-    assert.equal(fs.readFileSync(cache, 'utf8'), real, 'a --used run must not replace it either');
+    for (const flags of [['--used', '5'], ['--quota', '6000'], ['--now', new Date().toISOString()], ['--owner', 'someone']]) {
+      const r = run(...flags, '--refresh', '--json');
+      assert.equal(r.status, 0, `${flags[0]}: ${r.stderr}`);
+      assert.equal(fs.readFileSync(cache, 'utf8'), real, `a ${flags[0]} run must not replace it either`);
+    }
 
     const whole = run('--refresh', '--json');
     assert.equal(whole.status, 0, whole.stderr);

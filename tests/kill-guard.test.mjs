@@ -549,3 +549,42 @@ test('the gate lets every kill form through and skips the rest', () => {
   }
   for (const cmd of ['kill 1234', 'ls -la', 'cat SKILL.md', 'ps aux', 'node skill-usage.mjs -1']) assert.equal(mayKill(cmd), false, cmd);
 });
+
+test('a kill only counts as fed by a process list that reaches it (guard item 2)', () => {
+  for (const cmd of [
+    'lsof -ti:3000 | xargs kill -9; ps aux | grep node',
+    'kill "$PID"; ps aux | grep node | grep -v grep',
+    'ps aux | grep node && kill "$PID"',
+  ]) assert.equal(check(cmd), null, cmd);
+  for (const cmd of [
+    "kill -9 `ps aux | grep node | awk '{print $2}'`",
+    "while read p; do kill $p; done < <(ps aux | grep node | awk '{print $2}')",
+    '(ps aux | grep node) | xargs kill',
+  ]) assert.match(check(cmd) ?? '', /Blocked kill: the process list is filtered on "node"/, cmd);
+});
+
+test('kill -1 is gated however it ends (guard item 3)', () => {
+  for (const cmd of ['kill -9 -1;', '(kill -9 -1)', 'kill -9 -1&', 'kill -9 -1||true']) {
+    assert.equal(mayKill(cmd), true, cmd);
+    assert.match(check(cmd) ?? '', /Blocked kill: "-1" as a PID/, cmd);
+  }
+  for (const cmd of ['kill 1234 -1.5', 'kill -1x', 'node skill-usage.mjs -1']) assert.equal(mayKill(cmd), false, cmd);
+});
+
+test('a pkill or killall by owner with no pattern is a mass kill (guard item 8)', () => {
+  for (const cmd of ['pkill -U 501', 'pkill -u "$USER"', 'killall -u nebi', 'pkill -9 -U501', 'pgrep -U 501 | xargs kill']) {
+    assert.match(check(cmd) ?? '', /with no pattern kills every process that user owns.*every Claude session.*Kill the exact PID/, cmd);
+  }
+  for (const cmd of ['pkill -U 501 -P 1234', 'pkill -U', 'pgrep -U 501', 'pkill -U 501 -f my-specific-server.mjs', 'killall -u nobody -c my-specific-server']) {
+    assert.equal(check(cmd), null, cmd);
+  }
+});
+
+test('pkill -s and pgrep -d take a value, so the pattern after it is judged as a pattern (guard item 10)', () => {
+  for (const cmd of ['pkill -s 123 -f x', "pgrep -d ' ' -f x | xargs kill"]) {
+    const reason = check(cmd) ?? '';
+    assert.doesNotMatch(reason, /comes after the pattern/, cmd);
+    assert.match(reason, /pattern "x" is too broad/, cmd);
+  }
+  for (const cmd of ['pkill -s 123 -f my-server.mjs', "pgrep -d ' ' -f my-server.mjs | xargs kill"]) assert.equal(check(cmd), null, cmd);
+});

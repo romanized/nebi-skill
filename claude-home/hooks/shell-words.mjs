@@ -28,6 +28,9 @@ export const MAX_DEPTH = 4;
  *   writes           the targets of its output redirections (`> file`, `>> file`, `&> file`)
  *   inner            the commands its substitutions (or its heredoc script) run
  *   nested           true for a command that came from a substitution or a heredoc script
+ *   opens            how many `(` subshells open right before it
+ *   closes           how many `)` close right after it
+ * (`{` and `}` stay words: a group's `{` leads its first command, its `}` is a command of its own.)
  */
 export function scan(text, start = 0, closer = '', isMath = false) {
   const cmds = [];
@@ -41,6 +44,9 @@ export function scan(text, start = 0, closer = '', isMath = false) {
   let hasSub = false;
   let parens = 0;
   let sep = '';
+  let opens = 0;
+  let last = null; // the last command this level pushed, which a `)` after it closes
+
   const endWord = () => {
     if (isWord && target === null) words.push(word);
     if (isWord && target !== null) {
@@ -53,13 +59,17 @@ export function scan(text, start = 0, closer = '', isMath = false) {
   const endCommand = (op = '') => {
     endWord();
     if (words.length) {
-      cmds.push(Object.assign(words, { hasSubstitution: hasSub, sep, end: op, writes, inner }));
+      last = Object.assign(words, { hasSubstitution: hasSub, sep, end: op, writes, inner, opens, closes: 0 });
+      cmds.push(last);
       sep = op;
+      opens = 0;
     } else if (op === '\n' ? sep === ')' : op !== '(' && op !== '') {
       // No command since the last operator. A newline after `&&`, `|` or `;` only continues the
       // line, and `(` opens a group without joining anything; any other operator replaces it.
       sep = op;
     }
+    if (op === '(') opens++;
+    if (op === ')' && last) last.closes++;
     words = [];
     writes = [];
     inner = [];

@@ -72,7 +72,7 @@ const ACTIONS_FIRST = /\b(git|gh)\b|break-glass|actions-(pace|repo-visibility)/;
 const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
 test('guard first checks are the ones hookc.toml was derived from', () => {
-  assert.ok(read('claude-home/hooks/kill-guard.mjs').includes("return /\\b(pkill|pgrep|killall|osascript)\\b/.test(bare) || (/\\bkill\\b/.test(bare) && /\\bps\\b|\\s-1(\\s|$)/.test(bare));"),
+  assert.ok(read('claude-home/hooks/kill-guard.mjs').includes("return /\\b(pkill|pgrep|killall|osascript)\\b/.test(bare) || (/\\bkill\\b/.test(bare) && /\\bps\\b|\\s-1(?![\\w.])/.test(bare));"),
     'kill-guard first check (mayKill) changed: update claude-home/hookc.toml [kill-guard], then this pin');
   assert.ok(read('claude-home/hooks/actions-guard.mjs').includes('!/\\b(git|gh)\\b|break-glass|actions-(pace|repo-visibility)/.test(command)'),
     'actions-guard first check changed: update claude-home/hookc.toml [actions-guard], then this pin');
@@ -134,9 +134,16 @@ test('the file-tool gate runs on every write the actions guard denies, and skips
       { tool_name: 'NotebookEdit', tool_input: { notebook_path: `${state}/${name}` } },
     ]),
   ];
-  for (const payload of payloads) {
-    assert.equal(decide(payload)?.hookSpecificOutput?.permissionDecision, 'deny', JSON.stringify(payload));
-    assert.ok(gateRuns('actions-guard-files', payload), `actions-guard-files skipped: ${JSON.stringify(payload)}`);
+  // The guard compares against the real state folder; a NEBI_STATE_DIR from the caller would move it.
+  const saved = process.env.NEBI_STATE_DIR;
+  delete process.env.NEBI_STATE_DIR;
+  try {
+    for (const payload of payloads) {
+      assert.equal(decide(payload)?.hookSpecificOutput?.permissionDecision, 'deny', JSON.stringify(payload));
+      assert.ok(gateRuns('actions-guard-files', payload), `actions-guard-files skipped: ${JSON.stringify(payload)}`);
+    }
+  } finally {
+    if (saved !== undefined) process.env.NEBI_STATE_DIR = saved;
   }
   assert.equal(gateRuns('actions-guard-files', { tool_name: 'Write', tool_input: { file_path: '/work/shop/src/app.ts' } }), false);
   assert.equal(gateRuns('actions-guard-files', { tool_name: 'Read', tool_input: { file_path: `${state}/actions-pace.json` } }), false);

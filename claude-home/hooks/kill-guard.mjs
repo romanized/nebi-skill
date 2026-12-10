@@ -16,8 +16,9 @@
 //      exact name such as Dock is fine there (not with -m, which makes it a pattern);
 //   3. a -f pattern must not match another running Claude session's command line.
 // And to kill itself:
-//   4. no `kill … -1` (every process you own);
-//   5. no kill fed by a process list filtered on a shared name (`ps | grep claude | xargs kill`).
+//   4. no `kill … -1` (every process you own), and no pkill/killall by owner with no pattern (`pkill -U 501`);
+//   5. no kill fed by a process list filtered on a shared name (`ps | grep claude | xargs kill`), when
+//      that list reaches the kill: the same pipeline, or a $( … ) in it.
 // The command is read by the shared scanner in shell-words.mjs: only the command word counts,
 // so `grep -rn pkill .` searches for a word and `echo pkill -f cat` prints one;
 // comments and heredoc bodies are data, while $( … ), backticks, `sh -c`/`eval`
@@ -29,8 +30,8 @@ import { readFileSync } from 'node:fs';
 import { isEntry } from './runtime.mjs';
 import { INTERPRETERS, MAX_DEPTH, baseName, innerScript, invocation, isCommandWord, literalPart, scan } from './shell-words.mjs';
 
-// pkill/pgrep options that take a value (macOS BSD), and killall's.
-const ARG_FLAGS = new Set(['F', 'G', 'M', 'N', 'P', 'U', 'c', 'g', 'j', 't', 'u']);
+// pkill/pgrep options that take a value (macOS BSD; -d is pgrep's delimiter, -s a session id), and killall's.
+const ARG_FLAGS = new Set(['F', 'G', 'M', 'N', 'P', 'U', 'c', 'd', 'g', 'j', 's', 't', 'u']);
 const KILLALL_ARG_FLAGS = new Set(['c', 't', 'u']);
 // Names many unrelated processes share: every Claude session, its MCP servers, the browser, the terminal.
 const SHARED = ['claude', 'claude code', 'node', 'bun', 'npm', 'npx', 'python', 'python3', 'zsh', 'bash', 'sh',
@@ -42,11 +43,14 @@ const isSharedPrefix = (text) => text.length >= 4 && SHARED.some((name) => name.
 const SHELL_OUT = /\b(exec\w*|system|spawn\w*|popen\w*)\b|subprocess|do shell script|`|%x/i;
 // Options that already narrow a pkill to one parent, process group, session or terminal.
 const NARROWING_FLAGS = ['P', 'g', 's', 't'];
+// Options that pick processes by owner: with no pattern and nothing narrower, that is every process the user owns.
+const OWNER_FLAGS = ['U', 'u', 'G'];
 
 /** The options, patterns and (killall -c) extra names of a pkill/killall/pgrep argument list. */
 function readArgs(args, name) {
   const valueFlags = name === 'killall' ? KILLALL_ARG_FLAGS : ARG_FLAGS;
   const flags = new Set();
+  const values = {};
   const named = [];
   let i = 0;
   let afterDashDash = false;
@@ -60,9 +64,10 @@ function readArgs(args, name) {
     for (const c of at < 0 ? letters : letters.slice(0, at + 1)) flags.add(c);
     if (at < 0) continue;
     const value = at === letters.length - 1 ? args[++i] : letters.slice(at + 1); // the next token, or attached
+    if (value !== undefined) values[letters[at]] = value;
     if (name === 'killall' && letters[at] === 'c' && value) named.push(value); // -c <name> is a name to match
   }
-  return { flags, patterns: args.slice(i), named, afterDashDash };
+  return { flags, values, patterns: args.slice(i), named, afterDashDash };
 }
 
 // A pattern is read as plain words: anchors, wildcards and quotes do not make it specific, and each
@@ -74,9 +79,15 @@ const expands = (pattern) => literalPart(pattern) !== pattern;
 
 /** Why this pkill/killall/pgrep argument list is dangerous, or null when it is fine. */
 export function problemWith(args, name = 'pkill') {
-  const { flags, patterns: listed, named, afterDashDash } = readArgs(args, name);
+  const { flags, values, patterns: listed, named, afterDashDash } = readArgs(args, name);
   const patterns = [...listed, ...named];
-  if (patterns.length === 0) return null;
+  if (patterns.length === 0) {
+    // `pkill -U 501`, `killall -u nebi`: no pattern, so every process that user owns matches.
+    const owner = OWNER_FLAGS.find((flag) => values[flag] !== undefined && (name !== 'killall' || flag === 'u'));
+    if (owner === undefined || NARROWING_FLAGS.some((flag) => values[flag] !== undefined)) return null;
+    const whose = owner === 'G' ? 'in that group' : 'that user owns';
+    return `"-${owner} ${values[owner]}" with no pattern kills every process ${whose}: for your own user that is every process you own, every Claude session, the browser and the terminal included. Kill the exact PID you started (kill <pid>), or add a long, specific pattern such as the script's full path.`;
+  }
   if (!afterDashDash) {
     const late = listed.slice(1).find((t) => t.startsWith('-') && t !== '-');
     if (late) {
@@ -179,19 +190,62 @@ function sharedFilter(words) {
   return terms.flatMap((term) => pieces(term.replace(/\[(\w)\]/g, '$1'))).find(isShared);
 }
 
-/** Why a kill fed by a filtered process list is dangerous (`ps aux | grep claude | xargs kill`), or null. */
-function fedKillProblem(cmds) {
-  if (!cmds.some((words) => invocation(words).name === 'ps')) return null;
-  // A kill with only literal PIDs kills exactly those; anything else takes its PIDs from the list.
-  const isFed = cmds.some((words) => {
-    const { name, args } = invocation(words);
-    const pids = args.filter((a) => !a.startsWith('-'));
-    return name === 'kill' && (pids.length === 0 || pids.some((pid) => !/^\d+$/.test(pid)));
-  });
-  if (!isFed) return null;
-  const shared = cmds.map(sharedFilter).find((name) => name !== undefined);
-  if (shared === undefined) return null;
-  return `the process list is filtered on "${shared}", a name every Claude session, its MCP servers or the browser runs under, so this kills all of them. Kill the exact PID you started (kill <pid>), or filter on something only your process has, such as the script's full path.`;
+// Loop words that keep a pipeline going until their `done`: `ps … | while read p; do kill $p; done`.
+const LOOPS = new Set(['while', 'until', 'for', 'select']);
+
+/** The commands of one nesting level: those not inside another command's $( … ) in the same list. */
+const ownLevel = (list) => {
+  const deeper = new Set(list.flatMap((words) => words.inner ?? []));
+  return list.filter((words) => !deeper.has(words));
+};
+
+/** One level's commands split into pipelines; a loop piped into keeps going until its `done`. */
+function pipelines(list) {
+  const out = [];
+  let loops = 0;
+  for (const words of list) {
+    const joins = loops > 0 || words.sep === '|' || words.sep === '|&';
+    if (joins && out.length) out.at(-1).push(words);
+    else out.push([words]);
+    if (LOOPS.has(words[0])) loops++;
+    if (words[0] === 'done' && loops > 0) loops--;
+  }
+  return out;
+}
+
+/** A kill whose PIDs are not all literal numbers: it takes them from somewhere. */
+const isFedKill = (words) => {
+  const { name, args } = invocation(words);
+  const pids = args.filter((a) => !a.startsWith('-'));
+  return name === 'kill' && (pids.length === 0 || pids.some((pid) => !/^\d+$/.test(pid)));
+};
+
+/** The shared name a pipeline that lists processes with ps filters on, or undefined. */
+const sharedList = (pipeline) => (pipeline.some((words) => invocation(words).name === 'ps')
+  ? pipeline.map(sharedFilter).find((name) => name !== undefined)
+  : undefined);
+
+/**
+ * Why a kill fed by a filtered process list is dangerous (`ps aux | grep claude | xargs kill`), or null.
+ * Only a list that reaches the kill counts: the same pipeline, or a ps pipeline inside a $( … ) or
+ * <( … ) of that pipeline, such as the kill's own. `lsof -ti:3000 | xargs kill; ps aux | grep node` only looks at the list afterwards.
+ */
+function fedKillProblem(cmds, depth = 0) {
+  if (depth > MAX_DEPTH) return null;
+  for (const pipeline of pipelines(ownLevel(cmds))) {
+    const kills = pipeline.filter(isFedKill);
+    // The list can also come in through a substitution: `kill $(ps … | grep node)`, `done < <(ps … | grep node)`.
+    const fed = () => pipeline.flatMap((words) => pipelines(ownLevel(words.inner ?? []))).map(sharedList).find((name) => name !== undefined);
+    const shared = kills.length === 0 ? undefined : sharedList(pipeline) ?? fed();
+    if (shared !== undefined) {
+      return `the process list is filtered on "${shared}", a name every Claude session, its MCP servers or the browser runs under, so this kills all of them. Kill the exact PID you started (kill <pid>), or filter on something only your process has, such as the script's full path.`;
+    }
+    for (const words of pipeline) {
+      const inner = words.inner?.length ? fedKillProblem(words.inner, depth + 1) : null;
+      if (inner) return inner;
+    }
+  }
+  return null;
 }
 
 /** First dangerous pkill/killall/kill (or pgrep feeding kill) in a shell command, or null. `lookup` lists the running processes; without it rule 3 is skipped. */
@@ -237,7 +291,7 @@ export function mayKill(command) {
   // Quotes and escapes can split the name (`p'kill'`), so the gate tests a stripped copy;
   // osascript is gated too because `quit app "…"` kills without naming pkill.
   const bare = command.replace(/['"\\]/g, '');
-  return /\b(pkill|pgrep|killall|osascript)\b/.test(bare) || (/\bkill\b/.test(bare) && /\bps\b|\s-1(\s|$)/.test(bare));
+  return /\b(pkill|pgrep|killall|osascript)\b/.test(bare) || (/\bkill\b/.test(bare) && /\bps\b|\s-1(?![\w.])/.test(bare));
 }
 
 function main() {

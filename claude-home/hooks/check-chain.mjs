@@ -8,6 +8,9 @@
 // joined by ";", a new line, "&" or "||", or behind a runner piped into tail/grep with no pipefail.
 // `check && git push`, a plain `npm test | tail`, `cd x; git merge` and `git fetch; git merge` pass,
 // and so does anything that reads the status itself ($?, PIPESTATUS, `|| exit`, `set -e`, `if check; then`).
+// Only a pipe straight after the check masks it; a pipe further on (`check && git diff | tail && git push`)
+// and the `;` inside a group the gated path enters (`check && { git commit; git push; }`) do not.
+// When a `{ … }` or `( … )` group is in the command, an ungated git step gets a note, never a deny.
 // Quoted text and heredoc bodies stay data, so a commit message that mentions tests never fires.
 import { INTERPRETERS, MAX_DEPTH, SHELLS, baseName, gitCommand, innerScript, invocation, scan } from './shell-words.mjs';
 
@@ -76,6 +79,28 @@ function stepIn(words) {
   return null;
 }
 
+const leading = (words, word) => {
+  let n = 0;
+  while (n < words.length && words[n] === word) n++;
+  return n;
+};
+
+/**
+ * The group depth of each command and of the separator before it, counting `{ … }` and `( … )`.
+ * { depth, sepDepth, closesGroup } per command; closesGroup marks a command that is only `}`.
+ */
+function depths(cmds) {
+  let depth = 0;
+  return cmds.map((words) => {
+    const sepDepth = depth;
+    const shut = leading(words, '}');
+    depth = Math.max(0, depth - shut) + (words.opens ?? 0) + leading(words.slice(shut), '{');
+    const at = depth;
+    depth = Math.max(0, depth - (words.closes ?? 0));
+    return { depth: at, sepDepth, closesGroup: shut > 0 && shut === words.length };
+  });
+}
+
 const isSet = (words, option) => {
   const { name, args } = invocation(words);
   const text = args.join(' ').toLowerCase().replace(/_/g, '');
@@ -88,7 +113,7 @@ const isSet = (words, option) => {
  * How the step at `to` is left ungated by the check at `from`, or null when the check's exit gates it.
  * Returns { why, gated }: one sentence on the cause and the same line written so the check does gate.
  */
-function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit }) {
+function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit, levels }) {
   const step = short(body(cmds[to]));
   if (isHidden) {
     return {
@@ -117,7 +142,17 @@ function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit }
   const between = cmds.slice(last + 1, to + 1);
   // `check || exit 1; git push` and `check || return` stop on failure: the author reads the status.
   if (between.some((words) => /^(exit|return)$/.test(invocation(body(words)).name))) return null;
-  const broken = between.find((words) => words.sep !== '&&' && !(hasErrexit && (words.sep === ';' || words.sep === '\n')));
+  // Only a `;`, new line, `||` or `&` on the way from the check to the step breaks the gate; a pipe
+  // does not, and neither does a separator inside a group the gated path enters
+  // (`npm test && { git add -A; git push; }`) or the `;` that ends a group (`{ npm test; } && git push`).
+  let lowest = levels[last].depth;
+  const broken = between.find((words, at) => {
+    const { sepDepth, closesGroup } = levels[last + 1 + at];
+    lowest = Math.min(lowest, sepDepth);
+    if (sepDepth > lowest || words.sep === '&&' || /^\|&?$/.test(words.sep)) return false;
+    if (closesGroup && (words.sep === ';' || words.sep === '\n')) return false;
+    return !(hasErrexit && (words.sep === ';' || words.sep === '\n'));
+  });
   if (isMasked) {
     return {
       why: `"${check}" is piped into "${pipedInto}", and without pipefail the pipe's exit code is that last command's, not the check's.`,
@@ -150,6 +185,9 @@ export function chainedCheck(command, depth = 0) {
   const all = scan(command).cmds;
   const cmds = all.filter((words) => !words.nested);
   const flags = { hasPipefail: all.some((words) => isSet(words, 'pipefail')), hasErrexit: all.some((words) => isSet(words, 'e')) };
+  const levels = depths(cmds);
+  // With a `{ … }` or `( … )` group in play the reading can be off, so a git step there gets a note, not a deny.
+  const hasGroup = levels.some(({ depth }) => depth > 0);
   let note = null;
   for (const [from, words] of cmds.entries()) {
     // A check inside $( … ) counts for the command that holds it: `out=$(npm test | tail -3); git push`.
@@ -164,8 +202,13 @@ export function chainedCheck(command, depth = 0) {
     for (let to = from + 1; to < cmds.length; to++) {
       const step = stepIn(cmds[to]);
       if (!step) continue;
-      const found = gap(cmds, from, to, { ...flags, check: label, reads: check.reads, isHidden });
+      const found = gap(cmds, from, to, { ...flags, levels, check: label, reads: check.reads, isHidden });
       if (!found) continue;
+      if (!step.isCommit && hasGroup) {
+        note ??= `Note: "${step.label}" may run here whatever the check says: ${found.why} `
+          + `Read the check's real result before you trust the git step. If it did run ungated, gate it next time: \`${found.gated}\`.`;
+        continue;
+      }
       if (!step.isCommit) {
         return {
           deny: `Blocked: "${step.label}" would run here whatever the check says: ${found.why} `

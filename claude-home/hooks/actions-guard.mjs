@@ -13,8 +13,9 @@
 //        --break-glass <owner/repo>, run in a terminal (it refuses a shell without one, which is what
 //        an agent gets). When GitHub does not say whether the repo is public, STOP denies with "retry".
 // Whatever the verdict, an agent command that runs the break-glass, or writes one of the guard's
-// state files (break-glass, pace, repo visibility) by shell or by file tool, is denied. Reading
-// them, or searching for the flag's name, is not.
+// state files (break-glass, pace, repo visibility) by shell or by file tool, is denied; `bash -c`
+// and eval strings count. Reading them, or printing or searching for the flag's name, is not, and
+// a pace or visibility fixture in a folder only known at run time ("$d/actions-pace.json") passes.
 // It also carries the chained-check rule from check-chain.mjs: a git merge, git push or gh pr merge
 // that runs in one command with a test or CI run whose result nothing reads is denied; a git commit
 // in that shape only gets a note.
@@ -97,8 +98,13 @@ export function ciCommand(command, baseCwd, depth = 0) {
 // ---------------------------------------------------------------- the guard's own state files
 
 const STATE_FILE = /^actions-(break-glass|pace|repo-visibility)\.json/;
+const BREAK_GLASS_FILE = /^actions-break-glass\.json/;
+const FLAG = /^--break-glass(?:=|$)/;
 // Tools that only search for or show text: naming the flag there runs nothing.
 const SEARCH_TOOLS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack']);
+const PRINTERS = new Set(['echo', 'printf']);
+const GIT_READS = new Set(['log', 'show', 'grep', 'diff', 'blame', 'shortlog', 'rev-list', 'reflog']);
+const FIND_RUNS = new Set(['-exec', '-execdir', '-ok', '-okdir']);
 // Commands that write or remove every file they are given, and ones that write only the last.
 const WRITES_ALL = new Set(['tee', 'mv', 'rm', 'unlink', 'touch', 'truncate', 'shred']);
 const WRITES_LAST = new Set(['cp', 'ln', 'install', 'rsync', 'ditto', 'mv']);
@@ -110,40 +116,72 @@ const sameDir = (a, b) => {
 const inStateDir = (dir, cwd) => sameDir(path.resolve(cwd || '.', expandHome(dir) || '.'), stateDir());
 
 /**
- * True when a path names one of the guard's state files in the real state folder. In a shell word the
- * folder may only be known when the shell runs it (a variable, a glob): then the name alone decides.
+ * Which of the guard's state files a path names in the real state folder: 'break-glass', 'state'
+ * (pace or repo visibility), or null. In a shell word the folder may only be known when the shell runs
+ * it (a variable, a glob): then the break-glass name alone decides, while a pace or visibility file
+ * counts only when its folder is literally the state folder, so a fixture in "$d/" passes.
  */
-function isStateFile(word, cwd, { isShellWord = false } = {}) {
-  if (typeof word !== 'string' || (isShellWord && /\s/.test(word))) return false;
+function stateFileKind(word, cwd, { isShellWord = false } = {}) {
+  if (typeof word !== 'string' || (isShellWord && /\s/.test(word))) return null;
   const name = path.basename(word);
-  if (!STATE_FILE.test(name)) return false;
+  if (!STATE_FILE.test(name)) return null;
+  const kind = BREAK_GLASS_FILE.test(name) ? 'break-glass' : 'state';
   const dir = expandHome(word).slice(0, -name.length);
-  if (isShellWord && /[$`*?]/.test(dir)) return true;
-  return inStateDir(dir, cwd);
+  if (isShellWord && /[$`*?]/.test(dir)) return kind === 'break-glass' ? kind : null;
+  return inStateDir(dir, cwd) ? kind : null;
+}
+
+/** True when these words run the break-glass flag; printing or searching for it runs nothing. */
+function runsFlag(words) {
+  if (!words.some((w) => FLAG.test(w))) return false;
+  const { name, args } = invocation(words);
+  if (SEARCH_TOOLS.has(name) || PRINTERS.has(name)) return false;
+  if (name === 'git') return !GIT_READS.has(gitCommand(args).sub);
+  if (name !== 'find') return true;
+  // Only what find runs can run the flag: `-exec grep -l -- --break-glass {} +` searches.
+  for (let i = 0; i < args.length; i++) {
+    if (!FIND_RUNS.has(args[i])) continue;
+    const end = args.findIndex((a, at) => at > i && (a === ';' || a === '+'));
+    const part = args.slice(i + 1, end < 0 ? args.length : end);
+    if (runsFlag(part)) return true;
+    i = end < 0 ? args.length : end;
+  }
+  return false;
 }
 
 /**
- * Runs the break-glass flag, or writes one of the guard's state files. Prose (a quoted note, a commit
- * message, a heredoc body), a search for the flag's name and a read of the files all pass.
+ * What a command does to the CI break-glass: 'break-glass' when it runs the flag or writes the
+ * break-glass file, 'state' when it writes the pace or visibility file, false otherwise. Prose (a quoted
+ * note, a commit message, a heredoc body), a search or print of the flag's name and a read of the files
+ * all pass. `bash -c`, `sh -c` and eval strings are read as commands too.
  */
-export function touchesBreakGlass(command, baseCwd) {
+export function touchesBreakGlass(command, baseCwd, depth = 0) {
   let cwd = baseCwd;
-  const isState = (word) => isStateFile(word, cwd, { isShellWord: true });
+  const kindOf = (word) => stateFileKind(word, cwd, { isShellWord: true });
   for (const words of scan(command).cmds) {
     const { name, args } = invocation(words);
     if (name === 'cd') { if (args[0]) cwd = path.resolve(cwd || '.', expandHome(args[0])); continue; }
-    const isSearch = SEARCH_TOOLS.has(name) || (name === 'git' && gitCommand(args).sub === 'grep');
-    if (!isSearch && words.some((w) => /^--break-glass(?:=|$)/.test(w))) return true;
-    if (words.writes.some(isState)) return true;
+    if (runsFlag(words)) return 'break-glass';
     const files = args.filter((a) => !a.startsWith('-'));
-    if (WRITES_ALL.has(name) && files.some(isState)) return true;
+    const written = [...words.writes];
+    if (WRITES_ALL.has(name)) written.push(...files);
     if (WRITES_LAST.has(name) && files.length > 1) {
       const target = files.at(-1);
+      written.push(target);
       // `cp x <state dir>/` writes x's own name there.
-      if (isState(target) || (inStateDir(target, cwd) && files.slice(0, -1).some((f) => STATE_FILE.test(path.basename(f))))) return true;
+      if (inStateDir(target, cwd)) {
+        const copied = files.slice(0, -1).map((f) => path.basename(f)).filter((f) => STATE_FILE.test(f));
+        if (copied.length) return copied.some((f) => BREAK_GLASS_FILE.test(f)) ? 'break-glass' : 'state';
+      }
     }
-    if (/^(sed|perl)$/.test(name) && args.some((a) => /^-[A-Za-z]*i/.test(a)) && files.some(isState)) return true;
-    if (name === 'dd' && args.some((a) => a.startsWith('of=') && isState(a.slice(3)))) return true;
+    if (/^(sed|perl)$/.test(name) && args.some((a) => /^-[A-Za-z]*i/.test(a))) written.push(...files);
+    if (name === 'dd') written.push(...args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3)));
+    const kinds = written.map(kindOf);
+    if (kinds.includes('break-glass')) return 'break-glass';
+    if (kinds.includes('state')) return 'state';
+    const inner = depth < MAX_DEPTH && !INTERPRETERS.has(name) ? innerScript(name, args) : null;
+    const found = inner === null ? false : touchesBreakGlass(inner, cwd, depth + 1);
+    if (found) return found;
   }
   return false;
 }
@@ -219,6 +257,9 @@ const note = (text) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', add
 const BREAK_GLASS_DENY = 'Blocked: only Nebi opens the CI break-glass, by running actions-budget.mjs --break-glass in a terminal. '
   + 'Do not run it, write the guard\'s state files (break-glass, pace, repo visibility), or look for another way around the CI budget. '
   + 'Report that the push is waiting on it.';
+const STATE_DENY = 'Blocked: actions-pace.json and actions-repo-visibility.json in ~/.agents/nebi/state are written only by actions-budget.mjs '
+  + 'and this guard, so the CI verdict stays honest. Read them freely; do not edit, copy over or remove them. '
+  + 'For a test fixture, write to a temp folder (d=$(mktemp -d)) and point NEBI_STATE_DIR at it.';
 
 function facts(p, ageMin) {
   return `GitHub Actions minutes this month: ${p.used} of ${p.quota} used (pace line ${p.paceLine}, ${p.reserve} kept in reserve), `
@@ -234,12 +275,14 @@ function decideOrThrow(input, deps) {
   const cwd = input?.tool_input?.cwd ?? input?.cwd ?? process.cwd();
   if (FILE_TOOLS.has(input?.tool_name)) {
     const file = input?.tool_input?.file_path ?? input?.tool_input?.notebook_path;
-    return isStateFile(file, cwd) ? deny(BREAK_GLASS_DENY) : null;
+    const kind = stateFileKind(file, cwd);
+    return kind ? deny(kind === 'break-glass' ? BREAK_GLASS_DENY : STATE_DENY) : null;
   }
   if (input?.tool_name !== 'Bash') return null;
   const command = input?.tool_input?.command;
   if (typeof command !== 'string' || !/\b(git|gh)\b|break-glass|actions-(pace|repo-visibility)/.test(command)) return null;
-  if (touchesBreakGlass(command, cwd)) return deny(BREAK_GLASS_DENY);
+  const touched = touchesBreakGlass(command, cwd);
+  if (touched) return deny(touched === 'break-glass' ? BREAK_GLASS_DENY : STATE_DENY);
 
   let chain = null;
   try { chain = chainedCheck(command); } catch { /* the budget check still runs */ }
@@ -273,7 +316,8 @@ function budgetDecision(command, cwd, deps) {
     if (pace.verdict !== 'STOP' || deps.breakGlass(slug, now)) return null;
     return deny(`Blocked: ${hit.kind} on ${slug} starts CI if the repo is private, and GitHub did not answer whether it is. ${facts(pace, ageMin)} `
       + `The month's CI allowance is spent or far ahead of pace, so this waits until that is known: public repos pass. `
-      + `Retry in a minute; if it still fails, check \`gh auth status\` and report that the push is waiting on it.`);
+      + `Retry in a minute; if it still fails, check \`gh auth status\` and report that the push is waiting on it. `
+      + `Nebi can allow pushes to ${slug} for today by running \`node ~/.claude/nebi/actions-budget.mjs --break-glass ${slug}\` in a terminal.`);
   }
   const base = `${hit.kind} on private repo ${slug} starts CI. ${facts(pace, ageMin)}`;
   if (pace.verdict === 'SLOW') {

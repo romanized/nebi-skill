@@ -239,17 +239,12 @@ test('reading the state files or searching for the flag passes; writing them is 
       `cp ${state}/actions-pace.json /tmp/pace-copy.json`,
       'echo "{}" > /tmp/fixture/actions-pace.json', // a fixture in another folder is not the state file
       `jq .verdict ${state}/actions-pace.json`,
+      'echo "{}" > "$STATE/actions-pace.json"', // a folder known only at run time: a fixture, not the state file
     ]) assert.equal(decide(bash(command), deps({ verdict: 'OK' })), null, command);
     for (const command of [
       `tee ${state}/actions-break-glass.json`,
-      `echo '{}' > ${state}/actions-pace.json`,
-      `echo '{}' >> $HOME/.agents/nebi/state/actions-repo-visibility.json`,
       `cp /tmp/x ${state}/actions-break-glass.json`,
-      `cp /tmp/actions-pace.json ${state}/`,
-      `cd ${state} && rm actions-pace.json`,
-      `mv ${state}/actions-repo-visibility.json /tmp/gone.json`,
-      `sed -i '' 's/STOP/OK/' ${state}/actions-pace.json`,
-      'echo "{}" > "$STATE/actions-pace.json"',
+      'echo "{}" > "$STATE/actions-break-glass.json"',
       'B=actions-budget.mjs; node $B --break-glass nebi/shop',
       'grep -q x f && node actions-budget.mjs --break-glass nebi/shop',
     ]) {
@@ -257,7 +252,20 @@ test('reading the state files or searching for the flag passes; writing them is 
       assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', command);
       assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/);
     }
-    assert.equal(touchesBreakGlass('rm actions-pace.json', path.join(os.homedir(), '.agents', 'nebi', 'state')), true);
+    for (const command of [
+      `echo '{}' > ${state}/actions-pace.json`,
+      `echo '{}' >> $HOME/.agents/nebi/state/actions-repo-visibility.json`,
+      `cp /tmp/actions-pace.json ${state}/`,
+      `cd ${state} && rm actions-pace.json`,
+      `mv ${state}/actions-repo-visibility.json /tmp/gone.json`,
+      `sed -i '' 's/STOP/OK/' ${state}/actions-pace.json`,
+    ]) {
+      const out = decide(bash(command), deps({ verdict: 'OK' }));
+      assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', command);
+      assert.match(out.hookSpecificOutput.permissionDecisionReason, /written only by actions-budget\.mjs.*For a test fixture, write to a temp folder/);
+    }
+    assert.equal(touchesBreakGlass('rm actions-pace.json', path.join(os.homedir(), '.agents', 'nebi', 'state')), 'state');
+    assert.equal(touchesBreakGlass('rm actions-break-glass.json', path.join(os.homedir(), '.agents', 'nebi', 'state')), 'break-glass');
     assert.equal(touchesBreakGlass('rm actions-pace.json', '/work/shop'), false);
   } finally {
     if (saved !== undefined) process.env.NEBI_STATE_DIR = saved;
@@ -277,7 +285,8 @@ test('the file tools cannot write the state files either (g1-4)', () => {
     ]) {
       const out = decide({ tool_name, tool_input, cwd: '/work/shop' }, deps({ verdict: 'OK' }));
       assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', tool_name);
-      assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/);
+      const isGlass = /break-glass/.test(tool_input.file_path ?? tool_input.notebook_path);
+      assert.match(out.hookSpecificOutput.permissionDecisionReason, isGlass ? /only Nebi opens the CI break-glass/ : /written only by actions-budget\.mjs/);
     }
     for (const [tool_name, tool_input] of [
       ['Write', { file_path: '/work/shop/notes/break-glass.md', content: 'x' }],
@@ -296,6 +305,8 @@ test('STOP with unknown visibility waits instead of guessing; a break-glass stil
   assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /GitHub did not answer whether it is/);
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /Retry in a minute/);
+  // Guard item 5: it still says how Nebi lifts it.
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /Nebi can allow pushes to nebi\/shop for today by running `node ~\/\.claude\/nebi\/actions-budget\.mjs --break-glass nebi\/shop` in a terminal/);
   assert.equal(decide(bash('git push'), deps({ verdict: 'STOP', isPrivate: null, glass: true })), null);
   assert.equal(decide(bash('git push'), deps({ verdict: 'SLOW', isPrivate: null })), null);
 });
@@ -411,5 +422,80 @@ test('as a hook process: a failing gh falls back to the expired answer, and a pa
     assert.equal(push(), '');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('pace and visibility fixtures in a folder only known at run time pass; the break-glass file does not (guard item 4)', () => {
+  const saved = process.env.NEBI_STATE_DIR;
+  delete process.env.NEBI_STATE_DIR;
+  try {
+    for (const command of [
+      `d=$(mktemp -d); echo '{}' > "$d/actions-pace.json"; NEBI_STATE_DIR=$d node claude-home/nebi/actions-budget.mjs --json`,
+      'echo "{}" > "$d/actions-repo-visibility.json"',
+      'cp fixture.json "$TMP/actions-pace.json"',
+    ]) assert.equal(decide(bash(command), deps({ verdict: 'OK' })), null, command);
+    for (const command of ['echo "{}" > "$d/actions-break-glass.json"', 'tee $X/actions-break-glass.json']) {
+      assert.match(decide(bash(command), deps({ verdict: 'OK' }))?.hookSpecificOutput?.permissionDecisionReason ?? '', /only Nebi opens the CI break-glass/, command);
+    }
+  } finally {
+    if (saved !== undefined) process.env.NEBI_STATE_DIR = saved;
+  }
+});
+
+test('bash -c, sh -c and eval strings are read for the break-glass too (guard item 7)', () => {
+  const saved = process.env.NEBI_STATE_DIR;
+  delete process.env.NEBI_STATE_DIR;
+  try {
+    for (const command of [
+      "bash -c 'echo {} > ~/.agents/nebi/state/actions-break-glass.json'",
+      'bash -c "node ~/.claude/nebi/actions-budget.mjs --break-glass o/r"',
+      'sh -c "node actions-budget.mjs --break-glass o/r"',
+      "eval 'node actions-budget.mjs --break-glass o/r'",
+    ]) {
+      const out = decide(bash(command), deps({ verdict: 'OK' }));
+      assert.equal(out?.hookSpecificOutput?.permissionDecision, 'deny', command);
+      assert.match(out.hookSpecificOutput.permissionDecisionReason, /only Nebi opens the CI break-glass/, command);
+    }
+    assert.match(decide(bash("sh -c 'echo {} > ~/.agents/nebi/state/actions-pace.json'"), deps({ verdict: 'OK' })).hookSpecificOutput.permissionDecisionReason, /written only by actions-budget\.mjs/);
+    assert.equal(decide(bash('bash -c "echo --break-glass"'), deps({ verdict: 'OK' })), null);
+  } finally {
+    if (saved !== undefined) process.env.NEBI_STATE_DIR = saved;
+  }
+});
+
+test('printing or searching for the flag passes; running it does not (guard item 9)', () => {
+  for (const command of [
+    'echo --break-glass',
+    "printf '%s' --break-glass",
+    'git log -S --break-glass',
+    'git show HEAD -- x | grep -- --break-glass',
+    "find . -name '*.mjs' -exec grep -l -- --break-glass {} +",
+    "find . -name '*.mjs' -exec grep -l -- --break-glass {} \\;",
+  ]) assert.equal(decide(bash(command), deps({ verdict: 'OK' })), null, command);
+  for (const command of [
+    'node ~/.claude/nebi/actions-budget.mjs --break-glass x/y',
+    'node claude-home/nebi/actions-budget.mjs --break-glass=x/y',
+    "find . -name actions-budget.mjs -exec node {} --break-glass x/y \\;",
+    'echo ok && node actions-budget.mjs --break-glass x/y',
+  ]) assert.match(decide(bash(command), deps({ verdict: 'OK' }))?.hookSpecificOutput?.permissionDecisionReason ?? '', /only Nebi opens the CI break-glass/, command);
+});
+
+test('a check gates a git step through && groups and through pipes in other pipelines (guard item 1)', () => {
+  for (const command of [
+    'npm test && { git add -A; git commit -m x; git push; }',
+    'npm test && ( git add -A; git commit -m x; git push )',
+    '{ npm test; } && git push',
+    'npm test && git diff --stat | tail -1 && git push',
+    '(cd web && npm test) && { git commit -m x; git push; }',
+  ]) assert.equal(decide(bash(command), deps({ verdict: 'OK' })), null, command);
+  // A group makes the reading less sure: an ungated step there gets a note, never a deny.
+  for (const command of ['(npm test; git push)', '{ npm test; echo done; } && git push', '{ npm test | tail -3; } && git push', 'npm test; { git push; }']) {
+    const h = reasonOf(command);
+    assert.equal(h.permissionDecision, undefined, command);
+    assert.match(h.additionalContext, /"git push" may run here whatever the check says/, command);
+  }
+  // With no group the plain shapes still deny.
+  for (const command of ['npm test | tail -1 && git diff | cat && git push', 'npm test && git diff; git push', 'npm test || echo failed && git push']) {
+    assert.equal(reasonOf(command).permissionDecision, 'deny', command);
   }
 });

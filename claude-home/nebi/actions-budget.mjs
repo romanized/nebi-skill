@@ -19,7 +19,7 @@
 // (quota - reserve) x elapsed fraction of the month (UTC days, today counted). OK while used is
 // at or under the line, SLOW above it, STOP at the reserve or beyond 1.5x the line.
 // The verdict is cached in ~/.agents/nebi/state/actions-pace.json so hooks never wait on GitHub.
-// Only a whole-account measurement is cached: a --repo, --used or bad-number run never touches it.
+// Only a default run is cached: --repo, --used, --quota, --now, --owner or a bad number never touch it.
 //
 // Exact figures need the `user` scope (gh auth refresh -h github.com -s user); without it the
 // script estimates from job timings and caches finished runs, so a second run only fetches new ones.
@@ -375,8 +375,9 @@ async function main() {
     return 0;
   }
 
-  // The cache holds the whole account's verdict, which actions-guard trusts: one repo's figure is neither read from it nor written to it.
-  const isWholeAccount = forced === null && !has('--repo');
+  // The cache holds the verdict actions-guard trusts: the signed-in account, measured now, against the plan quota.
+  // Only a default run reads or writes it; one repo, another owner, a given figure, quota or clock never do.
+  const isWholeAccount = ['--repo', '--used', '--quota', '--now', '--owner'].every((flag) => !has(flag));
   const wantsCache = (has('--brief') || has('--json') || has('--check')) && !has('--refresh') && isWholeAccount;
   let rec = wantsCache ? readPaceCache(now, quota) : null;
   if (!rec) {

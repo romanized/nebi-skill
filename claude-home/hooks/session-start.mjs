@@ -74,16 +74,16 @@ async function libraryLines(project) {
   }
 }
 
-/**
- * Lines for sessions in the harness repo itself (nebi-skill, any worktree): deploy drift and
- * failure-log classes that keep recurring (failure-lint.mjs).
- * Other projects return before any import or git call, so they pay nothing.
- */
 // Other active tasks are listed only when touched in the last 30 days: older ones are
 // usually forgotten, and each line costs every session in the project.
 const RECENT_TASK_MS = 30 * 86_400_000;
 const recent = (task) => Date.parse(task.updatedAt) >= Date.now() - RECENT_TASK_MS;
 
+/**
+ * Lines for sessions in the harness repo itself (nebi-skill, any worktree): deploy drift and
+ * failure-log classes that keep recurring (failure-lint.mjs).
+ * Other projects return before any import or git call, so they pay nothing.
+ */
 async function harnessRepoLines(project) {
   if (HARNESS !== 'claude' || project.name !== 'nebi-skill') return [];
   const lines = [];
