@@ -136,6 +136,8 @@ const NON_SKILL_FILES = [
   'hooks/workflow-lint.mjs',
   // Tells the lead when a sub-agent ran on another model than it asked for (Claude only).
   'hooks/model-receipt.mjs',
+  // Names the claude.ai login that owns a just-published artifact (Claude only).
+  'hooks/artifact-account.mjs',
   // hookc gate triggers: each entry is a superset of its hook's own first test (hookc, pinned in upstreams.json).
   'hookc.toml',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
@@ -785,6 +787,12 @@ function mergeHooks(existingHooks) {
     hooks.PostToolUse,
     'hooks/model-receipt.mjs',
     buildNodeHookGroup('hooks/model-receipt.mjs', 10, 'Agent|Task|Workflow'),
+  );
+  // Artifact account: a new artifact opens only for the login that published it; name that login.
+  hooks.PostToolUse = mergeHookEvent(
+    hooks.PostToolUse,
+    'hooks/artifact-account.mjs',
+    buildNodeHookGroup('hooks/artifact-account.mjs', 5, 'mcp__claude-artifacts__publish_files|mcp__claude-artifacts__publish_version|mcp__claude-artifacts__edit_version|mcp__claude-artifacts__create_from_type'),
   );
   hooks.PostToolUseFailure = mergeHookEvent(
     hooks.PostToolUseFailure,
