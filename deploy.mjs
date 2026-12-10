@@ -166,6 +166,7 @@ const NON_SKILL_FILES = [
   'nebi/effort-trial.mjs',
   'nebi/deploy-stamp.mjs',
   'nebi/failure-lint.mjs',
+  'nebi/media-models.mjs',
   'nebi/memory-lint.mjs',
   ...SHARED_RUNTIME_FILES,
   'agents/nebi-scout.md',
