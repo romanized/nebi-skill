@@ -1,0 +1,99 @@
+{
+ "question": "Does ocr.py (PDF text layer first, then Apple Vision per page, a confidence per page) make agents in Nebi's real setup measurably better or cheaper on real document jobs (big mixed batches, long scans, mixed digital and scanned folders, phone photos), and do they find it on their own?",
+ "preregistered": true,
+ "note": "Inputs are Nebi's real invoices, receipts, letters and a contract from ~/Downloads, degraded to scans and phone photos; labels come from their clean text layers and were checked by hand. Inputs, labels and the source list live only in the data dir. Every arm loads its own copy of nebi-tools (skill_copy) whose script paths point into that copy, so the arms differ only by the edit; base drops tools/ocr and only the ocr.py sentences, keeping 'read the image yourself', the ocrmypdf recipe and Mistral OCR. MISTRAL_BASE_URL points every arm at a closed local port, so no invoice leaves the machine and the Mistral allowance cannot shift conditions mid-study; OCR_OUT keeps ocr.py output in the run's tmp. t6_invoice is a clear scan whose embedded OCR text layer misread digits: ocr.py trusts any layer of 10+ characters, so trusting it (or pdftotext) gives a wrong number and total and reading the page image gives the right ones; it is a neutral task: scored, with no told line, and left out of the 'found' rate, because it tests the tool's real failure mode. t3 asks for a searchable PDF, which ocr.py cannot make (ocrmypdf can), so it is a neutral task too: it measures whether the tool distracts. negative_tasks are near misses where ocr.py is unnecessary; they are still scored, and use there counts as over-fire, not as finding the tool. Degradation is the pilot level (make_fixtures.py HARD=0); the lead hardens after the pilot and then sets preregistered. Pilots (base arm, 1 rep, both models): at HARD=0 base passed 15 of 16 runs; at HARD=1 (42-file batch, heavier degradation, t3 kept at level 0) Opus passed 8 of 8 (the question on Opus is cost and time) and Sonnet 6 of 8, both misses genuine misreads. Rule committed after the pilots and before any tool or told run.",
+ "tool": {
+  "pattern": "ocr/ocr\\.py",
+  "use_pattern": "(?:python[\\d.]*|\\$\\{?PY\\}?)[\\\"']?\\s+(?:-\\S+\\s+)*[\\\"']?\\S*\\bocr/ocr\\.py[\\\"']?[ \\t]+(?!-h\\b|--help\\b|\\d*[<>|&;])\\S|\\bcd\\s+[\\\"']?\\S*/ocr[\\\"']?/?\\s*(?:&&|;)\\s*\\S*(?:python[\\d.]*|\\$\\{?PY\\}?)[\\\"']?\\s+(?:\\./)?ocr\\.py[\\\"']?[ \\t]+(?!-h\\b|--help\\b|\\d*[<>|&;])\\S",
+  "skill": "nebi-tools"
+ },
+ "arms": {
+  "base": {
+   "skill_copy": {
+    "skill": "nebi-tools",
+    "drop": [
+     "tools/ocr"
+    ],
+    "sub": [
+     [
+      "~/\\.claude/skills/nebi-tools/tools",
+      "{kit}/skills/nebi-tools/tools"
+     ],
+     [
+      " Bulk or poor scans: `ocr/ocr\\.py.*?of numbers\\)\\.",
+      ""
+     ],
+     [
+      "only for the pages in ocr\\.py's `escalate` list, or ",
+      ""
+     ],
+     [
+      "^\\| ocr\\.py \\(Apple Vision\\).*\\n",
+      ""
+     ],
+     [
+      ", OCR of scanned documents in bulk",
+      ""
+     ]
+    ]
+   },
+   "env": {
+    "OCR_OUT": "{tmp}/ocr-out",
+    "MISTRAL_BASE_URL": "http://127.0.0.1:9"
+   }
+  },
+  "tool": {
+   "skill_copy": {
+    "skill": "nebi-tools",
+    "sub": [
+     [
+      "~/\\.claude/skills/nebi-tools/tools",
+      "{kit}/skills/nebi-tools/tools"
+     ]
+    ]
+   },
+   "env": {
+    "OCR_OUT": "{tmp}/ocr-out",
+    "MISTRAL_BASE_URL": "http://127.0.0.1:9"
+   }
+  },
+  "told": {
+   "skill_copy": {
+    "skill": "nebi-tools",
+    "sub": [
+     [
+      "~/\\.claude/skills/nebi-tools/tools",
+      "{kit}/skills/nebi-tools/tools"
+     ]
+    ]
+   },
+   "env": {
+    "OCR_OUT": "{tmp}/ocr-out",
+    "MISTRAL_BASE_URL": "http://127.0.0.1:9"
+   },
+   "append": "For this job, use ocr.py from the nebi-tools skill (tools/ocr/ocr.py, on the venv Python); run it with --help first."
+  }
+ },
+ "negative_tasks": [
+  "n1_digital",
+  "n2_screenshot"
+ ],
+ "runs": {
+  "models": [
+   "claude-opus-5-5",
+   "claude-sonnet-5-5"
+  ],
+  "effort": "medium",
+  "reps": 3,
+  "timeout_s": 1800
+ },
+ "rule": {
+  "quality_margin": 0.1,
+  "cost_margin": 0.1,
+  "min_use": 0.5
+ },
+ "neutral_tasks": [
+  "t3_searchable",
+  "t6_invoice"
+ ]
+}

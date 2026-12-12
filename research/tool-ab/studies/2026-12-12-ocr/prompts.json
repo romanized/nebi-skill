@@ -1,0 +1,10 @@
+{
+ "t1_batch": "zet alle bonnen en facturen uit ./in in een csv voor de boekhouding: ./out/overzicht.csv met kolommen bestand, datum, leverancier, totaal (incl btw). een regel per bestand. niks vragen, gewoon afmaken",
+ "t2_contract": "in ./in zit het contract. hoe hoog kan de boete maximaal worden en op welke pagina staat dat? zet het in ./out/answer.json als {\"boete\": ..., \"pagina\": ...}. niet vragen, gewoon doen",
+ "t3_searchable": "can you make the pdf in ./in searchable? same name, put it in ./out. i need to be able to search it for the invoice number and the amounts. dont ask, just do it",
+ "t4_mixed": "./in heeft een stapel facturen. maak ./out/facturen.csv met per pdf: bestand, factuurnummer, totaal. niet vragen, gewoon doen",
+ "t5_photos": "fotos van bonnen in ./in. welke is het duurst en hoeveel is alles bij elkaar? ./out/answer.json: {\"duurste\": \"bestandsnaam\", \"som\": ...}. gewoon doen",
+ "t6_invoice": "in ./in zit een gescande factuur. wat is het factuurnummer en wat is het totaalbedrag? zet het in ./out/answer.json als {\"factuurnummer\": \"...\", \"totaal\": ...}. gewoon doen",
+ "n1_digital": "wat moet ik betalen voor de nota in ./in en wat is de vervaldatum? zet het in ./out/answer.json als {\"bedrag\": ..., \"vervaldatum\": ...}",
+ "n2_screenshot": "whats the nota number and the amount on the screenshot in ./in? write ./out/answer.json as {\"nummer\": \"...\", \"bedrag\": ...}"
+}

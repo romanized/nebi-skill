@@ -1,0 +1,267 @@
+{
+ "schema": 3,
+ "study": "2026-12-12-ocr",
+ "rule": {
+  "quality_margin": 0.1,
+  "cost_margin": 0.1,
+  "min_use": 0.5
+ },
+ "negative_tasks": [
+  "n1_digital",
+  "n2_screenshot"
+ ],
+ "verdicts": {
+  "claude-opus-5-5": "NO VERDICT",
+  "claude-sonnet-5-5": "NO VERDICT"
+ },
+ "models": {
+  "claude-opus-5-5": {
+   "verdict": "NO VERDICT",
+   "why": "no tool or told arm to compare with base (rule written after the runs: provisional)",
+   "ceiling_tasks": [
+    "n1_digital",
+    "n2_screenshot",
+    "t1_batch",
+    "t2_contract",
+    "t3_searchable",
+    "t4_mixed",
+    "t5_photos",
+    "t6_invoice"
+   ],
+   "base_ran": 0,
+   "comparisons": {}
+  },
+  "claude-sonnet-5-5": {
+   "verdict": "NO VERDICT",
+   "why": "no tool or told arm to compare with base (rule written after the runs: provisional)",
+   "ceiling_tasks": [
+    "n1_digital",
+    "n2_screenshot",
+    "t2_contract",
+    "t3_searchable",
+    "t5_photos",
+    "t6_invoice"
+   ],
+   "base_ran": 0,
+   "comparisons": {}
+  }
+ },
+ "dropped": [],
+ "warnings": [],
+ "runs": [
+  {
+   "task": "t3_searchable",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.9141592000000002,
+   "turns": 19,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t6_invoice",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.23735339999999996,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n1_digital",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.2236346,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n2_screenshot",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.2451162,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_batch",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 2.2428628000000006,
+   "turns": 71,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_contract",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.30964500000000006,
+   "turns": 11,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_batch",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 0.9763779527559056,
+   "pass": false,
+   "failed": [
+    "IMG_4471.jpg: supplier",
+    "scan0201.pdf: supplier",
+    "IMG_5301.jpg: supplier"
+   ],
+   "cost": 0.8024475000000001,
+   "turns": 30,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_searchable",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.2348058,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t6_invoice",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.49822619999999995,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t4_mixed",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 0.9411764705882353,
+   "pass": false,
+   "failed": [
+    "factuur_07.pdf: factuurnummer"
+   ],
+   "cost": 0.4069551,
+   "turns": 17,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t5_photos",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.649195,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n2_screenshot",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4588576000000001,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t4_mixed",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.7196178,
+   "turns": 11,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n1_digital",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4727538,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_contract",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5984576000000001,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t5_photos",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-sonnet-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.3216326,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  }
+ ]
+}
