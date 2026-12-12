@@ -1375,6 +1375,27 @@ function modContentDiffers(repoDir, cacheDir) {
   });
 }
 
+/** Files under an installed pack skill that no master lists: what a cut leaves behind, since deploy only copies.
+ * Runtime clutter (caches, venvs, node_modules, .DS_Store) is ignored. Reported, never deleted. */
+function leftoverSkillFiles() {
+  const owned = new Set(FILES.filter(rel => rel.startsWith('skills/')).map(rel => path.join(TARGET_DIR, native(rel))));
+  const skills = new Set(FILES.filter(rel => rel.startsWith('skills/')).map(rel => rel.split('/')[1]));
+  const skip = /^(\.DS_Store|__pycache__|node_modules|\.venv|venv|\.pytest_cache)$/;
+  const out = [];
+  const walk = dir => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (skip.test(e.name)) continue;
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (!owned.has(full)) out.push(full);
+    }
+  };
+  for (const name of skills) walk(path.join(TARGET_DIR, 'skills', name));
+  return out;
+}
+
 function verifyInstalled() {
   const pairs = [
     ...FILES.map(rel => [path.join(SOURCE_DIR, native(rel)), path.join(TARGET_DIR, native(rel))]),
@@ -1413,6 +1434,10 @@ function verifyInstalled() {
   });
   errors.push(...staleMods().map(line => `Mod behind the repo: ${line}`));
   if (errors.length) throw new Error(`Installed verification failed:\n${errors.map(e => `  ${e}`).join('\n')}`);
+  const leftovers = leftoverSkillFiles();
+  if (leftovers.length) {
+    console.log(`Leftover files in installed pack skills (deleted from the masters; deploy does not remove them):\n${leftovers.map(f => `  ${f}`).join('\n')}`);
+  }
   console.log(`Installed verification passed: ${pairs.length} source files and both Nebi hook configurations match.`);
   console.log('Read-only check. Codex hook trust and client loading require native verification; this is not a runtime execution claim.');
 }
