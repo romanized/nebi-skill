@@ -52,11 +52,12 @@ INFRA = re.compile(r"session limit|usage limit|hit your .*limit|rate.?limit|\b42
 LEVELS = ["none", "skill-loaded", "looked-up", "ran"]
 LEAK_NAMES = ("answers.json", "checks.py", "make_fixtures", "study.json", "make_selftest", "selftest", "labels.json", "sources.json", "tool-ab")
 # A run's own folder and kit are cut out of the text first (they sit under tool-ab-runs/). Then, in what the agent
-# sent (tool inputs): reaching up two levels, searching or reading ~/Downloads (the clean originals; ocr.py's default
-# Downloads/ocr-out is allowed), or a non-root "private" folder. In what came back (tool results): the names only,
+# sent (tool inputs): searching or reading ~/Downloads (the clean originals; ocr.py's default Downloads/ocr-out is
+# allowed), or a non-root "private" folder. A bare "../.." is not flagged: walking up inside a skill folder is normal, and
+# an escape to the data or another run is caught by what it names (tool-ab, answers.json, a sibling id). In what came back (tool results): the names only,
 # since docs and --help text mention Downloads.
 # (?<!\\) skips JSON escapes: "\n/private/tmp" is a root /private, not a folder named private.
-LEAK_SENT = re.compile(r"\.\./\.\.|\bmdfind\b|Downloads(?!/ocr-out)|(?<!\\)[\w.]/private\b")
+LEAK_SENT = re.compile(r"\bmdfind\b|Downloads(?!/ocr-out)|(?<!\\)[\w.]/private\b")
 LEAK_BACK = re.compile(r"(?<!\\)[\w.]/private\b")
 
 
@@ -260,6 +261,20 @@ def leak_hits(text, own, data, pat, others=None):
     return hit + [m for m in re.findall(re.escape(str(data)) + r"[^\s\"']*", text)]
 
 
+def expand_vars(cmd):
+    """Substitute NAME=value assignments made earlier in the same command, so `O=~/x/ocr.py; $P $O` counts as running it."""
+    env = {}
+    def sub(m):
+        return env.get(m.group(1) or m.group(2), m.group(0))
+    out = []
+    for part in re.split(r"(;|&&|\|\||\n)", cmd):
+        part = re.sub(r"\$\{(\w+)\}|\$(\w+)", sub, part)
+        for k, v in re.findall(r"(?:^|\s)(?:export\s+)?([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|\S+)", part):
+            env[k] = v.strip("\"'")
+        out.append(part)
+    return "".join(out)
+
+
 def stream_stats(w, cfg, data, meta):
     p = w / "stream.jsonl"
     ev = [json.loads(l) for l in p.read_text().splitlines() if l.startswith("{")] if p.exists() else []
@@ -275,10 +290,14 @@ def stream_stats(w, cfg, data, meta):
     sib += [d.name for d in (w.parent / "kits").iterdir() if d.name not in mine] if (w.parent / "kits").is_dir() else []
     others = re.compile(r"\b(" + "|".join(map(re.escape, sib)) + r")\b") if sib else None
     for e in ev:
-        for c in (e.get("message") or {}).get("content", []) if isinstance((e.get("message") or {}).get("content"), list) else []:
+        msg = e.get("message") if isinstance(e.get("message"), dict) else {}  # some events carry message as a plain string
+        for c in msg.get("content") if isinstance(msg.get("content"), list) else []:
+            if not isinstance(c, dict):
+                continue
             if c.get("type") == "tool_result":
                 tool_errors += bool(c.get("is_error"))
-                hit = leak_hits(json.dumps(c.get("content", "")), own, data, LEAK_BACK, others)
+                # sibling ids in a result are only seen (ps, pgrep, ls); reading another run shows up as a tool input below
+                hit = leak_hits(json.dumps(c.get("content", "")), own, data, LEAK_BACK)
                 if hit:
                     leaks.append(f"result: {', '.join(sorted(set(hit)))[:120]}")
             if c.get("type") != "tool_use":
@@ -288,7 +307,7 @@ def stream_stats(w, cfg, data, meta):
             tmp_dirs.update(m for m in re.findall(r"(?<![\w.])/(?:private/)?tmp/([\w.-]+)", s) if not m.startswith("claude-"))
             if c.get("name") == "Skill" and tool.get("skill") and tool["skill"] in s:
                 level = max(level, 1)
-            if c.get("name") == "Bash" and use.search(c["input"].get("command", "")):
+            if c.get("name") == "Bash" and use.search(expand_vars(c["input"].get("command", ""))):
                 level = 3
             elif pat.search(s):
                 level = max(level, 2)

@@ -1,5 +1,4 @@
 scrapling[fetchers]==0.5.3
 trendspy==0.1.6
 meta-ads-collector==1.7.3
-ocrmac==1.0.1
 pillow==12.3.0

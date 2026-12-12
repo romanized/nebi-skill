@@ -11,7 +11,7 @@
 | used in 1 of 12 runs | 0 of 12 runs ran a kit subcommand; one loaded nebi-tools and one ran `kit route` as a lookup, then exiftool did the work. |
 | kit adds nothing | Never tested: the told arm did not run. |
 
-Why the cut still stands: agents did not use kit unprompted (0/12, 95% upper bound 24%), every kit job was already done by an engine the base arm used on its own, and a told arm cannot beat a base that passes 100%. Proving more would need harder tasks for a tool that no longer exists. The OCR part was kept on separate evidence (Vision vs tesseract on 7 real Dutch invoices, 92.6% vs 88.4% of numbers).
+Why the cut still stands: agents did not use kit unprompted (0/12, 95% upper bound 24%), every kit job was already done by an engine the base arm used on its own, and a told arm cannot beat a base that passes 100%. Proving more would need harder tasks for a tool that no longer exists. The OCR part was kept on separate evidence (Vision vs tesseract on 7 real Dutch invoices, 92.6% vs 88.4% of numbers). It was then gated on its own and cut: see `../2026-12-12-ocr/decision.md`.
 
 ## Transcript notes (rule 7)
 

@@ -38,7 +38,7 @@ Arms: `base` without the tool, `tool` as Nebi's setup is, `told` with a line say
 4. `ab.py analyze <study>`, read two transcripts per arm, write `decision.md`, commit `results.json`.
 5. When sub-agents (Sonnet) will use the tool, put Sonnet in `runs.models` too: weaker models gain most from tools.
 
-Where things live: fixtures, answers, labels and selftests in `$TOOL_AB_DATA/<study>` (default `~/.agents/nebi/tool-ab/<study>`); runs and skill copies in `$TOOL_AB_RUNS/<study>` (default `~/.agents/nebi/tool-ab-runs/<study>`), so no relative path from a run reaches the answers. `run-roots.json` in the data folder lists every runs folder analyze reads. Runs score 0 on a timeout or any error (max turns, context too long, no result); only an infra error (limits, overload, auth, network, interrupt) in stderr or the result text drops a run. analyze warns when `checks.py` or `answers.json` changed after the runs, or a run ran another model than asked.
+Where things live: fixtures, answers, labels and selftests in `$TOOL_AB_DATA/<study>` (default `~/.agents/nebi/tool-ab/<study>`); runs and skill copies in `$TOOL_AB_RUNS/<sha8 of study>` (default `~/.agents/nebi/jobs/<sha8>`, a name that does not say "test"), so no relative path from a run reaches the answers. `run-roots.json` in the data folder lists every runs folder analyze reads. Runs score 0 on a timeout or any error (max turns, context too long, no result); only an infra error (limits, overload, auth, network, interrupt) in stderr or the result text drops a run. analyze warns when `checks.py` or `answers.json` changed after the runs, or a run ran another model than asked.
 
 ## Verdicts
 
@@ -55,7 +55,9 @@ Per model, first match wins. "Gain" = better quality (95% interval above 0 and g
 | 6 | told shows no gain (if run) and the tool arm shows no gain or was not found | `CUT` |
 | 7 | anything else | `INCONCLUSIVE`: add tasks, not reps |
 
-Leak markers, after the run's own folder and kit are cut out: `answers.json`, `checks.py`, `make_fixtures`, `make_selftest`, `study.json`, `selftest`, `labels.json`, `sources.json`, `tool-ab`, the data path and a folder named `private`, in tool inputs and results; plus `../..`, `mdfind` and `Downloads` (except `Downloads/ocr-out`) in tool inputs. Quality uses `scripts/eval-decide.mjs`; cost uses an exact paired sign-flip test and a task-then-run bootstrap. The task is the unit: 6 tasks allow p = 0.03 at best.
+The gate's burden of proof sits with the tool: when the verdict is unresolved (3 or 7) and the tool arm did not find it, the tool does not ship. Adding tasks cannot fix discovery, so it is cut unless a told-arm gain justifies a routing fix and re-run.
+
+Leak markers, after the run's own folder and kit are cut out: `answers.json`, `checks.py`, `make_fixtures`, `make_selftest`, `study.json`, `selftest`, `labels.json`, `sources.json`, `tool-ab`, the data path and a folder named `private`, in tool inputs and results; plus `mdfind`, `Downloads` (except `Downloads/ocr-out`) and another run's or kit's id in tool inputs. An id seen only in a result (`ps`, `pgrep`, `ls`) is not a leak; reading that run shows up as an input. A bare `../..` is not flagged: an escape is caught by what it names. Blind spot: a glob that climbs out and names nothing, and another run's content arriving in a result, are not flagged; give each run its own TMPDIR and keep runs root and data apart. Quality uses `scripts/eval-decide.mjs`; cost uses an exact paired sign-flip test and a task-then-run bootstrap. The task is the unit: 6 tasks allow p = 0.03 at best.
 
 ## Not this rig
 

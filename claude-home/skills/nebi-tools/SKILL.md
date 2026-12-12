@@ -1,6 +1,6 @@
 ---
 name: nebi-tools
-description: "Nebi's global toolbox: the tools, API keys and saved repos every project can use. Use when a task needs an outside data source or utility (scraping or crawling a site, social-media, trend or ad-library data, a site's private API, a browser for an agent to drive, reverse engineering a game, app or binary to learn how it works, OCR of scanned documents in bulk) or an API key, before writing a one-off script. Also the secrets hub index: where the key, token, password, login or OAuth permission for any service or project lives and how to load it."
+description: "Nebi's global toolbox: the tools, API keys and saved repos every project can use. Use when a task needs an outside data source or utility (scraping or crawling a site, social-media, trend or ad-library data, a site's private API, a browser for an agent to drive, reverse engineering a game, app or binary to learn how it works) or an API key, before writing a one-off script. Also the secrets hub index: where the key, token, password, login or OAuth permission for any service or project lives and how to load it."
 ---
 
 # nebi-tools
@@ -36,7 +36,7 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 | Competitor ads on Meta | `meta-ad-library/ads.py`; EU reach per ad: `~/.agents/nebi/venv/bin/meta-ads-collector` | |
 | Generated images, video or voice | nebi-maintenance capability routing (Higgsfield, ElevenLabs, fal) | |
 | Transcribe audio or video (calls, meetings, voice notes, footage) | Local: `ffmpeg -i <in> -ar 16000 -ac 1 <tmp>.wav`, then `whisper-cli -m ~/.cache/whisper.cpp/ggml-large-v3-turbo.bin -l auto -otxt -osrt -oj -of <out> <tmp>.wav` | `mistral/mistral.py transcribe <file> --diarize` when speakers must be labelled; ElevenLabs `creative_transcribe_audio` |
-| Text from a scanned PDF, image, screenshot or receipt | A page or two: read the image yourself. Bulk or poor scans: `ocr/ocr.py <file\|dir>` on the venv Python (text layer first, then Apple Vision, a confidence per page; Vision beat tesseract on real Dutch invoices, 92.6% vs 88.4% of numbers). A searchable PDF: `ocrmypdf --skip-text -l nld+eng in.pdf out.pdf` | `mistral/mistral.py ocr` only for the pages in ocr.py's `escalate` list, or when tables must come back as markdown |
+| Text from a scanned PDF, image, screenshot or receipt | A page or two: read the image yourself. A searchable PDF: `ocrmypdf --skip-text -l nld+eng in.pdf out.pdf` | `mistral/mistral.py ocr` when tables must come back as markdown |
 | Convert, compress, split or strip PDFs and images | Write the command: qpdf, Ghostscript (`gs`), exiftool, OCRmyPDF, tesseract (eng, nld), img2pdf, pandoc, poppler, pngquant, cwebp, sips and Pillow (venv) are installed; Office to PDF: `soffice --headless --convert-to pdf --outdir <dir> <file>`; ImageMagick is not installed | Editing video or audio: ffmpeg-skill |
 | Embeddings, code fill-in-the-middle, cheap bulk text, a second model's opinion | `mistral/mistral.py embed\|fim\|chat` | `vibe -p` (Mistral's coding agent) for whole-repo work on the bigger Vibe allowance |
 

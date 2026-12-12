@@ -5538,8 +5538,8 @@
       "kind": "cli",
       "status": "saved",
       "pin": "1e6f49f",
-      "use_when": "Apple Vision OCR with table and document structure, barcodes or faces as JSON, if nebi-tools ocr.py (ocrmac) falls short.",
-      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED; MIT, 240 stars, single maintainer. Not needed: nebi-tools ocr.py reaches Apple Vision through ocrmac with no compile step or third-party tap.",
+      "use_when": "Apple Vision OCR with table and document structure, barcodes or faces as JSON, when tesseract or reading the page image falls short.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED; MIT, 240 stars, single maintainer. Not needed then: nebi-tools ocr.py reached Apple Vision through ocrmac. ocr.py was cut the same day (research/tool-ab/studies/2026-12-12-ocr/decision.md: agents never ran it unprompted, 0/48, and gained nothing when told), so this is now the saved route to Apple Vision.",
       "projects": [
         "nebi-skill"
       ]
@@ -5655,7 +5655,7 @@
       "kind": "reference",
       "status": "declined",
       "use_when": "Idea source for local, agent-facing file tools (its MCP contract: one result envelope, a status tool, never larger, originals untouched).",
-      "decision": "2026-12-12: DECLINED as a purchase; closed source, $19. All 102 tools were mapped (37 covered, 31 skipped, 24 proposed). A 3-command CLI built from it (kit: route table, image shrink, OCR) was A/B tested on 6 tasks x 2 arms x 2 reps with Opus and cut: agents never ran it unprompted (0/12; 1 route lookup), and every task was at ceiling, so the test could not show a quality gain or loss (cost x1.07, inside the noise). Re-scored with research/tool-ab/ab.py the same day; see studies/2026-12-12-kit/decision.md. A Mythos judge trimmed it to the OCR script (nebi-tools tools/ocr) plus the brew engines, which the runs did use. Ideas only, no code taken. The A/B rig lives in research/tool-ab/.",
+      "decision": "2026-12-12: DECLINED as a purchase; closed source, $19. All 102 tools were mapped (37 covered, 31 skipped, 24 proposed). A 3-command CLI built from it (kit: route table, image shrink, OCR) was A/B tested on 6 tasks x 2 arms x 2 reps with Opus and cut: agents never ran it unprompted (0/12; 1 route lookup), and every task was at ceiling, so the test could not show a quality gain or loss (cost x1.07, inside the noise). Re-scored with research/tool-ab/ab.py the same day; see studies/2026-12-12-kit/decision.md. A Mythos judge trimmed it to the OCR script (nebi-tools tools/ocr) plus the brew engines, which the runs did use. Ideas only, no code taken. The A/B rig lives in research/tool-ab/. Later the same day a pre-registered 144-run study (Opus and Sonnet, with a told arm) cut the OCR script too: 0/48 unprompted runs used it and told runs gained nothing; see studies/2026-12-12-ocr/decision.md. Only the brew engines remain.",
       "projects": [
         "nebi-skill"
       ]
