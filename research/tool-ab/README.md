@@ -1,37 +1,37 @@
 # Tool A/B gate
 
-Before a new agent-facing tool, wrapper or skill joins nebi-skill, prove it beats what Opus does without it.
-This rig runs the same real tasks with the tool allowed and with it forbidden, and scores the output
-files only (never the agent's own claim). It killed most of `kit` on 2026-12-12: 12/12 pass in both
-arms, 7% more cost with the tool, and agents used it in 1 of 12 runs (`results-2026-12-12-kit.json`).
+Before a new agent-facing tool, wrapper or skill joins nebi-skill, prove it beats what the agent does
+without it, in Nebi's real setup. Score output files with code, never the agent's own claim.
+`ab.py --help` has the commands; `studies/2026-12-12-kit/` is the worked example, including what the
+first version of this rig got wrong (`decision.md`).
+
+## A study
+
+`studies/<date>-<tool>/` holds:
 
 | File | What it is |
 |---|---|
-| `make_fixtures.py` | builds `tasks/<task>/in/` and `answers.json` (run with the nebi venv Python) |
-| `prompts.json` | one plain request per task, as Nebi would type it |
-| `constraint.txt`, `told.txt` | appended in the base arm (forbid the tool) and the told arm (use it); edit both per tool |
-| `[MODEL=…] run_one.sh <task> <tool\|base\|told> <rep>` | one headless run (Opus by default) in a fresh `runs/` folder, logged as stream-json |
-| `check.py` | scores every run, adds cost, time, turns and whether the tool was used; writes `results.json` |
+| `study.json` | the question, the tool's patterns (`pattern` = any mention, `use_pattern` = a real use), the arms, runs (models, effort, reps), and the keep `rule`. Committed **before** any non-pilot run: `ab.py run` refuses otherwise |
+| `prompts.json` | one request per task, as Nebi would type it: vague, Dutch or English, no hints the tool exists to know |
+| `make_fixtures.py <data>` | builds `<data>/tasks/<task>/in/` and `<data>/answers.json` |
+| `checks.py` | `check(task, out, in, answers) -> [(name, ok)]`; strict values, exact file sets, outputs that still look like the source |
+| `make_selftest.py <data>` | plants `pass_*` and `fail_*` outputs per task; `ab.py selftest` must judge all of them right before any run |
+| `decision.md` | written after: the verdict, two transcript notes per arm, and where the evidence lives |
 
-Run (about $0.55 a run with Opus at medium effort):
+Arms: `base` without the tool (`"how": "remove"` with an `env`, e.g. a PATH that hides it, beats `"how": "prompt"`, a forbid line, which also steers agents away from the whole skill), `tool` as Nebi's setup is, `told` with a line saying to use it. Same prompt text otherwise.
 
-```
-python=~/.agents/nebi/venv/bin/python; $python make_fixtures.py
-for t in $(python3 -c "import json;print(*json.load(open('prompts.json')))"); do for a in tool base told; do for r in 1 2 3; do echo "$t $a $r"; done; done; done | xargs -P 4 -L 1 ./run_one.sh
-$python check.py
-```
+## Order of work
 
-## Rules for a fair test
+1. `ab.py fixtures <study>`, then `ab.py selftest <study>`: fix checks.py until every planted case is judged right.
+2. `ab.py run <study> --pilot`: base arm, one rep. If base passes everything, the tasks are too easy: make them messier (real files, bad scans, big batches, vague prompts) until base fails some, unless the question is cost only.
+3. Write the rule in `study.json`, commit it, then `ab.py run <study>`: all arms, 3 reps, order shuffled, each run in its own folder outside the repo.
+4. `ab.py analyze <study>`, read two transcripts per arm, write `decision.md`, commit `results.json`.
+5. When sub-agents (Sonnet) will use the tool, run a Sonnet pass too (`--model claude-sonnet-5-5`): weaker models gain most from tools.
 
-Lessons from the first run (2026-12-12), where the method was right but the test was thin:
+## Verdicts
 
-1. **Write the keep rule before the runs**, in `decision.md` next to the results: what the tool's arm must beat, by how much, on what. Judge against it afterwards, not against the numbers you happen to see.
-2. **Tasks must be hard enough to separate the arms.** If both arms pass every check, the test only measured cost: add harder or messier tasks (real files, bad scans, large batches, vague prompts) until the base arm fails some.
-3. **At least 3 runs per task and arm.** Report pass rate and pass^k (passes every time), and treat a cost gap under about 10% as noise.
-4. **Test the model that will use it.** Run an Opus arm and a Sonnet arm when sub-agents or scouts are the users (`MODEL=claude-sonnet-5-5 ./run_one.sh ...`); weaker models gain most from tools.
-5. **Separate "is it good" from "is it found".** Add a third arm that is told to use the tool. Good-but-unfound is a routing problem; not-good-even-when-told is a cut.
-6. **Installs get their own arm.** To credit an engine or dependency, run an arm without it (a PATH that hides it) instead of inferring from use.
-7. **Read a few transcripts of each arm** for why it won or lost; the numbers say what, the transcripts say why.
+`KEEP` (beats base by the rule and agents use it unprompted), `ROUTING` (better when told, not found: keep only with a routing fix that passes a re-run), `CUT` (even its best arm stays inside the margins, 95% intervals), `NOT FOUND` (unused, quality untested: run the told arm), `NON-DISCRIMINATING` (base passed everything), `INCONCLUSIVE` (add tasks, not reps), `INVALID` (a run touched answers, checks or other runs). Quality uses `scripts/eval-decide.mjs`; cost uses an exact paired sign-flip test and a task-then-run bootstrap. The task is the unit: 6 tasks allow p = 0.03 at best.
 
-Keep the tool only if it clears the rule you wrote first, and agents pick it up without being told (or the routing fix is cheap and proven). Change the tasks, answers and checks for the tool under test; keep the rules.
-`tasks/`, `runs/` and `results.json` are generated: do not commit them.
+## Not this rig
+
+Clean-room quality of a plugin (no user config): `claude plugin eval`, Anthropic's built-in with/without harness. Its graders are regex, file exists, tool use and an LLM judge, so file-content checks stay here. Containers per trial: Harbor (saved in the register). Description and routing tuning: `claude-home/nebi/run-trigger-evals.mjs`.

@@ -1,0 +1,13 @@
+{
+ "question": "Does kit (a 3-command CLI for file jobs: route lookup, OCR, image shrink) beat Opus working without it on everyday file jobs?",
+ "preregistered": false,
+ "note": "Written after the 2026-12-12 runs, when the rig had no rule file. Base forbade kit in the prompt instead of removing it, and the told arm never ran. kit was deleted afterwards, so this study is kept as the worked example and checker selftest, not re-run.",
+ "tool": {"pattern": "kit\\.py", "use_pattern": "kit\\.py['\"]?\\s+(ocr|img)", "skill": "nebi-tools"},
+ "arms": {
+  "base": {"how": "prompt", "append": "Constraint for this test run: the `kit` command in nebi-tools (tools/kit/kit.py) is off limits; act as if it does not exist. Every other tool, skill and script is fine."},
+  "tool": {},
+  "told": {"append": "For this job, use the `kit` command in nebi-tools (~/.agents/nebi/venv/bin/python ~/.claude/skills/nebi-tools/tools/kit/kit.py); run it with --help first."}
+ },
+ "runs": {"models": ["claude-opus-5-5"], "effort": "medium", "reps": 2, "timeout_s": 1200},
+ "rule": {"quality_margin": 0.10, "cost_margin": 0.10, "min_use": 0.5}
+}

@@ -1,0 +1,385 @@
+{
+ "schema": 2,
+ "study": "2026-12-12-kit",
+ "rule": {
+  "quality_margin": 0.1,
+  "cost_margin": 0.1,
+  "min_use": 0.5
+ },
+ "verdict": "NON-DISCRIMINATING",
+ "why": "base passed every run of every task, so quality could not separate the arms: harder tasks before any quality claim. Agents also did not use it unprompted. (rule written after the runs: provisional)",
+ "ceiling_tasks": [
+  "t1_invoice",
+  "t2_photos",
+  "t3_contract",
+  "t4_gps",
+  "t5_pdf_email",
+  "t6_screenshot"
+ ],
+ "comparisons": {
+  "tool": {
+   "arm": "tool",
+   "tasks": 6,
+   "runs": [
+    12,
+    12
+   ],
+   "quality_gap_points": 0.0,
+   "quality_ci_points": [
+    0.0,
+    0.0
+   ],
+   "eval_decide": {
+    "comparison": "nebi vs none",
+    "cases": 6,
+    "gapPoints": 0,
+    "pOneSided": {
+     "tool>base": 1,
+     "base>tool": 1
+    },
+    "verdict": "no detectable difference"
+   },
+   "cost_ratio": 1.067,
+   "cost_ci": [
+    0.983,
+    1.171
+   ],
+   "cost_p": 0.15625,
+   "cost_p_min": 0.03125,
+   "cost_mde_ratio": 1.099,
+   "use_ran": [
+    0,
+    12
+   ],
+   "use_ran_ci": [
+    0.0,
+    0.24
+   ],
+   "use_levels": {
+    "none": 10,
+    "skill-loaded": 1,
+    "looked-up": 1,
+    "ran": 0
+   },
+   "pass_all_reps": {
+    "base": 6,
+    "tool": 6
+   }
+  }
+ },
+ "dropped": [],
+ "runs": [
+  {
+   "task": "t5_pdf_email",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.617088,
+   "turns": 9,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t5_pdf_email",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6636728,
+   "turns": 11,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t6_screenshot",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4515924,
+   "turns": 3,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_contract",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4826702,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_photos",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5574498,
+   "turns": 6,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t6_screenshot",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.45378460000000004,
+   "turns": 3,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t4_gps",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5181828,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t4_gps",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5755886,
+   "turns": 7,
+   "use": "skill-loaded",
+   "error": null
+  },
+  {
+   "task": "t4_gps",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5751408,
+   "turns": 7,
+   "use": "looked-up",
+   "error": null
+  },
+  {
+   "task": "t1_invoice",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5738508,
+   "turns": 7,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_contract",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5110344,
+   "turns": 6,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_contract",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.482956,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_invoice",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6413144000000001,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t5_pdf_email",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5624988,
+   "turns": 8,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_invoice",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5329685999999999,
+   "turns": 7,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_contract",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4956132,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_photos",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6624841999999999,
+   "turns": 13,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t6_screenshot",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4952054,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t5_pdf_email",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6167824,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_invoice",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6001576,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t4_gps",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.517045,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_photos",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5830572,
+   "turns": 8,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_photos",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.563763,
+   "turns": 7,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t6_screenshot",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.7017988,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  }
+ ]
+}

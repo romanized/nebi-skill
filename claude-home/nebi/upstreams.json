@@ -5655,7 +5655,100 @@
       "kind": "reference",
       "status": "declined",
       "use_when": "Idea source for local, agent-facing file tools (its MCP contract: one result envelope, a status tool, never larger, originals untouched).",
-      "decision": "2026-12-12: DECLINED as a purchase; closed source, $19. All 102 tools were mapped (37 covered, 31 skipped, 24 proposed). A 3-command CLI built from it (kit: route table, image shrink, OCR) was A/B tested on 6 real tasks x 2 arms x 2 reps with Opus: 12/12 pass with or without it, 7% more cost with it, used in 1 of 12 runs; a Mythos judge trimmed it to the OCR script (nebi-tools tools/ocr) plus the brew engines, which the runs did use. Ideas only, no code taken. The A/B rig lives in research/tool-ab/.",
+      "decision": "2026-12-12: DECLINED as a purchase; closed source, $19. All 102 tools were mapped (37 covered, 31 skipped, 24 proposed). A 3-command CLI built from it (kit: route table, image shrink, OCR) was A/B tested on 6 tasks x 2 arms x 2 reps with Opus and cut: agents never ran it unprompted (0/12; 1 route lookup), and every task was at ceiling, so the test could not show a quality gain or loss (cost x1.07, inside the noise). Re-scored with research/tool-ab/ab.py the same day; see studies/2026-12-12-kit/decision.md. A Mythos judge trimmed it to the OCR script (nebi-tools tools/ocr) plus the brew engines, which the runs did use. Ideas only, no code taken. The A/B rig lives in research/tool-ab/.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "UKGovernmentBEIS/inspect_ai",
+      "repo": "UKGovernmentBEIS/inspect_ai",
+      "kind": "framework",
+      "status": "saved",
+      "use_when": "Agent evals that need task-clustered standard errors, epochs and pass_at_k reducers at scale (inspect_swe drives claude_code()).",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): SAVED; MIT, active. Has the right statistics, but would mean rebuilding the claude -p rig around it, and its model calls are proxied (API-key billing, not the subscription). ab.py borrows the idea: task-level paired tests.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "harbor-framework/harbor",
+      "repo": "harbor-framework/harbor",
+      "kind": "framework",
+      "status": "saved",
+      "use_when": "A tool test that needs a container per trial with the verifier hidden from the agent.",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): SAVED; Apache-2.0, about 8k stars, active. Strongest isolation, too heavy for a file-task A/B and runs outside Nebi's real config.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "promptfoo/promptfoo",
+      "repo": "promptfoo/promptfoo",
+      "kind": "framework",
+      "status": "declined",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): DECLINED; MIT, about 28k stars. The agent-skills guide compares version against version with no confidence intervals, and drives the Agent SDK rather than Nebi's claude setup.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "sambowyer/bayes_evals",
+      "repo": "sambowyer/bayes_evals",
+      "kind": "library",
+      "status": "declined",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): DECLINED as a dependency; MIT, small. Reference code for Bowyer et al. (ICML 2025), whose finding that CLT standard errors undercover at small N is why ab.py uses exact paired tests.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "expo/eval-experiments",
+      "repo": "expo/eval-experiments",
+      "kind": "framework",
+      "status": "declined",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): DECLINED; tied to EAS and iOS simulators. Idea kept: measure uptake when the skill is available but unmentioned, which ab.py's tool arm does.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "affaan-m/ECC (agent-eval)",
+      "repo": "affaan-m/ecc",
+      "kind": "skills",
+      "status": "declined",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): DECLINED; MIT. Same design as tool-ab with no statistics; its CLI is not bundled.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "tardigrde/agent-skill-eval",
+      "repo": "tardigrde/agent-skill-eval",
+      "kind": "cli",
+      "status": "declined",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): DECLINED; MIT, 4 stars, pass rates only. Fails the maintained-and-used bar.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "DeepEval / Braintrust autoevals / OpenAI evals",
+      "repo": "confident-ai/deepeval",
+      "kind": "library",
+      "status": "declined",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): DECLINED; they score text outputs and none runs Claude Code headless on file tasks; openai/evals has been quiet since April 2026.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Claude Code `claude plugin eval` (built in)",
+      "repo": "anthropics/claude-code",
+      "kind": "builtin",
+      "status": "installed",
+      "use_when": "Clean-room quality of a plugin with a no-plugin baseline; graders are regex, file_exists, tool_used and an LLM judge.",
+      "decision": "2026-12-12 (testing-practice research for research/tool-ab): BUILT IN (2.1.346). Borrowed: removal instead of a forbid line, case files hidden from the agent, the with-only tool-use indicator. Not the runner for tool-ab: it strips the user config, so it cannot answer 'is it found', and has no code grader for file contents.",
       "projects": [
         "nebi-skill"
       ]

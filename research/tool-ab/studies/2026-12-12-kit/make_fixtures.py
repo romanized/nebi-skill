@@ -1,9 +1,10 @@
-"""Builds one task folder per A/B task under ab/tasks/<task>/in, plus answers.json for the checker."""
+"""Builds <data>/tasks/<task>/in for every task, plus <data>/answers.json for checks.py.
+Usage: python make_fixtures.py <data dir>   (ab.py fixtures runs it with the nebi venv Python)"""
 import json, random, shutil, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-ROOT = Path(__file__).parent / "tasks"
+DATA = Path(sys.argv[1]); ROOT = DATA / "tasks"
 FONT = "/System/Library/Fonts/Helvetica.ttc"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 answers = {}
@@ -92,5 +93,5 @@ for i, (k, v) in enumerate(rows):
 im.save(p / "bol_order.png")
 answers["t6_screenshot"] = {"order": "A000B7KQ2X", "email": "jdevries.8841@kpnmail.nl"}
 
-(Path(__file__).parent / "answers.json").write_text(json.dumps(answers, indent=1))
+(DATA / "answers.json").write_text(json.dumps(answers, indent=1))
 print("ok", sorted(answers))
