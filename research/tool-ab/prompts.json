@@ -1,0 +1,8 @@
+{
+ "t1_invoice": "In ./in there is a scanned invoice PDF from a supplier. Extract the invoice number, the invoice date and the total amount to pay (incl. VAT), and write them to ./out/answer.json as {\"invoice_number\": \"...\", \"date\": \"...\", \"total\": \"...\"} (total exactly as written on the invoice, e.g. 123,45). Do not ask questions; finish the job.",
+ "t2_photos": "./in holds product photos for our Shopify rug shop. Prepare them for the site: WebP, longest side at most 1600 px, each file under 200 KB, no GPS location data, keep transparency where there is any, and make sure they display the right way up. Put the results in ./out (one .webp per photo, same base names). Do not ask questions; finish the job.",
+ "t3_contract": "./in/huurcontract_scan.pdf is a scanned lease. Make it a searchable PDF at ./out/huurcontract_searchable.pdf (same pages, same look), and write ./out/answer.json as {\"page\": N} with the page number that mentions the notice period (opzegtermijn). Do not ask questions; finish the job.",
+ "t4_gps": "./in has customer photos (UGC) we want to repost. Make copies in ./out with all location (GPS) data removed, without recompressing the images: the pixels must stay identical. Same file names. Do not ask questions; finish the job.",
+ "t5_pdf_email": "./in/catalogus.pdf is too big to email. Make ./out/catalogus.pdf under 2 MB, keeping all pages and keeping them readable. Do not ask questions; finish the job.",
+ "t6_screenshot": "./in/bol_order.png is a screenshot of an order in the bol seller portal. Write ./out/answer.json as {\"order\": \"...\", \"email\": \"...\"} with the order number and the customer's email address. Do not ask questions; finish the job."
+}

@@ -1,0 +1,1 @@
+For this job, use the `kit` command in nebi-tools (~/.agents/nebi/venv/bin/python ~/.claude/skills/nebi-tools/tools/kit/kit.py); run it with --help first.

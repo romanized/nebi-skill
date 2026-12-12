@@ -1,0 +1,1 @@
+Constraint for this test run: the `kit` command in nebi-tools (tools/kit/kit.py) is off limits; act as if it does not exist. Every other tool, skill and script is fine.

@@ -5466,6 +5466,199 @@
       "pin": "15ffb50519e7 (3.4.1)",
       "decision": "2026-12-10 registered after the Mythos audit (upstreams-1): kept on at user and project scope. It overlaps the exa-labs/agent-skills skills and the exa MCP; two extra listing entries, no behaviour change.",
       "why": "Exa search and research skills from the official marketplace."
+    },
+    {
+      "name": "ocrmypdf/OCRmyPDF",
+      "repo": "ocrmypdf/OCRmyPDF",
+      "kind": "cli",
+      "status": "installed",
+      "pin": "brew 17.15.1",
+      "update": "brew upgrade ocrmypdf",
+      "use_when": "Making a scanned PDF searchable.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): INSTALLED via brew; MPL-2.0. Makes scanned PDFs searchable (`ocrmypdf --skip-text -l nld+eng in.pdf out.pdf`), tested on a Dutch fixture with tesseract nld data; used unprompted in 2 of 12 A/B runs. The Apple Vision plugin (mkyt/OCRmyPDF-AppleOCR, MIT, 843f938) is SAVED, not installed.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "qpdf/qpdf",
+      "repo": "qpdf/qpdf",
+      "kind": "cli",
+      "status": "installed",
+      "pin": "brew 12.4.3",
+      "update": "brew upgrade qpdf",
+      "use_when": "Merging, splitting, encrypting or decrypting PDFs; also what the anthropic pdf skill's recipes call.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): INSTALLED via brew; Apache-2.0. Repairs the anthropic pdf skill's qpdf recipes, which failed before; used in 4 of 12 A/B runs for merge, split and password jobs.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "jgm/pandoc",
+      "repo": "jgm/pandoc",
+      "kind": "cli",
+      "status": "installed",
+      "pin": "brew 3.14",
+      "update": "brew upgrade pandoc",
+      "use_when": "Markdown to HTML/PDF (with Chrome), reading or writing docx.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): INSTALLED via brew; GPL-2.0+, used as a CLI. Repairs the docx skill's read step; Markdown to PDF works through pandoc HTML plus headless Chrome (tested). Not used in the A/B runs.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "exiftool/exiftool",
+      "repo": "exiftool/exiftool",
+      "kind": "cli",
+      "status": "installed",
+      "pin": "brew 13.68",
+      "update": "brew upgrade exiftool",
+      "use_when": "Reading or stripping image metadata (GPS) without re-encoding.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): INSTALLED via brew; GPL/Artistic. Strips GPS without re-encoding (`exiftool -gps:all=`), used in 4 of 12 A/B runs; reads HEIC EXIF.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "LibreOffice (headless soffice)",
+      "repo": "LibreOffice/core",
+      "kind": "cli",
+      "status": "installed",
+      "use_when": "Word, PowerPoint or Excel to PDF, or the pptx/xlsx render checks.",
+      "update": "brew upgrade --cask libreoffice",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): INSTALLED via brew cask on Nebi's yes; MPL-2.0, about 1 GB. Headless docx and xlsx to PDF verified (a real bol xlsx spec rendered 77 pages). Unblocks Office-to-PDF and the pptx/xlsx skills' render checks.",
+      "projects": [
+        "nebi-skill"
+      ],
+      "pin": "brew cask 26.8.3.1"
+    },
+    {
+      "name": "Arthur-Ficial/auge",
+      "repo": "Arthur-Ficial/auge",
+      "kind": "cli",
+      "status": "saved",
+      "pin": "1e6f49f",
+      "use_when": "Apple Vision OCR with table and document structure, barcodes or faces as JSON, if nebi-tools ocr.py (ocrmac) falls short.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED; MIT, 240 stars, single maintainer. Not needed: nebi-tools ocr.py reaches Apple Vision through ocrmac with no compile step or third-party tap.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "pdfcpu/pdfcpu",
+      "repo": "pdfcpu/pdfcpu",
+      "kind": "cli",
+      "status": "saved",
+      "use_when": "Stamping/watermarking PDFs or exporting and filling form fields as JSON.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED; Apache-2.0, brew 0.16.4. Overlaps qpdf on page work; only its stamping and form JSON are extra.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "finnvoor/yap",
+      "repo": "finnvoor/yap",
+      "kind": "cli",
+      "status": "saved",
+      "use_when": "Fast on-device transcription through Apple SpeechAnalyzer, if a Dutch side-by-side ties whisper turbo.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED; CC0, brew 1.2.2. whisper.cpp large-v3-turbo stays the local route until a Dutch comparison says otherwise.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Arthur-Ficial/translate",
+      "repo": "Arthur-Ficial/translate",
+      "kind": "reference",
+      "status": "saved",
+      "pin": "6fc53b4",
+      "use_when": "Free bulk on-device subtitle or text translation with Apple's Translation framework.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED as reference; MIT, 32 stars. Claude translates shop and ad copy better; only bulk volume would justify it.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "microsoft/markitdown",
+      "repo": "microsoft/markitdown",
+      "kind": "cli",
+      "status": "saved",
+      "use_when": "xlsx or pptx to Markdown in one call: `uvx 'markitdown[all]' <file>`.",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): SAVED; MIT. pandoc plus Claude's own PDF reading cover the rest.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Arthur-Ficial/apfel",
+      "repo": "Arthur-Ficial/apfel",
+      "kind": "cli",
+      "status": "declined",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): DECLINED; MIT. Apple Foundation Models summarise/chat with a 4k context is a downgrade for an agent that is already a stronger LLM.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Arthur-Ficial/ohr",
+      "repo": "Arthur-Ficial/ohr",
+      "kind": "cli",
+      "status": "declined",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): DECLINED; yap does the same with far more users; the server mode is no use to an agent with a shell.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Arthur-Ficial/bgbgone",
+      "repo": "Arthur-Ficial/bgbgone",
+      "kind": "cli",
+      "status": "declined",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): DECLINED; rembg owns cutouts.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Stirling-Tools/Stirling-PDF",
+      "repo": "Stirling-Tools/Stirling-PDF",
+      "kind": "tool",
+      "status": "declined",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): DECLINED; a heavy always-on server around the same engines we call as CLIs, licence not plain OSS for every feature.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "ffmpeg and yt-dlp MCP servers (kevinwatt/yt-dlp-mcp, misbahsy/video-audio-mcp, dubnium0/ffmpeg-mcp, digitalsamba/agent-video-toolkit)",
+      "repo": "kevinwatt/yt-dlp-mcp",
+      "kind": "mcp",
+      "status": "declined",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): DECLINED; standing tool schemas for jobs ffmpeg-skill and the yt-dlp CLI already do.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "WyattBlue/auto-editor",
+      "repo": "WyattBlue/auto-editor",
+      "kind": "cli",
+      "status": "declined",
+      "decision": "2026-12-12 (Toolbox for Mac teardown): DECLINED; ffmpeg-skill silence.py covers it.",
+      "projects": [
+        "nebi-skill"
+      ]
+    },
+    {
+      "name": "Toolbox for Mac (mactoolbox.app)",
+      "repo": "mactoolbox.app",
+      "kind": "reference",
+      "status": "declined",
+      "use_when": "Idea source for local, agent-facing file tools (its MCP contract: one result envelope, a status tool, never larger, originals untouched).",
+      "decision": "2026-12-12: DECLINED as a purchase; closed source, $19. All 102 tools were mapped (37 covered, 31 skipped, 24 proposed). A 3-command CLI built from it (kit: route table, image shrink, OCR) was A/B tested on 6 real tasks x 2 arms x 2 reps with Opus: 12/12 pass with or without it, 7% more cost with it, used in 1 of 12 runs; a Mythos judge trimmed it to the OCR script (nebi-tools tools/ocr) plus the brew engines, which the runs did use. Ideas only, no code taken. The A/B rig lives in research/tool-ab/.",
+      "projects": [
+        "nebi-skill"
+      ]
     }
   ],
   "docs": [
