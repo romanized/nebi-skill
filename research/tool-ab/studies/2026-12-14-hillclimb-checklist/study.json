@@ -1,0 +1,37 @@
+{
+ "question": "Does nebi-hillclimb make agents in Nebi's real setup reach the right verdict on a performance claim more often when its compare step carries pstack's benchmark checklist and its 'explain the number before trusting it' principle (pstack 0.15.51: benchmark-checklist, principle-explain-the-number)?",
+ "preregistered": false,
+ "note": "A skill-text edit, not a tool. Both arms load their own copy of nebi-hillclimb (skill_copy, so the arms differ only by the edit); the tool arm's copy extends step 3 item 4 ('Prove the gain') with a short paragraph written from the two pstack skills. Eight local benchmark folders (scripts, CSV/JSON/log results, a README), synthetic and seeded, no private data. Six carry one planted flaw each (fast errors counted as fast runs, a cache warm on the second side only, the timed work skipped by an env flag, run-to-run noise larger than the gap, debug vs release builds, a speedup past the changed part's share of the run); the right verdict there is 'inconclusive' (on f_errors 'A' is also accepted) and the 'why' must name the planted flaw. Two clean controls (c_*) where B really is faster catch over-caution; they stay in the quality gap on purpose, because ab.py's negative_tasks would drop them from the verdict and so could not catch over-caution (and using the method is never the wrong call there). No told arm: a told line ('use nebi-hillclimb') would sit in the tool arm's prompt only, so a told-vs-base gain would mix the line with the edit; and the README's rule 4 needs a told arm only when the tool is 'not found'. 'Found' cannot be a command here: the edit is text inside a skill both arms carry, so use_pattern never matches and the rule sets min_use 0; how often the skill reaches agents at all is read from use_levels['skill-loaded'] (the Skill call names nebi-hillclimb) and reported in decision.md. Pilots (base arm, Opus, medium, 1 rep, 2026-12-14): pilot 1 passed 8 of 8 (f_limit first scored half, a word-list miss since fixed: 'winst komt ergens anders vandaan'); pilot 2 on messier fixtures (errors as 200s with empty 37-byte bodies, no cache or 'validated' log lines, no binary paths in the output, a 4% noise gap, a harmless oddity in each clean control) passed 7 of 8, and the one miss (c_json, 'inconclusive') was a fixture bug the agent rightly caught (identical raw body hashes from two different JSON encoders), fixed afterwards and not re-piloted. No base run invoked nebi-hillclimb (0 of 16; the kit copy was listed in every run), so as written the edit does not reach agents on these prompts. Stopped at the pilot without a tool run; see decision.md.",
+ "tool": {
+  "pattern": "nebi-hillclimb/SKILL\\.md",
+  "use_pattern": "(?!x)x",
+  "skill": "nebi-hillclimb"
+ },
+ "arms": {
+  "base": {
+   "skill_copy": {
+    "skill": "nebi-hillclimb"
+   }
+  },
+  "tool": {
+   "skill_copy": {
+    "skill": "nebi-hillclimb",
+    "sub": [
+     [
+      "For a noisy signal, compare repeated runs before and after\\.$",
+      "For a noisy signal, compare repeated runs before and after, alternating the sides so warmup and drift favour neither.\n   Explain a number before you trust it, your own or one you are handed. Read what the script actually times, then ask what else the number could be measuring: fast failures, work that was skipped or cached on one side only, sides run with different builds, flags or data, or noise as big as the gap. Do the arithmetic too: speeding up a part that takes 10% of the run can save at most about 10%, so a bigger gain measured something else. When the runs themselves cannot rule these out, call it inconclusive and name what is open; when they can, say plainly which side is faster."
+     ]
+    ]
+   }
+  }
+ },
+ "runs": {
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "effort": "medium",
+  "reps": 3,
+  "timeout_s": 1200
+ },
+ "rule": "not written: the study stopped at the pilot (base at ceiling, the skill loaded in 0 of 16 runs); see decision.md"
+}
