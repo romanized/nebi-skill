@@ -40,6 +40,8 @@ The layers make the pass grow without a redesign. A new tool, language, workflow
 - **Lean agents have no MCP.** The shell helpers (`blendtool.py`, `claude-accounts`) carried the work.
 - **`defaults write` with old-style `{ enabled = 0; }` syntax stores strings,** and the Spotlight shortcut stayed on until it was rewritten as typed XML. Raycast 2 keeps its settings in an encrypted database, so its hotkey is set in Raycast itself.
 - **The register edit in the audit added two duplicate entries** because a `grep | head` cut off the existing ones. A test now fails on duplicate register names.
+- **A git marketplace pinned in `extraKnownMarketplaces` re-pins in three steps (2026-12-14).** `claude plugin marketplace add <url>#<sha>` refuses while settings.json lists the old ref. Change the ref in `~/.claude/settings.json`, then run `marketplace add <url>#<sha>` (in between, `marketplace update` reports the marketplace not found), then `claude plugin update <plugin>` once for user scope and once with `--scope project` from `~/`. The plugins stay installed throughout.
+- **`npx skills add` in a project, without `-g`, replaced the `.claude/skills/<name>` symlinks with real folders** and left the old copy in `.agents/skills` (ecommerce-workspace, 2026-12-14). Claude Code then loads the new copy, but the project has two. Afterwards, move each new folder into `.agents/skills` and restore the symlink.
 
 ## v2 plan
 
@@ -82,3 +84,4 @@ The layers make the pass grow without a redesign. A new tool, language, workflow
 ## Changelog
 
 - **2026-11-21, first run.** Score about 52 before and 81 after, both reconstructed from the lane reports and the audit (the dashboard does not exist yet). Still open: macOS 26.7.3 and the Ghostty cask (lead, after the audit), seven project repos left for per-project work, MCP servers waiting on authentication, claude.ai connector clean-up that only Nebi can click, Canva's skills moved upstream into `plugins/`, and the dashboard script itself.
+- **2026-12-14, skills and plugins layer.** Ten review lanes read the diff of the 29 installed sources that had moved past their pins. 20 were updated and verified against their new pins with `upstreams.mjs`, with local edits re-applied (the ad-creative research-first rule, the Blender LICENSE copies, the removed nested ffmpeg copy). 4 were held with a reason (jakubkrehel typography, rea 7.1.0, the motion router, xerj rc.107), 4 had nothing to apply, and Orca was left to update itself. The chrome-devtools skills and MCP server moved to 1.16.0 together, and Scrapling went to 0.5.4 with `load_dom=True` kept in nebi-tools.

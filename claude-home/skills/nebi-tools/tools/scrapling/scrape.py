@@ -47,7 +47,8 @@ def fetch(url, mode):
         return Fetcher.get(url)
     if mode == "stealth":
         from scrapling.fetchers import StealthyFetcher
-        return StealthyFetcher.fetch(url, solve_cloudflare=True, headless=True)
+        # load_dom=True: Scrapling 0.5.4 returns at domcontentloaded by default; keep waiting for the full load as before.
+        return StealthyFetcher.fetch(url, solve_cloudflare=True, headless=True, load_dom=True)
     # Scrapling 0.5 folded the dynamic fetcher into the stealthy one: same browser, no Cloudflare
     # solve, and it waits until the page's own requests have settled.
     from scrapling.fetchers import StealthyFetcher

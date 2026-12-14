@@ -1,4 +1,4 @@
-scrapling[fetchers]==0.5.3
+scrapling[fetchers]==0.5.4
 trendspy==0.1.6
 meta-ads-collector==1.7.3
 pillow==12.3.0

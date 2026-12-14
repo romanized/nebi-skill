@@ -50,7 +50,7 @@ One home for the tools and keys that used to sit in ecommerce-workspace. Nothing
 | Lighthouse, network, console | `chrome-devtools` MCP |
 | Attended work in Nebi's own Chrome, with his real logins and passkeys, while he is at the Mac | Opt-in only: the live Chrome route below. Never for unattended work. |
 
-**Live Chrome (opt-in, off by default).** chrome-devtools-mcp 1.15's `--autoConnect` drives Nebi's running Chrome (144 or newer) instead of an agent copy. Nebi turns it on once at `chrome://inspect/#remote-debugging` and clicks Allow in the dialog his Chrome shows when the server connects. It attaches to his default profile and sees every open window of it, so add it for one project only and remove it after: `claude mcp add -s local chrome-live -- npx -y chrome-devtools-mcp@1.15.0 --autoConnect --no-usage-statistics`, then `claude mcp remove -s local chrome-live`. vault.mjs never fills there: his Chrome has its own passwords and passkeys.
+**Live Chrome (opt-in, off by default).** chrome-devtools-mcp 1.16's `--autoConnect` drives Nebi's running Chrome (144 or newer) instead of an agent copy. Nebi turns it on once at `chrome://inspect/#remote-debugging` and clicks Allow in the dialog his Chrome shows when the server connects. It attaches to his default profile and sees every open window of it, so add it for one project only and remove it after: `claude mcp add -s local chrome-live -- npx -y chrome-devtools-mcp@1.16.0 --autoConnect --no-usage-statistics`, then `claude mcp remove -s local chrome-live`. vault.mjs never fills there: his Chrome has its own passwords and passkeys.
 
 ## Keys
 

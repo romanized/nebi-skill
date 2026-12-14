@@ -47,7 +47,8 @@ def _unescape(s):
 def fetch_html(url):
     from scrapling.fetchers import StealthyFetcher
 
-    page = StealthyFetcher.fetch(url, solve_cloudflare=True, headless=True)
+    # load_dom=True: Scrapling 0.5.4 returns at domcontentloaded by default; the Ad Library fills in late.
+    page = StealthyFetcher.fetch(url, solve_cloudflare=True, headless=True, load_dom=True)
     body = page.body if isinstance(page.body, str) else page.body.decode("utf-8", errors="replace")
     return page.status, body
 
