@@ -201,7 +201,7 @@ test('plugins resolve through installed_plugins.json by key, so an update never 
   const rows = Object.fromEntries(out.results.map((r) => [r.name, r.rows[0].status]));
   assert.equal(rows.demo, `upstream not checked; installed (plugin demo@mkt 2.0.0, commit ${'a'.repeat(12)} = pin)`);
   assert.equal(rows.old, `upstream not checked; installed (plugin old@mkt 1.0.0, commit ${'b'.repeat(12)}, pin ${'c'.repeat(12)}, disabled)`);
-  assert.match(rows.gone, /^upstream not checked; missing .*gone\/3\.0\.0 \(plugin gone@mkt\)$/);
+  assert.match(rows.gone, /^upstream not checked; missing .*gone[\\/]3\.0\.0 \(plugin gone@mkt\)$/);
   assert.equal(rows.unknown, 'upstream not checked; plugin unknown@mkt not in installed_plugins.json');
   // Enabled, user scope, from a remote marketplace and named by no entry: only stray.
   assert.deepEqual(out.unregisteredPlugins, ['stray@mkt']);
