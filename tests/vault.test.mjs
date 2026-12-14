@@ -303,7 +303,7 @@ test('fill and fill-otp drive a real headless Chrome', { skip: !chromeDrivesPage
   t.after(async () => {
     server.close();
     if (chrome.exitCode === null) { chrome.kill(); await once(chrome, 'exit'); }
-    fs.rmSync(profile, { recursive: true, force: true });
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* helper processes may still write after the main one exits (ENOTEMPTY on CI) */ }
   });
 
   const until = async (check, what, ms = 15_000) => {
