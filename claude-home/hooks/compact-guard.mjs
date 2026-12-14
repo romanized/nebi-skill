@@ -124,20 +124,40 @@ function collect(rows) {
   };
 }
 
-/** The open task checkpoint's goal and next step, when nebi-sessions saved one. */
-async function checkpointLine(cwd, session) {
+/**
+ * The open task checkpoint, when nebi-sessions saved one. nebi-sessions keeps the done list in
+ * lastState and the user's verbatim asks, failed approaches and proof pointers in notes, so both
+ * come back with the goal; otherwise a long session redoes or drops work after each compaction.
+ * Each field is cut to its own budget and the file path is given for the full text.
+ */
+async function checkpointLines(cwd, session) {
   try {
     const { show } = await import('../nebi/context.mjs');
     const { checkpoint, file } = show({ cwd, session });
     if (!checkpoint) return [];
-    return [`Task checkpoint ${file} [${checkpoint.status}]: goal: ${one(checkpoint.goal, 300)}; next step: ${one(checkpoint.nextStep, 300)}`];
+    const fields = [
+      ['Goal', checkpoint.goal, 300],
+      ['Done-check and quality bar', checkpoint.acceptance, 500],
+      ['State (what is done)', checkpoint.lastState, 700],
+      ['Next step', checkpoint.nextStep, 300],
+      ['Notes (asks, failed approaches, proof)', checkpoint.notes, 1500],
+    ].filter(([, value]) => typeof value === 'string' && value.trim());
+    return [
+      `Task checkpoint ${file} [${checkpoint.status}] (read the file for anything cut here; check it before redoing a step):`,
+      ...fields.map(([label, value, max]) => `- ${label}: ${one(value, max)}`),
+    ];
   } catch {
     return [];
   }
 }
 
-/** The facts as plain lines. Over the cap, the oldest item of the longest section goes first. */
+/**
+ * The facts as plain lines. Over the cap, the oldest item of the longest section goes first.
+ * `extra` (the checkpoint) is bounded by its own field cuts and never trimmed, so the cap applies
+ * to the transcript facts on top of it.
+ */
 function render(facts, extra = []) {
+  const cap = MAX_SNAPSHOT + extra.reduce((sum, line) => sum + line.length + 1, 0);
   const open = facts.jobs.filter((job) => job.status === 'started' || job.status === 'running');
   const closed = facts.jobs.filter((job) => !open.includes(job));
   const sections = [
@@ -153,7 +173,7 @@ function render(facts, extra = []) {
   const size = (items) => items.reduce((sum, item) => sum + item.length + 3, 0);
   const text = () => [...extra, ...sections.flatMap(([title, items]) => (items.length ? [title, ...items.map((item) => `- ${item}`)] : []))].join('\n');
   let out = text();
-  while (out.length > MAX_SNAPSHOT) {
+  while (out.length > cap) {
     const longest = sections.reduce((a, b) => (size(b[1]) > size(a[1]) ? b : a));
     if (!longest[1].length) break;
     longest[1] = longest[1].slice(1);
@@ -176,7 +196,7 @@ async function main() {
   const event = input.hook_event_name;
   if (event === 'SessionStart' && input.source !== 'compact') return;
   const facts = collect(readTranscript(input.transcript_path));
-  const text = render(facts, await checkpointLine(input.cwd ?? process.cwd(), input.session_id));
+  const text = render(facts, await checkpointLines(input.cwd ?? process.cwd(), input.session_id));
   if (!text) return;
   if (event === 'PreCompact') {
     process.stdout.write(`${SUMMARY_ASK}\n${text}\n`);

@@ -266,6 +266,7 @@ test('save() rejects malformed input before writing anything', () => {
     [call(h, 'save', [{ cwd, task: 't' }, { expectedRevision: null, goal: 'g' }]), /lastState must be a nonempty string/],
     [call(h, 'save', [{ cwd, task: 't' }, { expectedRevision: null, goal: 'g', lastState: 'l' }]), /nextStep must be a nonempty string/],
     [call(h, 'save', [{ cwd, task: 't' }, { expectedRevision: null, goal: 'g', lastState: 'l', nextStep: 'n', notes: 5 }]), /notes must be a string/],
+    [call(h, 'save', [{ cwd, task: 't' }, { expectedRevision: null, goal: 'g', lastState: 'l', nextStep: 'n', acceptance: 5 }]), /acceptance must be a string/],
     [call(h, 'save', [{ cwd, task: 'Bad_ID' }, checkpoint('g')]), /Task id must contain only/],
     [call(h, 'save', [{ cwd, task: '-lead' }, checkpoint('g')]), /Task id must contain only/],
     [call(h, 'save', [{ cwd, task: 'a'.repeat(102) }, checkpoint('g')]), /Task id must contain only/],
@@ -293,7 +294,7 @@ test('save() rejects an unsupported status without writing a checkpoint', () => 
 test('save() enforces the expected revision, carries status/notes and never rewrites history', () => {
   const h = home('save-revision');
   const cwd = makeRepo(path.join(h, 'repo'));
-  const first = call(h, 'save', [{ cwd, task: 't1' }, checkpoint('G1', null, { status: 'blocked', notes: 'keep me' })]);
+  const first = call(h, 'save', [{ cwd, task: 't1' }, checkpoint('G1', null, { status: 'blocked', notes: 'keep me', acceptance: 'suite green' })]);
   assert.equal(first.value.ok, true, first.value.error);
   const file = first.value.result.file;
   const raw1 = fs.readFileSync(file, 'utf8');
@@ -313,6 +314,7 @@ test('save() enforces the expected revision, carries status/notes and never rewr
   assert.equal(second.value.ok, true, second.value.error);
   assert.equal(second.value.result.checkpoint.status, 'blocked', 'status carries over when omitted');
   assert.equal(second.value.result.checkpoint.notes, 'keep me', 'notes carry over when omitted');
+  assert.equal(second.value.result.checkpoint.acceptance, 'suite green', 'acceptance carries over when omitted');
   const history = path.join(path.dirname(file), 'history', `${first.value.result.revision}.json`);
   assert.equal(fs.readFileSync(history, 'utf8'), raw1, 'the previous revision is preserved verbatim in history');
 

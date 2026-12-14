@@ -143,3 +143,26 @@ test('a promise written in a thinking block is carried over; its decisions are n
   assert.doesNotMatch(out, /fixed 2 s backoff/, 'reasoning in a thinking block stays out of the decisions list');
 });
 
+
+test('after a compaction the selected checkpoint comes back with its state, notes and done-check', () => {
+  const home = path.join(dir, 'home-checkpoint');
+  const cwd = mkdtempSync(path.join(dir, 'work-'));
+  const context = pathToFileURL(path.join(root, 'claude-home/nebi/context.mjs')).href;
+  const save = [
+    "import os from 'node:os';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `os.homedir = () => ${JSON.stringify(home)};`,
+    'syncBuiltinESMExports();',
+    `const { save } = await import(${JSON.stringify(context)});`,
+    `save({ cwd: ${JSON.stringify(cwd)}, session: 's-cp' }, { expectedRevision: null, goal: 'Ship the export', lastState: 'Steps 1-3 done (proof: run 812)', nextStep: 'Step 4 upload', notes: 'Ask 2 verbatim: keep the old bucket', acceptance: 'diff of ledger.parquet is empty' });`,
+  ].join('\n');
+  const saved = spawnSync(process.execPath, ['--input-type=module', '--eval', save], { encoding: 'utf8', env: { ...process.env, CLAUDE_SESSION_ID: '' } });
+  assert.equal(saved.status, 0, saved.stderr);
+  const out = runGuard({ hook_event_name: 'SessionStart', source: 'compact', transcript_path: transcript('checkpoint'), cwd, session_id: 's-cp' }, home);
+  const text = JSON.parse(out).hookSpecificOutput.additionalContext;
+  for (const want of ['Goal: Ship the export', 'State (what is done): Steps 1-3 done (proof: run 812)', 'Next step: Step 4 upload',
+    'Notes (asks, failed approaches, proof): Ask 2 verbatim: keep the old bucket', 'Done-check and quality bar: diff of ledger.parquet is empty']) {
+    assert.ok(text.includes(want), `missing: ${want}`);
+  }
+  assert.match(text, /825c0ad/, 'the transcript facts still come back beside the checkpoint');
+});

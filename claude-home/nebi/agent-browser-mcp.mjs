@@ -6,9 +6,17 @@
 // Before any agent browser exists it falls back to a throwaway Chrome.
 // stdout belongs to the MCP protocol: everything else goes to stderr.
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { ensureRunning, resolveAgent } from './agent-chrome.mjs'
 
 const PIN = 'chrome-devtools-mcp@1.15.0'
+// A pinned install runs the server as one process. Through npx, an `npm exec` parent
+// (about 44 MB) stays alive beside it for the whole session, in every session.
+// Install or refresh it with: npm install --prefix ~/.agents/nebi/npm/<PIN> <PIN>
+// A missing install (a new PIN, a fresh Mac) falls back to npx, so nothing breaks.
+const INSTALLED = path.join(os.homedir(), '.agents', 'nebi', 'npm', PIN, 'node_modules', '.bin', 'chrome-devtools-mcp')
 
 const agent = resolveAgent(process.cwd())
 // A browser still down gets a server anyway: its tools then report the failure,
@@ -17,6 +25,9 @@ if (agent && !(await ensureRunning(agent))) process.stderr.write(`agent-browser-
 // --backgroundNewPages: tabs agents open never steal focus from Nebi's windows.
 const target = agent ? ['--browserUrl', `http://127.0.0.1:${agent.port}`, '--backgroundNewPages'] : ['--isolated']
 
-const child = spawn('npx', ['-y', PIN, '--no-usage-statistics', ...target], { stdio: 'inherit' })
+const args = ['--no-usage-statistics', ...target]
+const child = fs.existsSync(INSTALLED)
+  ? spawn(process.execPath, [fs.realpathSync(INSTALLED), ...args], { stdio: 'inherit' })
+  : spawn('npx', ['-y', PIN, ...args], { stdio: 'inherit' })
 child.on('exit', (code) => process.exit(code ?? 0))
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => child.kill(signal))

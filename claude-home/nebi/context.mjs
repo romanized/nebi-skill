@@ -152,6 +152,7 @@ export function save(options, input) {
     if (typeof input[key] !== 'string' || !input[key].trim()) throw new Error(`${key} must be a nonempty string.`);
   }
   if (input.notes !== undefined && typeof input.notes !== 'string') throw new Error('notes must be a string.');
+  if (input.acceptance !== undefined && typeof input.acceptance !== 'string') throw new Error('acceptance must be a string.');
   register(scope);
   // Facts spawn git, so they are read before the lock: the critical section
   // stays a plain read-modify-write (observe() already does it this way).
@@ -172,7 +173,10 @@ export function save(options, input) {
       version: 1, projectId: scope.project.id, taskId: scope.taskId,
       checkout: scope.project.checkout, ...snapshot,
       goal: input.goal, lastState: input.lastState, nextStep: input.nextStep,
-      notes: input.notes ?? previous?.notes ?? '', status, updatedAt: now(), author: HARNESS,
+      notes: input.notes ?? previous?.notes ?? '',
+      // The done-check and the task's quality bar; the compaction guard restores it with the goal.
+      acceptance: input.acceptance ?? previous?.acceptance ?? '',
+      status, updatedAt: now(), author: HARNESS,
     };
     write(scope.file, checkpoint);
     return { file: scope.file, revision: hash(read(scope.file)), checkpoint };
@@ -235,7 +239,7 @@ function main() {
   const command = args.shift() || 'help';
   if (['help', '--help', '-h'].includes(command)) {
     console.log('Usage: node context.mjs show|list|save|select|migrate [--cwd PATH] [--session ID] [--task ID] [--all] [--project PATH]');
-    console.log('show/list are read-only. save takes JSON on stdin: expectedRevision, goal, lastState, nextStep, optional notes/status. select binds only this session. migrate copies the old note, never removes it; --project explicitly maps a legacy note lacking a path.');
+    console.log('show/list are read-only. save takes JSON on stdin: expectedRevision, goal, lastState, nextStep, optional notes/acceptance/status. select binds only this session. migrate copies the old note, never removes it; --project explicitly maps a legacy note lacking a path.');
     return;
   }
   const options = {};

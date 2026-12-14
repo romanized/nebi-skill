@@ -69,6 +69,13 @@ function loadAccounts () {
 const config = (account) => readJson(account.configFile) ?? {}
 const userServers = (account) => config(account).mcpServers ?? {}
 
+// A fixed key header on a remote MCP turns its OAuth sign-in off: every call bills that key,
+// not the plan the account signed in with, and `claude mcp list` still says Connected.
+// On 2026-12-10 fal went in this way and its free plan generations never applied.
+const KEY_HEADER = /authorization|api[-_]?key|token/i
+const keyHeaders = (server) => Object.keys(server?.headers ?? {}).filter((name) => KEY_HEADER.test(name))
+const KEY_ADVICE = 'calls bill that key, not a plan login; if the vendor offers OAuth, drop the header and sign in with /mcp'
+
 function loginCheck (account) {
   const login = config(account).oauthAccount ?? {}
   if (!login.emailAddress) return { ok: false, text: 'not signed in' }
@@ -181,6 +188,10 @@ function diff () {
     for (const link of linkDrift(account)) lines.push(`link ${link.name}: ${link.problem}${link.fixable ? ' (sync links it)' : ' (fix by hand)'}`)
     for (const name of plan.missing.find((entry) => entry.account === account).names) {
       lines.push(`MCP ${name}: missing at user scope (sync copies it from ${plan.union.get(name).from})`)
+    }
+    for (const [name, server] of Object.entries(userServers(account))) {
+      const headers = keyHeaders(server)
+      if (headers.length) lines.push(`MCP ${name}: signs in with a fixed ${headers.join(', ')} header; ${KEY_ADVICE}`)
     }
     issues += lines.length
     console.log(`${account.id} ${account.launcher}: ${lines.length ? '' : 'no drift'}`)
@@ -334,6 +345,10 @@ function mcpEverywhere (args) {
   const valued = new Set(['-s', '--scope', '-t', '--transport', '-e', '--env', '-H', '--header', '--client-id', '--callback-port'])
   const name = args.slice(1).find((arg, index, list) => !arg.startsWith('-') && !valued.has(list[index - 1]))
   const input = args.includes('-') ? fs.readFileSync(0, 'utf8') : undefined
+  const headerArgs = args.filter((_, index) => ['-H', '--header'].includes(args[index - 1])).map((arg) => arg.split(':')[0])
+  const added = verb === 'add-json' ? (() => { try { return JSON.parse(input ?? args[args.indexOf(name) + 1]) } catch { return null } })() : null
+  const keys = [...headerArgs.filter((header) => KEY_HEADER.test(header)), ...keyHeaders(added)]
+  if (keys.length) console.log(`WARNING: ${name} gets a fixed ${keys.join(', ')} header; ${KEY_ADVICE}`)
   let failures = 0
   for (const account of loadAccounts()) {
     if (verb !== 'remove' && account.skip.has(name)) { console.log(`${account.id}: skipped (mcpSkip)`); continue }

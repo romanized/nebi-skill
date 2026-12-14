@@ -205,6 +205,27 @@ test('diff shows the server union, conflicts and mcpSkip exclusions, and exits 1
   assert.match(r.stdout, /conflict: user MCP "clash" differs between accounts; pick one and run claude-accounts mcp add-json/);
 });
 
+test('diff flags a remote MCP that signs in with a fixed key header; mcp add warns before adding one', SYMLINKS, () => {
+  const dir = home();
+  registry(dir, { main: MAIN_ENTRY, b: B_ENTRY });
+  const keyed = { fal: { type: 'http', url: 'https://mcp.example/relay', headers: { Authorization: 'Key secret' } }, plain: { type: 'http', url: 'https://p' } };
+  mainConfig(dir, { ...oauth('nebi@example.com', 'Nebi Org', 'org-nebi'), mcpServers: keyed });
+  cfgIn(dir, '.claude-b', { ...oauth('omer@example.com', 'Omer Org', 'org-omer'), mcpServers: keyed });
+  linkAll(dir, '.claude-b');
+  const r = run(dir, ['diff']);
+  assert.equal(r.status, 1, `${r.stdout}${r.stderr}`);
+  assert.match(r.stdout, /MCP fal: signs in with a fixed Authorization header; calls bill that key, not a plan login/);
+  assert.ok(!r.stdout.includes('MCP plain:'), 'a server without a key header is not flagged');
+  assert.ok(!r.stdout.includes('secret'), 'the key value is never printed');
+
+  const stub = stubBin('keyhdr');
+  const add = run(dir, ['mcp', 'add-json', '-s', 'user', 'fal', JSON.stringify(keyed.fal)], { bin: stub.bin, env: { NEBI_STUB_LOG: stub.log } });
+  assert.equal(add.status, 0, add.stderr);
+  assert.match(add.stdout, /WARNING: fal gets a fixed Authorization header/);
+  const header = run(dir, ['mcp', 'add', '-s', 'user', '-H', 'X-API-Key: k', 'srv', 'https://x'], { bin: stub.bin, env: { NEBI_STUB_LOG: stub.log } });
+  assert.match(header.stdout, /WARNING: srv gets a fixed X-API-Key header/);
+});
+
 test('diff exits 0 when clean and lists project-scope MCP drift informationally only', SYMLINKS, () => {
   const dir = home();
   registry(dir, { main: MAIN_ENTRY, b: B_ENTRY });
