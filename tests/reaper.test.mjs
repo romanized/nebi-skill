@@ -165,23 +165,23 @@ test('skips: not idle long enough, busy, the calling session, keep file, an unkn
 
 test('a stuck background session is stopped through claude stop as its account, never signalled', async () => {
   const home = makeHome();
-  const stuck = addSession(home, { name: 'Branched session (Branch)', folder: '.claude-team2', sessionId: '93281f0a-14a4-42c0-9b52-29382496e23d', record: { kind: 'bg' } });
+  const stuck = addSession(home, { name: 'Branched session (Branch)', folder: '.claude-team2', sessionId: 'c0ffee42-0000-4000-8000-000000000001', record: { kind: 'bg' } });
   const fresh = addSession(home, { name: 'overnight', record: { kind: 'background', statusUpdatedAt: NOW - 1 * HOUR } });
   const broken = addSession(home, { name: 'unstoppable', sessionId: 'deadbeef-0000', record: { kind: 'bg' } });
   const sys = fakeSystem(home, [claudeProc(stuck), claudeProc(fresh), claudeProc(broken)]);
   const stops = [];
   sys.stopBackground = (configDir, id) => {
     stops.push([configDir, id]);
-    if (id === '93281f0a') sys.table.delete(stuck.pid);
-    return id === '93281f0a';
+    if (id === 'c0ffee42') sys.table.delete(stuck.pid);
+    return id === 'c0ffee42';
   };
   const plan = await buildPlan(OPTS, sys);
   const d = decisionFor(plan, 'Branched session (Branch)');
   assert.equal(d.action, 'stop');
-  assert.match(d.resume, /claude attach 93281f0a$/, 'the resume line attaches, since a stopped background session keeps its conversation');
+  assert.match(d.resume, /claude attach c0ffee42$/, 'the resume line attaches, since a stopped background session keeps its conversation');
   assert.match(decisionFor(plan, 'overnight').reason, /under 3 h/, 'a background run that is still recent is left alone');
   const results = await applyPlan(plan, sys);
-  assert.deepEqual(stops.sort(), [[path.join(home, '.claude'), 'deadbeef'], [path.join(home, '.claude-team2'), '93281f0a']]);
+  assert.deepEqual(stops.sort(), [[path.join(home, '.claude'), 'deadbeef'], [path.join(home, '.claude-team2'), 'c0ffee42']]);
   assert.deepEqual(sys.signals, [], 'no background session gets a signal');
   assert.equal(results.find(r => r.name === 'Branched session (Branch)').result, 'stopped (claude stop)');
   assert.equal(results.find(r => r.name === 'unstoppable').result, 'stop failed');
