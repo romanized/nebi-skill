@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // reaper: keeps a small Mac usable by closing what nobody is working on.
 //
-//   1. Idle Claude Code sessions on every account (and their MCP children go with them).
+//   1. Idle Claude Code sessions on every account (and their MCP children go with them). A background
+//      session (claude --bg, a branch sent to agent view) outlives its terminal by design, and one that
+//      hits a usage limit or waits on a question sits there for days: it gets `claude stop`, which keeps
+//      its conversation (claude attach brings it back), under the same idle rules.
 //   2. Orphaned MCP servers and runaway dev processes left behind by dead sessions.
 //   3. Roblox Studio windows an agent opened on a build-output place, when no Claude session has
 //      worked on a Roblox project for a while and Studio is not the front window.
@@ -35,6 +38,8 @@ export const LABEL = 'com.nebi.reaper'
 export const DEFAULTS = { idleHours: 12, fleetIdleHours: 24, studioIdleMin: 30 }
 export const MAKE_ROOM = { idleHours: 0.5, fleetIdleHours: 2, studioIdleMin: 0 }
 
+// Session kinds Claude Code's background daemon owns: sessions/<pid>.json says 'bg', `claude agents` 'background'.
+const BACKGROUND_KINDS = new Set(['bg', 'background'])
 const EXCLUDED = /withdrawal-desk|mailpit|postgres|docker|orbstack|railway|ollama/i
 const LOOP_TOOLS = new Set(['ScheduleWakeup', 'CronCreate'])
 const LOOP_TAIL_LINES = 300
@@ -101,6 +106,21 @@ export function realSystem({ home = homedir() } = {}) {
       }
     },
     exec: (cmd, args) => run(cmd, args),
+    // `claude stop <id>` for a background session, run as its account. The default account runs
+    // without CLAUDE_CONFIG_DIR: pointing it at ~/.claude would read the wrong global config.
+    // Absolute path, because launchd's PATH has no ~/.local/bin.
+    stopBackground: (configDir, id) => {
+      const bin = join(home, '.local/bin/claude')
+      const env = { ...process.env }
+      if (configDir === join(home, '.claude')) delete env.CLAUDE_CONFIG_DIR
+      else env.CLAUDE_CONFIG_DIR = configDir
+      try {
+        execFileSync(existsSync(bin) ? bin : 'claude', ['stop', id], { env, stdio: 'ignore', timeout: 30000 })
+        return true
+      } catch {
+        return false
+      }
+    },
     swap: () => {
       try {
         const match = /used = ([\d.]+)M/.exec(run('sysctl', ['-n', 'vm.swapusage']))
@@ -220,12 +240,16 @@ export function readSessions(home, table) {
   return sessions
 }
 
+/** The id `claude stop` and `claude attach` take for a background session. */
+export const backgroundId = session => String(session.sessionId).slice(0, 8)
+
 export function resumeCommand(session, { launcherExists }) {
   const cwd = /^[\w@%+=:,./-]+$/.test(session.cwd) ? session.cwd : `'${session.cwd.replace(/'/g, `'\\''`)}'`
+  const how = BACKGROUND_KINDS.has(session.kind) ? `attach ${backgroundId(session)}` : `--resume ${session.sessionId}`
   const launcher = LAUNCHERS[session.account]
-  if (launcher && launcherExists(launcher)) return `cd ${cwd} && ${launcher} --resume ${session.sessionId}`
-  if (session.account === MAIN_ACCOUNT) return `cd ${cwd} && claude --resume ${session.sessionId}`
-  return `cd ${cwd} && CLAUDE_CONFIG_DIR=${session.configDir} claude --resume ${session.sessionId}`
+  if (launcher && launcherExists(launcher)) return `cd ${cwd} && ${launcher} ${how}`
+  if (session.account === MAIN_ACCOUNT) return `cd ${cwd} && claude ${how}`
+  return `cd ${cwd} && CLAUDE_CONFIG_DIR=${session.configDir} claude ${how}`
 }
 
 export function readKeepList(home) {
@@ -403,16 +427,18 @@ function planSessions({ sessions, table, opts, now, keep, home, self }) {
     const hot = tree.find(p => p.cpu > CPU_BUSY)
     const excluded = exclusionOf(session.cwd, session.name)
     const idleLimit = opts.idleHours * 3600000
+    const background = BACKGROUND_KINDS.has(session.kind)
     let file
     let lines
     if (idleMs < idleLimit) skip(`idle ${base.idleHours} h, under ${opts.idleHours} h`)
     else if (session.messagingSocketPath && session.messagingSocketPath === self.socket || self.pids.has(session.pid)) skip('this is the calling session')
     else if (excluded) skip(`excluded: ${excluded}`)
     else if (isKept(keep, session.name, session.sessionId)) skip('in keep.txt')
-    else if (session.kind && session.kind !== 'interactive') skip(`${session.kind} session`)
+    else if (session.kind && session.kind !== 'interactive' && !background) skip(`${session.kind} session`)
     else if (peer && idleMs < opts.fleetIdleHours * 3600000) skip(`fleet: ${peer.name || peer.pid} is ${peer.status} in the same project, idle under ${opts.fleetIdleHours} h`)
     else if (hot) skip(`child pid ${hot.pid} at ${hot.cpu}% CPU`)
     else if ((file = transcriptPath(session, home)) && hasPendingLoop(lines = tailLines(file, LOOP_TAIL_LINES))) skip('pending loop (ScheduleWakeup or CronCreate)')
+    else if (background) decisions.push({ ...base, action: 'stop', configDir: session.configDir, backgroundId: backgroundId(session), reason: `background session idle ${base.idleHours} h`, ...sessionTopic(lines ?? []) })
     else decisions.push({ ...base, action: 'close', reason: `idle ${base.idleHours} h`, ...sessionTopic(lines ?? []) })
   }
   return decisions
@@ -502,7 +528,7 @@ export async function buildPlan(opts, sys) {
   const studio = planStudio({ table, sessions, opts, now, state: readState(home), home, front: sys.frontmostApp?.() ?? '' })
   const orphans = await planOrphans({ table, sessions, sys, self })
   const decisions = [...sessionDecisions, ...(studio.decision ? [studio.decision] : []), ...orphans]
-  const acting = decisions.filter(d => ['close', 'quit', 'kill'].includes(d.action))
+  const acting = decisions.filter(d => ['close', 'stop', 'quit', 'kill'].includes(d.action))
   return {
     time: new Date(now).toISOString(),
     mode: opts.apply ? 'apply' : 'dry-run',
@@ -560,14 +586,17 @@ export async function applyPlan(plan, sys) {
   const home = sys.home
   const results = []
   for (const d of plan.decisions) {
-    if (d.action === 'close') {
+    if (d.action === 'close' || d.action === 'stop') {
       const topic = Object.fromEntries(['title', 'lastPrompt', 'lastStatus'].filter(key => d[key]).map(key => [key, d[key]]))
       appendLog(home, {
         time: new Date(sys.now()).toISOString(), kind: 'session', account: d.account, name: d.name, project: d.project,
         idleHours: d.idleHours, rssMb: mb(d.rssKb), pid: d.pid, sessionId: d.sessionId, resume: d.resume, ...topic,
       })
-      const result = await closeSession(sys, d.pid)
-      if (result.startsWith('closed')) sys.notify?.(...closeNotice(d))
+      // A background session is stopped through Claude Code, never signalled: a failed stop is reported.
+      const result = d.action === 'stop'
+        ? (sys.stopBackground(d.configDir, d.backgroundId) && await waitGone(sys, d.pid, 10000) ? 'stopped (claude stop)' : 'stop failed')
+        : await closeSession(sys, d.pid)
+      if (result.startsWith('closed') || result.startsWith('stopped')) sys.notify?.(...closeNotice(d))
       results.push({ ...d, result })
     } else if (d.action === 'quit') {
       appendLog(home, { time: new Date(sys.now()).toISOString(), kind: 'studio', rssMb: mb(d.rssKb), reason: d.reason })
@@ -611,7 +640,7 @@ export function renderPlan(plan, results = null) {
   else {
     const width = Math.max(...acts.map(d => who(d).length)) + 2
     for (const d of acts) {
-      const verb = { close: 'close', quit: 'quit ', kill: 'kill ' }[d.action]
+      const verb = { close: 'close', stop: 'stop ', quit: 'quit ', kill: 'kill ' }[d.action]
       lines.push(`  ${verb}  ${who(d).padEnd(width)} ${String(mb(d.rssKb)).padStart(5)} MB  ${d.reason}${resultOf(d) ? `  -> ${resultOf(d)}` : ''}`)
       lines.push(...topicLines(d, '         '))
     }

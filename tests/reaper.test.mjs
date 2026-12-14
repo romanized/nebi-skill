@@ -135,7 +135,7 @@ test('an idle session past the threshold is closed, with its children counted in
   assert.equal(plan.freeMb, 400);
 });
 
-test('skips: not idle long enough, busy, the calling session, keep file, bg kind', async () => {
+test('skips: not idle long enough, busy, the calling session, keep file, an unknown kind', async () => {
   const home = makeHome();
   const fresh = addSession(home, { name: 'fresh', record: { statusUpdatedAt: NOW - 1 * HOUR } });
   const busy = addSession(home, { name: 'busy', record: { status: 'busy' } });
@@ -143,7 +143,7 @@ test('skips: not idle long enough, busy, the calling session, keep file, bg kind
   const parent = addSession(home, { name: 'parent-of-reaper' });
   const kept = addSession(home, { name: 'kept' });
   const byId = addSession(home, { name: 'kept-by-id', sessionId: 'keep-this-id' });
-  const bg = addSession(home, { name: 'bg', record: { kind: 'bg' } });
+  const bg = addSession(home, { name: 'bg', record: { kind: 'sdk' } });
   const lane = addSession(home, { name: 'mm-loop-9' });
   fs.mkdirSync(path.join(home, '.agents/nebi/reaper'), { recursive: true });
   fs.writeFileSync(path.join(home, '.agents/nebi/reaper/keep.txt'), '# never close\nkept\nkeep-this-id  # by id\nmm-*  # paused fleet lanes\n*\n');
@@ -159,8 +159,33 @@ test('skips: not idle long enough, busy, the calling session, keep file, bg kind
   assert.match(decisionFor(plan, 'kept').reason, /keep\.txt/);
   assert.match(decisionFor(plan, 'kept-by-id').reason, /keep\.txt/);
   assert.match(decisionFor(plan, 'mm-loop-9').reason, /keep\.txt/, 'a trailing * keeps every name with that prefix');
-  assert.match(decisionFor(plan, 'bg').reason, /bg session/);
+  assert.match(decisionFor(plan, 'bg').reason, /sdk session/);
   assert.equal(plan.decisions.filter(d => d.action === 'close').length, 0);
+});
+
+test('a stuck background session is stopped through claude stop as its account, never signalled', async () => {
+  const home = makeHome();
+  const stuck = addSession(home, { name: 'Branched session (Branch)', folder: '.claude-team2', sessionId: '93281f0a-14a4-42c0-9b52-29382496e23d', record: { kind: 'bg' } });
+  const fresh = addSession(home, { name: 'overnight', record: { kind: 'background', statusUpdatedAt: NOW - 1 * HOUR } });
+  const broken = addSession(home, { name: 'unstoppable', sessionId: 'deadbeef-0000', record: { kind: 'bg' } });
+  const sys = fakeSystem(home, [claudeProc(stuck), claudeProc(fresh), claudeProc(broken)]);
+  const stops = [];
+  sys.stopBackground = (configDir, id) => {
+    stops.push([configDir, id]);
+    if (id === '93281f0a') sys.table.delete(stuck.pid);
+    return id === '93281f0a';
+  };
+  const plan = await buildPlan(OPTS, sys);
+  const d = decisionFor(plan, 'Branched session (Branch)');
+  assert.equal(d.action, 'stop');
+  assert.match(d.resume, /claude attach 93281f0a$/, 'the resume line attaches, since a stopped background session keeps its conversation');
+  assert.match(decisionFor(plan, 'overnight').reason, /under 3 h/, 'a background run that is still recent is left alone');
+  const results = await applyPlan(plan, sys);
+  assert.deepEqual(stops.sort(), [[path.join(home, '.claude'), 'deadbeef'], [path.join(home, '.claude-team2'), '93281f0a']]);
+  assert.deepEqual(sys.signals, [], 'no background session gets a signal');
+  assert.equal(results.find(r => r.name === 'Branched session (Branch)').result, 'stopped (claude stop)');
+  assert.equal(results.find(r => r.name === 'unstoppable').result, 'stop failed');
+  assert.ok(readLog(home).some(e => e.sessionId === stuck.sessionId), 'the stop is logged with the session id');
 });
 
 test('a dead pid or a recycled pid is not a session', async () => {
