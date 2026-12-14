@@ -42,6 +42,7 @@ The layers make the pass grow without a redesign. A new tool, language, workflow
 - **The register edit in the audit added two duplicate entries** because a `grep | head` cut off the existing ones. A test now fails on duplicate register names.
 - **A git marketplace pinned in `extraKnownMarketplaces` re-pins in three steps (2026-12-14).** `claude plugin marketplace add <url>#<sha>` refuses while settings.json lists the old ref. Change the ref in `~/.claude/settings.json`, then run `marketplace add <url>#<sha>` (in between, `marketplace update` reports the marketplace not found), then `claude plugin update <plugin>` once for user scope and once with `--scope project` from `~/`. The plugins stay installed throughout.
 - **`npx skills add` in a project, without `-g`, replaced the `.claude/skills/<name>` symlinks with real folders** and left the old copy in `.agents/skills` (ecommerce-workspace, 2026-12-14). Claude Code then loads the new copy, but the project has two. Afterwards, move each new folder into `.agents/skills` and restore the symlink.
+- **A skill repo that also ships a plugin layout loads twice** (`name` and `name:name`): Claude Code reads a nested `skills/<name>/SKILL.md` under a global skill folder as a plugin. ffmpeg-skill and humanizer 5.0.0 both did it. After the update, move the nested copy to `~/.agents/nebi/backups/`; the register's `localEdits` says which.
 
 ## v2 plan
 
