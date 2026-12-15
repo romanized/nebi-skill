@@ -605,7 +605,7 @@ test('macOS gets the hourly claude update LaunchAgent, written idempotently and 
   assert.match(first.stdout, /com\.nebi\.claude-update .*: written; not loaded \(staged --home\)/);
   const text = fs.readFileSync(plist, 'utf8');
   assert.match(text, /<key>Label<\/key>\s*<string>com\.nebi\.claude-update<\/string>/);
-  assert.match(text, /<string>\/bin\/sh<\/string>\s*<string>-c<\/string>\s*<string>date \+==%Y-%m-%dT%H:%M:%S%z; claude update<\/string>/);
+  assert.match(text, /<string>\/bin\/sh<\/string>\s*<string>-c<\/string>\s*<string>date \+==%Y-%m-%dT%H:%M:%S%z; claude update; node ~\/\.claude\/nebi\/accounts\.mjs refresh<\/string>/);
   assert.match(text, /<key>StartInterval<\/key>\s*<integer>3600<\/integer>/);
   assert.match(text, /<key>PATH<\/key>\s*<string>[^<]+<\/string>/);
   const lint = spawnSync('plutil', ['-lint', plist], { encoding: 'utf8' });

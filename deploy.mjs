@@ -18,7 +18,8 @@
  *   compaction guard, Stop proof nudge, SessionEnd state refresh) WITHOUT touching
  *   anything else in the file.
  * - macOS: writes and loads the com.nebi.claude-update LaunchAgent (hourly
- *   `claude update`), because the env turns the in-session autoupdater off.
+ *   `claude update`, because the env turns the in-session autoupdater off, then
+ *   `accounts.mjs refresh`, which keeps idle accounts signed in).
  * - Reports measured skill-listing size, bindings dates, and core section parity.
  * - Warns (never fails) on a dirty repo tree and stamps the deployed commit and
  *   dirty flag into ~/.claude/nebi/DEPLOYED (claude-home/nebi/deploy-stamp.mjs).
@@ -976,9 +977,11 @@ function mergeSettings(backupSuffix) {
 // DISABLE_AUTOUPDATER stops only the in-session updater: `claude update` checks
 // DISABLE_UPDATES alone (2.1.288), so this hourly job keeps Claude Code current.
 // Hourly since 2026-11-21: a daily 05:30 run left an evening release waiting up
-// to 9.5 hours. The timestamp line marks each run in the log.
+// to 9.5 hours. The timestamp line marks each run in the log. The refresh renews
+// the login of every account without an open session; it was once added to the
+// installed plist by hand and the next deploy dropped it (2026-12-14).
 const UPDATE_AGENT_LABEL = 'com.nebi.claude-update';
-const UPDATE_AGENT_COMMAND = 'date +==%Y-%m-%dT%H:%M:%S%z; claude update';
+const UPDATE_AGENT_COMMAND = 'date +==%Y-%m-%dT%H:%M:%S%z; claude update; node ~/.claude/nebi/accounts.mjs refresh';
 
 function updateAgentPath() {
   return path.join(HOME, 'Library', 'LaunchAgents', `${UPDATE_AGENT_LABEL}.plist`);
@@ -986,7 +989,7 @@ function updateAgentPath() {
 
 const xmlText = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The agent's plist: `claude update` every hour with the deploying shell's PATH. */
+/** The agent's plist: `claude update` and the login refresh every hour with the deploying shell's PATH. */
 function updateAgentPlist() {
   const log = path.join(HOME, 'Library', 'Logs', `${UPDATE_AGENT_LABEL}.log`);
   return `<?xml version="1.0" encoding="UTF-8"?>
