@@ -74,7 +74,8 @@ function realSys() {
     home,
     now: () => Date.now(),
     uid: () => process.getuid(),
-    node: process.execPath,
+    // The stable Homebrew link, not the versioned Cellar path that a brew upgrade removes.
+    node: existsSync('/opt/homebrew/bin/node') ? '/opt/homebrew/bin/node' : process.execPath,
     path: process.env.PATH ?? '/usr/bin:/bin',
     freeGb: () => {
       const s = statfsSync(existsSync('/System/Volumes/Data') ? '/System/Volumes/Data' : home);
