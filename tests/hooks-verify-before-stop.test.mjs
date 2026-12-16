@@ -336,3 +336,43 @@ test('hook beacon text is cleaned and truncated at 300 code points', () => {
   assert.ok(beacon.text.endsWith('…'));
   assert.ok(beacon.text.startsWith('y'), 'the "Done —" status label is stripped from the text');
 });
+
+const OPEN_ASK = /unanswered question from earlier \(\\?"answers on OSS VAT/;
+const running = { b1: { type: 'local_bash', status: 'running', description: 'upload' } };
+
+test('an open ask in the mod beacon turns a ⏳ or ✅ reply into one ❓ nudge; a ❓ reply passes', () => {
+  const home = path.join(fixtureRoot, 'open-ask-mod');
+  const file = beaconPath(home, 'amazon');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({
+    version: 2, writer: 'mod', sessionId: 'amazon', kind: 'need', heartbeatAt: Date.now(),
+    ask: { what: 'answers on OSS VAT registration, an eBay.de test and Austria' }, askedAt: Date.now() - 900_000,
+  }));
+  const working = runHook(home, { session_id: 'amazon', last_assistant_message: 'Plan ready.\n\n⏳ Working — upload still running', background_tasks: running });
+  assert.match(working, OPEN_ASK);
+  assert.match(working, /ends on ⏳/);
+  const done = runHook(home, { session_id: 'amazon', last_assistant_message: 'All set.\n\n✅ Done — plan is ready', background_tasks: {} });
+  assert.match(done, OPEN_ASK);
+  const asking = runHook(home, {
+    session_id: 'amazon',
+    last_assistant_message: 'Upload still running. Should I register for OSS VAT, the eBay.de test and Austria? I recommend yes.\n\n❓ Need you — yes or no on OSS VAT, eBay.de and Austria',
+    background_tasks: running,
+  });
+  assert.doesNotMatch(asking, OPEN_ASK);
+  assert.equal(runHook(home, { session_id: 'amazon', stop_hook_active: true, last_assistant_message: '⏳ Working — upload' }), '');
+});
+
+test('the hook beacon carries an ask through a background-task turn and nudges; a turn Nebi typed clears it', () => {
+  const home = path.join(fixtureRoot, 'open-ask-hook');
+  const asked = writeTranscript(home, 'asked', [prompt('plan the ads'), said('x')]);
+  runHook(home, { session_id: 'hk', transcript_path: asked, last_assistant_message: 'Three calls for you.\n\n❓ Need you — answers on OSS VAT registration, eBay.de and Austria', background_tasks: {} });
+  const notified = writeTranscript(home, 'notified', [
+    { type: 'user', origin: { kind: 'task-notification' }, message: { role: 'user', content: '<task-notification>done</task-notification>' } },
+    said('y'),
+  ]);
+  const out = runHook(home, { session_id: 'hk', transcript_path: notified, last_assistant_message: 'Agent finished.\n\n⏳ Working — upload still running', background_tasks: running });
+  assert.match(out, OPEN_ASK);
+  const typed = writeTranscript(home, 'typed', [prompt('yes to all'), said('z')]);
+  const after = runHook(home, { session_id: 'hk', transcript_path: typed, last_assistant_message: 'Registering now.\n\n⏳ Working — OSS form', background_tasks: running });
+  assert.doesNotMatch(after, OPEN_ASK);
+});

@@ -160,6 +160,9 @@ const NON_SKILL_FILES = [
   // Reaper: closes idle sessions, orphaned MCP servers and idle Roblox Studio; its LaunchAgent plist runs it.
   'nebi/reaper.mjs',
   'nebi/launchd/com.nebi.reaper.plist',
+  // Disk check: free space every 6 h, a banner when low, a weekly report of old agent leftovers; never deletes.
+  'nebi/disk-check.mjs',
+  'nebi/launchd/com.nebi.disk-check.plist',
   // Read-only check: would subagentPromptCacheTtl 1h pay off? (upstream gist, pinned in upstreams.json)
   'nebi/cache_gap_check.py',
   // Hygiene reports (Mythos review 2026-12-06): the effort trial's before/after table, the

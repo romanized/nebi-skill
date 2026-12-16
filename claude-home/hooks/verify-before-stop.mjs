@@ -274,6 +274,16 @@ async function writeHookBeacon(input, msg) {
   writeFileSync(file, `${JSON.stringify(beacon, null, 2)}\n`);
 }
 
+/**
+ * The open ask in this session's beacon file, read after writeHookBeacon ran, or null. Either
+ * writer keeps an ask only until a prompt Nebi typed, so one here is still unanswered.
+ */
+function openAsk(sessionId) {
+  if (typeof sessionId !== 'string' || !sessionId || safeSessionId(sessionId) !== sessionId) return null;
+  const what = readJson(path.join(BEACON_DIR, `${sessionId}.json`))?.ask?.what;
+  return typeof what === 'string' && what.trim() ? clean(what, 160) : null;
+}
+
 /** Parsed ledger entries for this session, or null when no ledger file exists. */
 function readLedger(sessionId) {
   const file = path.join(LEDGER_DIR, `${safeSessionId(sessionId)}.jsonl`);
@@ -315,6 +325,19 @@ async function main() {
   const tasks = backgroundTaskList(input.background_tasks)?.filter((t) => !isWatcher(t)) ?? null;
   const running = countRunning(tasks);
   const status = finalStatus(msg);
+  // An unanswered ask (2026-12-16): the band says NEED YOU while the reply says ⏳ or ✅, and the
+  // user cannot tell what to answer. One status: ❓, with the question restated.
+  const unanswered = HEADLESS || status === '❓' || !msg ? null : openAsk(input.session_id);
+  if (unanswered !== null) {
+    emit(
+      `Soft check (§3): the user still has an unanswered question from earlier ("${unanswered}"), and ` +
+        'the NEED YOU band above their prompt shows it, but this reply ends on ' +
+        `${status ?? 'no status line'}. Two signals leave them unsure what to answer. End with ❓ Need you ` +
+        'instead: restate the open question in a line or two above the status line (what it is, your ' +
+        'pick), and mention work still running in the body, not in a second status line.',
+    );
+    return;
+  }
   // Checked before the in-flight branch: asks shrink to shorthand mid-run.
   if (status === '❓' && bareAsk(msg)) {
     emit(
