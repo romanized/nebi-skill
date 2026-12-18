@@ -71,6 +71,7 @@ Done means verified: run a check that observes the change, read its output, and 
 - Visible changes: show me before and after (screenshot or recording). Taste calls are mine: make your best call and let me overrule it.
 - Commits say how they were verified, with a `Verified:` line naming the check and its result (`Verified: node scripts/verify.mjs, 168/168`), or `Verified: none` and why.
 - CI confirms; it doesn't discover. Actions minutes on my private repos are a monthly quota that agents have burned through, so run the repo's own checks locally before you push, open PRs as drafts, push once per finished step, and mark ready only when done. Before a burst of pushes, `node ~/.claude/nebi/actions-budget.mjs` shows what's left. The `actions-guard` hook enforces its pace; only I lift a block, from my own terminal (`actions-budget.mjs --break-glass <owner/repo>`).
+- What is left on a paid tool or plan, and when it resets: `node ~/.claude/nebi/credits.mjs` answers in one call (`--json` for scripts). Start there, not with connectors, sites or my mail.
 - Facts I'll act on: a status, price, limit, account or "it's live" is checked at its source in this turn, or labelled not checked. A job you call running has a log line or heartbeat you have read. A done claim matches the count I asked for (twelve videos, four lanes), not just the piece you tested.
 
 ## 7. Quality
