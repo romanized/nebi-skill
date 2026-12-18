@@ -40,7 +40,8 @@
       "also": "mcp__elevenlabs__account_get_usage",
       "sources": [
         { "fact": "GET /v1/user/subscription returns tier, character_count, character_limit, next_character_count_reset_unix", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" },
-        { "fact": "xi-api-key header works (docs page shows none)", "source": "real call, HTTP 200", "checked": "2026-12-18" }
+        { "fact": "xi-api-key header works (docs page shows none)", "source": "real call, HTTP 200", "checked": "2026-12-18" },
+        { "fact": "this key is allowed on the music endpoint (an empty request answers 422, not 401), so music needs no key of its own", "source": "real call: POST /v1/music with an empty body", "checked": "2026-12-18" }
       ]
     },
     {
@@ -52,17 +53,6 @@
       "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY_PAYG", "auth": "xi-api-key", "parser": "elevenlabs" },
       "sources": [
         { "fact": "same endpoint as the main key", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" }
-      ]
-    },
-    {
-      "id": "elevenlabs-music",
-      "name": "ElevenLabs (music key)",
-      "use": "ElevenLabs music account",
-      "allowance": "plan credits per month (live check shows tier and limit)",
-      "reset": { "type": "billing-cycle", "note": "the live check returns the exact time" },
-      "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY_MUSIC", "auth": "xi-api-key", "parser": "elevenlabs" },
-      "sources": [
-        { "fact": "same endpoint as the main key; this key answered 401 invalid_api_key", "source": "real call", "checked": "2026-12-18" }
       ]
     },
     {
@@ -86,7 +76,7 @@
       "name": "Gemini API (Google AI Pro)",
       "use": "Gemini, Nano Banana, Veo, Lyria through GEMINI_API_KEY",
       "allowance": "$10 credit a month with Google AI Pro; each grant lasts 12 months; used only while the prepay balance is above 0",
-      "reset": { "type": "billing-cycle", "note": "a new $10 grant each month; unused grants stay for 12 months, so nothing lapses at month end" },
+      "reset": { "type": "none", "note": "a new $10 credit arrives each month with Google AI Pro and stays for 12 months, so nothing lapses at month end" },
       "check": { "kind": "manual", "url": "https://aistudio.google.com/billing", "note": "no balance endpoint for an API key found; a 402 means the prepay balance is at 0 and only Nebi can top up" },
       "sources": [
         { "fact": "Google AI Pro includes $10/month of GenAI and Cloud credit; Cloud credits expire a year after grant", "source": "https://blog.google/innovation-and-ai/technology/developers-tools/gdp-premium-ai-pro-ultra/ (search excerpt; developers.google.com/program/plans-and-pricing did not render)", "checked": "2026-12-18" },
@@ -176,13 +166,13 @@
       "tier": "main",
       "name": "Higgsfield",
       "use": "image and video generation; free or unlimited generations only on the website",
-      "allowance": "plan credits (the live check shows the plan)",
-      "reset": { "type": "unknown", "note": "monthly on the plan's billing day, which the CLI does not report; set it in local.json" },
+      "allowance": "plan credits every 30 days (the live check shows the plan); unused plan credits are removed at each renewal",
+      "reset": { "type": "interval", "days": 30, "note": "the plan grant comes every 30 days, not on a calendar day; put the time of the last 'Subscription Credits' grant in local.json as anchor, and the grant size as limit (find both with `higgsfield account transactions --size 100 --cursor <offset> --json`)" },
       "check": { "kind": "cli", "command": ["higgsfield", "account", "status", "--json"], "parser": "higgsfield" },
       "also": "mcp__higgsfield__balance",
       "sources": [
         { "fact": "`higgsfield account status --json` returns credits and subscription_plan_type", "source": "real call", "checked": "2026-12-18" },
-        { "fact": "reset rule", "source": "not checked" }
+        { "fact": "grants of 'Subscription Credits' sit exactly 30 days apart, each with a 'Subscription Credits Reset' deduction of what was left", "source": "real call: higgsfield account transactions, five grants from July to November 2026", "checked": "2026-12-18" }
       ]
     },
     {
@@ -191,11 +181,12 @@
       "name": "Runway",
       "use": "video generation; Unlimited plan runs only on the website",
       "allowance": "plan credits per month plus any purchased credits (the connected tool shows both)",
-      "reset": { "type": "unknown", "note": "monthly on the plan's billing day, which the connected tool does not report; set it in local.json" },
+      "reset": { "type": "unknown", "note": "monthly on the plan's billing day, shown only on the billing page behind a sign-in (Settings > Billing); set it in local.json. Plan credits below the Max plan do not roll over" },
       "check": { "kind": "mcp", "tool": "mcp__runway__show_plans_and_credits" },
       "sources": [
         { "fact": "the tool returns planName and credits { plan, purchased, total }, no renewal date", "source": "real call", "checked": "2026-12-18" },
-        { "fact": "reset rule", "source": "not checked" }
+        { "fact": "the plans card lists 'Unused credits roll over for 1 month' only under Max", "source": "real call: mcp__runway__show_plans_and_credits", "checked": "2026-12-18" },
+        { "fact": "renewal day", "source": "not checked: billing page needs a sign-in" }
       ]
     },
     {

@@ -21,6 +21,8 @@
 // keys). Account-specific facts go in ~/.agents/nebi/credits/local.json, an object keyed by service id whose
 // fields replace the seed's (for example {"claude-api-credit": {"reset": {"type": "billing-cycle", "day": 6}}}).
 // An id the seed lacks adds a whole entry (one Claude API credit row per account), and "hidden": true drops one.
+// A plan that renews every N days rather than on a calendar day takes {"reset": {"type": "interval", "days": 30,
+// "anchor": "<a renewal that was seen, ISO>"}}; "limit" gives a plan's size when its check reports only a balance.
 // Live results are cached in ~/.agents/nebi/credits/cache.json, noted balances in recorded.json beside it. Keys come from the environment, then
 // ~/.agents/nebi/secrets/tools.env, and are only ever sent to their own endpoint, never printed.
 // Live checks are read-only balance calls, run in parallel with a short timeout, so the table always prints.
@@ -65,8 +67,17 @@ export function zonedTime(year, month, day, hour, minute, tz) {
 
 const daysIn = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
-/** Next reset instant for a rule, or null when the rule has no fixed date (rolling, none, unknown, a cycle day not set). */
+/** Next reset of a plan that renews every fixed number of days, counted from one renewal that was seen (the anchor). */
+function nextInterval(rule, now) {
+  const anchor = Date.parse(rule.anchor);
+  const step = rule.days * DAY;
+  if (!Number.isFinite(anchor) || !(step > 0)) return null;
+  return now < anchor ? anchor : anchor + (Math.floor((now - anchor) / step) + 1) * step;
+}
+
+/** Next reset instant for a rule, or null when the rule has no fixed date (rolling, none, unknown, a cycle day or anchor not set). */
 export function nextReset(rule, now) {
+  if (rule?.type === 'interval') return nextInterval(rule, now);
   if (!rule || !['monthly', 'billing-cycle'].includes(rule.type) || !Number.isInteger(rule.day)) return null;
   const tz = rule.tz || 'UTC';
   const [hour, minute] = (rule.time || '00:00').split(':').map(Number);
@@ -261,6 +272,7 @@ function resetText(rule, resetsAt, now) {
   if (rule?.type === 'none') return 'never (prepaid)';
   if (rule?.type === 'rolling') return `rolling ${rule.hours}h`;
   if (rule?.type === 'billing-cycle') return 'billing day unset';
+  if (rule?.type === 'interval') return `every ${rule.days} days, last renewal unset`;
   return 'unknown';
 }
 
@@ -282,10 +294,12 @@ function rowFrom(entry, live, now) {
   const rows = Array.isArray(live.data) ? live.data : [live.data];
   return rows.map((d) => {
     resetsAt = d.resetsAt ?? nextReset(entry.reset, now);
-    const left = d.left ?? (d.limit != null && d.used != null ? d.limit - d.used : undefined);
-    const share = d.share ?? (d.limit ? left / d.limit : null);
+    // A check that reports a balance but not the plan's size takes the size from the entry (`limit`).
+    const limit = d.limit ?? entry.limit ?? null;
+    const left = d.left ?? (limit != null && d.used != null ? limit - d.used : undefined);
+    const share = d.share ?? (limit ? left / limit : null);
     const text = d.text ?? [
-      d.limit != null ? `${fmtNum(left)} of ${fmtNum(d.limit)} ${d.unit} (${pct(share)}%)` : `${fmtNum(left)} ${d.unit}`,
+      limit != null ? `${fmtNum(left)} of ${fmtNum(limit)} ${d.unit} (${pct(share)}%)` : `${fmtNum(left)} ${d.unit}`,
       d.extra,
     ].filter(Boolean).join(' ');
     return {
@@ -294,7 +308,7 @@ function rowFrom(entry, live, now) {
       name: d.name ?? entry.name,
       allowance: d.allowance ?? (d.plan ? `${d.plan}: ${entry.allowance}` : entry.allowance),
       left: `${text} @${stamp(d.checkedAt ?? live.at, now)}`,
-      leftText: text, value: typeof left === 'number' ? left : null, limit: d.limit ?? null, unit: d.unit ?? null,
+      leftText: text, value: typeof left === 'number' ? left : null, limit, unit: d.unit ?? null,
       status: live.recorded ? 'recorded' : live.cached ? 'cached' : 'ok',
       share, checkedAt: d.checkedAt ?? live.at, resetsAt,
       resetEstimated: d.resetsAt == null && guessed(resetsAt),

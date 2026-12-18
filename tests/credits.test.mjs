@@ -227,7 +227,7 @@ test('the seed is data only: every entry is complete, sourced and free of accoun
     assert.ok(!ids.has(s.id), `duplicate id ${s.id}`);
     ids.add(s.id);
     for (const field of ['id', 'name', 'use', 'allowance']) assert.ok(s[field], `${s.id}: ${field}`);
-    assert.ok(['monthly', 'billing-cycle', 'rolling', 'none', 'unknown'].includes(s.reset?.type), `${s.id}: reset.type`);
+    assert.ok(['monthly', 'billing-cycle', 'rolling', 'none', 'unknown', 'interval'].includes(s.reset?.type), `${s.id}: reset.type`);
     assert.ok(kinds.has(s.check?.kind), `${s.id}: check.kind`);
     assert.ok([undefined, 'main', 'minor'].includes(s.tier), `${s.id}: tier`);
     if (s.check.parser) assert.ok(PARSERS[s.check.parser], `${s.id}: parser ${s.check.parser}`);
@@ -258,4 +258,25 @@ test('local.json overrides a seed entry by id', () => {
   const credit = entries.find((e) => e.id === 'claude-api-credit');
   assert.equal(credit.reset.day, 6);
   assert.equal(nextReset(credit.reset, at('2026-12-18T00:00:00Z')), at('2027-01-06T00:00:00Z'));
+});
+
+test('a plan that renews every N days counts from the last renewal seen, and a balance takes the plan size from the entry', () => {
+  const rule = { type: 'interval', days: 30, anchor: '2026-11-23T16:01:00Z' };
+  assert.equal(nextReset(rule, at('2026-12-18T12:00:00Z')), at('2026-12-23T16:01:00Z'));
+  assert.equal(nextReset(rule, at('2026-12-23T16:01:00Z')), at('2027-01-22T16:01:00Z'), 'the renewal moment itself counts as past');
+  assert.equal(nextReset(rule, at('2027-03-01T00:00:00Z')), at('2027-03-23T16:01:00Z'), 'months later it still lands on the 30-day grid, not a calendar day');
+  assert.equal(nextReset(rule, at('2026-11-01T00:00:00Z')), at('2026-11-23T16:01:00Z'));
+  assert.equal(nextReset({ type: 'interval', days: 30 }, Date.now()), null, 'no renewal seen yet, no date');
+
+  // The Higgsfield check reports credits but not the plan's size.
+  const now = at('2026-12-21T12:00:00Z');
+  const entry = { id: 'hf', name: 'Higgsfield', allowance: 'plan credits', limit: 600, reset: rule, check: { kind: 'cli', command: ['x'], parser: 'higgsfield' } };
+  const [row] = buildRows([entry], { hf: { ok: true, at: now, data: PARSERS.higgsfield({ credits: 450, subscription_plan_type: 'pro' }) } }, now);
+  assert.equal(row.limit, 600);
+  assert.equal(row.share, 0.75);
+  assert.match(row.leftText, /450 of 600 credits \(75%\)/);
+  assert.equal(row.mark, true, 'three quarters unused with the renewal two days away');
+  const [bare] = buildRows([{ ...entry, limit: undefined, reset: { type: 'interval', days: 30 } }], { hf: { ok: true, at: now, data: PARSERS.higgsfield({ credits: 450 }) } }, now);
+  assert.equal(bare.share, null);
+  assert.equal(bare.resetText, 'every 30 days, last renewal unset');
 });
