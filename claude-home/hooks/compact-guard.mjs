@@ -8,6 +8,7 @@
 //   back verbatim after the summary, whatever the summarizer kept.
 // Both events recompute the list from the transcript, so nothing is stored.
 import fs from 'node:fs';
+import os from 'node:os';
 import { PLUGIN_SIDECALL } from './runtime.mjs';
 
 const MAX_SNAPSHOT = 6000;
@@ -34,15 +35,20 @@ function lastUnique(items, max) {
   return out;
 }
 
+// The session's name lives in small top-level rows: `custom-title` (customTitle) and
+// `agent-name` (agentName), rewritten each time the name is set.
+const NAME_ROWS = { 'custom-title': 'customTitle', 'agent-name': 'agentName' };
+
 /**
  * Read the user and assistant rows of a transcript, plus any row carrying a task notification:
  * one that arrives mid-turn is stored as a queued `attachment` or `queue-operation` row, not a
- * user row. Other row types are skipped unparsed.
+ * user row. Name rows are kept too. Other row types are skipped unparsed.
  */
 function readTranscript(file) {
   const rows = [];
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes('<task-notification>')) continue;
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes('<task-notification>')
+      && !line.includes('"type":"custom-title"') && !line.includes('"type":"agent-name"')) continue;
     try { rows.push(JSON.parse(line)); } catch { /* a partly written last line */ }
   }
   return rows;
@@ -57,8 +63,15 @@ function collect(rows) {
   const files = [];
   const promises = [];
   const decisions = [];
+  let name = '';
+  let workflows = 0;
   for (const row of rows) {
     if (row.isSidechain || row.isCompactSummary) continue;
+    const nameKey = NAME_ROWS[row.type];
+    if (nameKey) {
+      if (typeof row[nameKey] === 'string' && row[nameKey].trim()) name = row[nameKey];
+      continue;
+    }
     // A finished background command or sub-agent reports through a task notification.
     const raw = JSON.stringify(row);
     if (raw.includes('<task-notification>')) {
@@ -101,6 +114,25 @@ function collect(rows) {
         jobs.set(agentId, { id: agentId, what: `sub-agent: ${one(input.description ?? input.prompt ?? 'agent', 160)}`, output, status: 'started' });
         continue;
       }
+      // A Workflow call returns at once: "Workflow launched in background. Task ID: <id>", with
+      // toolUseResult { status: 'async_launched', taskId, workflowName, summary, transcriptDir }.
+      // Its finish arrives as a task notification carrying the same task id.
+      if (use.name === 'Workflow') {
+        const meta = row.toolUseResult && typeof row.toolUseResult === 'object' ? row.toolUseResult : {};
+        const id = meta.taskId ?? result.match(/\bTask ID: ([A-Za-z0-9_-]{4,})/)?.[1];
+        if (!id) continue;
+        const summary = meta.summary ?? result.match(/^Summary: (.+)$/m)?.[1] ?? input.description ?? '';
+        const stages = meta.transcriptDir ?? result.match(/^Transcript dir: (\S+)/m)?.[1];
+        jobs.set(id, {
+          id,
+          what: [`workflow${meta.workflowName ? ` ${one(meta.workflowName, 60)}` : ''}`, one(summary, 80)].filter(Boolean).join(': '),
+          output: stages ? `stage transcripts: ${stages.replace(os.homedir(), '~')}` : 'progress in /workflows',
+          status: 'started',
+          workflow: true,
+        });
+        workflows += 1;
+        continue;
+      }
       if (use.name !== 'Bash' && !input.run_in_background) continue;
       if (/\bgit\b[^\n|;&]*\bcommit\b/.test(input.command ?? '')) {
         // `git commit` prints "[branch hash] subject"; with -q, a following `git log --oneline` names it instead.
@@ -121,8 +153,40 @@ function collect(rows) {
     files: lastUnique(files, 15),
     promises: lastUnique(promises, 8),
     decisions: lastUnique(decisions, 8),
+    name,
+    workflows,
   };
 }
+
+/**
+ * Who this session is and who else works in the same project, from the live session records
+ * (nebi/live-sessions.mjs, file reads only). One line, or none when there is nothing to say.
+ */
+async function identityLines(cwd, sessionId, transcriptName) {
+  let mine = transcriptName;
+  let others = [];
+  let describe;
+  try {
+    const reader = await import('../nebi/live-sessions.mjs');
+    const { liveSessions, isSelf, sameProject, byName } = reader;
+    describe = reader.describe;
+    const sessions = liveSessions();
+    const self = sessions.find((session) => isSelf(session, { sessionId }));
+    mine ||= self?.name ?? '';
+    others = sessions.filter((session) => !isSelf(session, { sessionId }) && sameProject(session.cwd, cwd)).sort(byName);
+  } catch { /* no reader or no sessions folder: the transcript name stands alone */ }
+  if (!mine && !others.length) return [];
+  const listed = others.slice(0, 4).map((session) => describe(session, (text) => one(text, 32)));
+  const more = others.length > 4 ? ` and ${others.length - 4} more` : '';
+  const who = mine ? `this session is "${one(mine, 60)}"` : 'this session has no name';
+  const peers = others.length ? `other live sessions in this project: ${listed.join(', ')}${more}` : 'no other live session in this project';
+  return [`Identity: ${who}; ${peers}. Their SendMessage addresses: node ~/.claude/nebi/peers.mjs.`];
+}
+
+/** One line once the session has started a workflow, so later fleets stay workflows after the summary. */
+const workflowHabit = (count) => (count
+  ? [`Fleets: this session started ${count} Workflow run${count === 1 ? '' : 's'}. Keep dispatching fleets with the Workflow tool, not plain Agent calls, and check running ones in /workflows before starting new ones.`]
+  : []);
 
 /**
  * The open task checkpoint, when nebi-sessions saved one. nebi-sessions keeps the done list in
@@ -160,9 +224,14 @@ function render(facts, extra = []) {
   const cap = MAX_SNAPSHOT + extra.reduce((sum, line) => sum + line.length + 1, 0);
   const open = facts.jobs.filter((job) => job.status === 'started' || job.status === 'running');
   const closed = facts.jobs.filter((job) => !open.includes(job));
+  const line = (job) => `${job.id}: ${job.what} | ${job.output}`;
+  // Workflow runs get their own section: a fleet's stage results are the work most often lost,
+  // and a burst of background commands must not push them out.
   const sections = [
+    ['Workflow runs not seen finishing (task id: what | where the stage results are):',
+      open.filter((job) => job.workflow).slice(-5).map(line)],
     ['Background jobs and sub-agents not seen finishing (id: what | output):',
-      open.slice(-10).map((job) => `${job.id}: ${job.what} | ${job.output}`)],
+      open.filter((job) => !job.workflow).slice(-10).map(line)],
     ['Finished (id status: what):', closed.length ? [closed.slice(-15).map((job) => `${job.id} ${job.status}: ${one(job.what, 60)}`).join('; ')] : []],
     ['Commits made:', facts.commits],
     ['Files written or edited:', facts.files],
@@ -196,7 +265,13 @@ async function main() {
   const event = input.hook_event_name;
   if (event === 'SessionStart' && input.source !== 'compact') return;
   const facts = collect(readTranscript(input.transcript_path));
-  const text = render(facts, await checkpointLines(input.cwd ?? process.cwd(), input.session_id));
+  const cwd = input.cwd ?? process.cwd();
+  const extra = [
+    ...(await identityLines(cwd, input.session_id, facts.name)),
+    ...workflowHabit(facts.workflows),
+    ...(await checkpointLines(cwd, input.session_id)),
+  ];
+  const text = render(facts, extra);
   if (!text) return;
   if (event === 'PreCompact') {
     process.stdout.write(`${SUMMARY_ASK}\n${text}\n`);

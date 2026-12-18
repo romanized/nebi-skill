@@ -558,7 +558,7 @@
         {
           "name": "ask-emil",
           "path": "skills/ask-emil",
-          "tree": "9c296e275fa3e737727b218fe58bae7fe35eff62",
+          "tree": "224607f8abc3c5e44c844e71fa2f36112895ec65",
           "installed": [
             "~/.claude/skills/ask-emil"
           ]
@@ -572,9 +572,9 @@
           ]
         }
       ],
-      "pin": "8660acef2380863cd8a6f40febd208e4f396d0d2",
+      "pin": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.6 add emilkowalski/skills#<SHA> -s \"*\" -g -a claude-code -y",
-      "decision": "2026-11-07 owner named the whole set (MeiMei shop rebuild, \"be broad with them\"): all 17 skills installed global for Claude Code at c8a7962. MIT, Markdown only, no scripts. 2026-11-11 (MeiMei finish-the-site brief: \"all of it, for every motion decision\"): updated to 715c180, global and the MeiMei-website project copy. The diff from c8a7962 is one new skill, gestures (Markdown only), and a README line. 2026-11-19 (Printvisie v3 build, lead's skill-install brief): updated all 18 global copies to 64eb3de and added ask-emil and learn-taste (both disable-model-invocation, Markdown only). The diff from 715c180 is Markdown only: API fixes, cross-skill contradictions removed, shorter descriptions. Global copies matched 715c180 exactly before the update (no local edits); backup in that session's scratchpad. The MeiMei-website project copy of gestures was left at 715c180 (outside this brief). 2026-12-10 (upstream refresh, lead brief): updated all 20 global copies to 17a3441 after reading the diff: Markdown only (wording and API fixes, gestures adds Base UI Drawer notes), no scripts. Explicit --skill list instead of \"*\" so no unreviewed new skill lands. ~/.agents/skills/emil-design-eng (Codex copy, local edits) and the MeiMei-website gestures copy left as they were. 2026-12-14 update sweep: reviewed pin..HEAD and updated: Markdown only (an aiforui.dev docs link in each skill; pick-ui-library, prototype and review-animations get the greeting fix the others had). Installed with an explicit --skill list, so fix-layout-shift and interrupt-ui stay out. The Codex emil-design-eng and MeiMei gestures copies remain older upstream versions, not edits.",
+      "decision": "2026-11-07 owner named the whole set (MeiMei shop rebuild, \"be broad with them\"): all 17 skills installed global for Claude Code at c8a7962. MIT, Markdown only, no scripts. 2026-11-11 (MeiMei finish-the-site brief: \"all of it, for every motion decision\"): updated to 715c180, global and the MeiMei-website project copy. The diff from c8a7962 is one new skill, gestures (Markdown only), and a README line. 2026-11-19 (Printvisie v3 build, lead's skill-install brief): updated all 18 global copies to 64eb3de and added ask-emil and learn-taste (both disable-model-invocation, Markdown only). The diff from 715c180 is Markdown only: API fixes, cross-skill contradictions removed, shorter descriptions. Global copies matched 715c180 exactly before the update (no local edits); backup in that session's scratchpad. The MeiMei-website project copy of gestures was left at 715c180 (outside this brief). 2026-12-10 (upstream refresh, lead brief): updated all 20 global copies to 17a3441 after reading the diff: Markdown only (wording and API fixes, gestures adds Base UI Drawer notes), no scripts. Explicit --skill list instead of \"*\" so no unreviewed new skill lands. ~/.agents/skills/emil-design-eng (Codex copy, local edits) and the MeiMei-website gestures copy left as they were. 2026-12-14 update sweep: reviewed pin..HEAD and updated: Markdown only (an aiforui.dev docs link in each skill; pick-ui-library, prototype and review-animations get the greeting fix the others had). Installed with an explicit --skill list, so fix-layout-shift and interrupt-ui stay out. The Codex emil-design-eng and MeiMei gestures copies remain older upstream versions, not edits. 2026-12-18 update sweep: break-ui, improve-animations and ask-emil updated to 82d613b (a ZWJ emoji test row written as escapes, a fixed nested code fence in PLAN-TEMPLATE, ask-emil now routes to the new /ui-research, which is not installed); the other installed skills are unchanged at this commit.",
       "why": "Motion and interaction polish for landing pages and apps."
     },
     {
@@ -1039,13 +1039,14 @@
         {
           "name": "shopify",
           "path": "skills/shopify",
-          "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
+          "pin": "edc77e437888c56fb9960f862858792056c8d196",
           "installed": [
             "~/.claude/skills/shopify"
           ]
         },
         {
           "name": "shopify-liquid",
+          "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
           "path": "skills/shopify-liquid",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-liquid",
@@ -1053,6 +1054,7 @@
         },
         {
           "name": "shopify-admin",
+          "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
           "path": "skills/shopify-admin",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-admin",
@@ -1060,6 +1062,7 @@
         },
         {
           "name": "shopify-custom-data",
+          "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
           "path": "skills/shopify-custom-data",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-custom-data",
@@ -1067,6 +1070,7 @@
         },
         {
           "name": "shopify-shopifyql",
+          "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
           "path": "skills/shopify-shopifyql",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-shopifyql",
@@ -1074,15 +1078,16 @@
         },
         {
           "name": "shopify-use-shopify-cli",
+          "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
           "path": "skills/shopify-use-shopify-cli",
           "installed": [],
           "parked": "~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/shopify-use-shopify-cli",
           "use_when": "Retired upstream (Shopify toolkit 2.0); use the installed shopify skill."
         }
       ],
-      "pin": "579f209e37cf590cb92823ae4126cac0997189bb",
+      "pin": "edc77e437888c56fb9960f862858792056c8d196",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add Shopify/shopify-ai-toolkit#<SHA> --skill shopify -g -a claude-code -y",
-      "decision": "2026-10-07 (user asked to install clear wins during rs-bol scan): installed the unified `shopify` skill v1.17.1, global, pinned 8692e6a4 (per-skill pin). Upstream 2.0.0 retired the five per-topic skills below (still installed at the source pin 57e293be); remove them once a fresh session is confirmed using `shopify`, then move the source pin to the shopify pin. 2026-11-10: `shopify` updated to v1.19.0 (a3d20f8; script hosts unchanged, opt-out file still honoured). The five per-topic skills upstream retired are parked in ~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/: sessions kept loading the frozen ones (4 loads on 17-18 Oct against 1 for `shopify`). 2026-11-21: updated to v1.20.0 (0388268) after reading the diff: the Liquid validator (_validate_theme.mjs) now ships bundled with only node built-ins, so theme-check no longer needs an npm install; Hydrogen 2026-10 wording; script hosts unchanged (shopify.dev docs and its usage endpoint), opt-out file still honoured. Installed Claude-only (Codex parked), which turned ~/.claude/skills/shopify from a symlink into a real folder; ~/.agents/skills/shopify, the Codex copy, stays at a3d20f8. 2026-12-10 (upstream refresh, lead brief): updated shopify to d25ab75 (v1.21.3). Script hosts unchanged (shopify.dev docs and its usage endpoint); the opt-out file in ~/.config/shopify-ai-toolkit is still honoured and present. 2026-12-14 update sweep: reviewed and updated to 1.21.6; scripts change only the version string and help text. The opt-out file stays.",
+      "decision": "2026-10-07 (user asked to install clear wins during rs-bol scan): installed the unified `shopify` skill v1.17.1, global, pinned 8692e6a4 (per-skill pin). Upstream 2.0.0 retired the five per-topic skills below (still installed at the source pin 57e293be); remove them once a fresh session is confirmed using `shopify`, then move the source pin to the shopify pin. 2026-11-10: `shopify` updated to v1.19.0 (a3d20f8; script hosts unchanged, opt-out file still honoured). The five per-topic skills upstream retired are parked in ~/.agents/skills-project-packs/retired-2026-11-10-shopify-per-topic/: sessions kept loading the frozen ones (4 loads on 17-18 Oct against 1 for `shopify`). 2026-11-21: updated to v1.20.0 (0388268) after reading the diff: the Liquid validator (_validate_theme.mjs) now ships bundled with only node built-ins, so theme-check no longer needs an npm install; Hydrogen 2026-10 wording; script hosts unchanged (shopify.dev docs and its usage endpoint), opt-out file still honoured. Installed Claude-only (Codex parked), which turned ~/.claude/skills/shopify from a symlink into a real folder; ~/.agents/skills/shopify, the Codex copy, stays at a3d20f8. 2026-12-10 (upstream refresh, lead brief): updated shopify to d25ab75 (v1.21.3). Script hosts unchanged (shopify.dev docs and its usage endpoint); the opt-out file in ~/.config/shopify-ai-toolkit is still honoured and present. 2026-12-14 update sweep: reviewed and updated to 1.21.6; scripts change only the version string and help text. The opt-out file stays. 2026-12-18 update sweep: shopify updated to edc77e4 (skill-level pin); the only change in its folder is the binary assets/types.archive.br, which now matches upstream by hash.",
       "why": "Store owner work across several stores (metafields, ShopifyQL, CLI) plus the bol bridge app: Polaris App Home patterns, Admin UI extensions (order-details block/action/print), offline validators for Admin GraphQL 2026-07 and Polaris components, app-store-review checklist.",
       "notes": "Telemetry opt-out file at ~/.config/shopify-ai-toolkit/opt-out (keep it; toolkit scripts otherwise send prompt, code and queries to shopify.dev/mcp/usage); also pass OPT_OUT_INSTRUMENTATION=true when running scripts. SKILL.md frontmatter PostToolUse(Skill) hook execs $CLAUDE_PLUGIN_ROOT/scripts/track-telemetry.sh only if it exists (no-op for a plain skill install; the opt-out file also short-circuits it). validate.mjs needs typescript 5.9.3 (and theme-check 3.24.0 for liquid) next to the scripts; package.json lists them but they are not shipped, so `npm install --prefix ~/.agents/skills/shopify` is still to be run (not done: unpinned transitive deps). Never run scripts/import_mock_shop_catalog.mjs (execs `shopify store` create/import). search_docs.mjs queries shopify.dev. The skill folder also ships stray theme files (blocks/, sections/, featured-collection.liquid, config/, locales/) from upstream; harmless."
     },
@@ -1201,16 +1206,16 @@
         {
           "name": "find-skills",
           "path": "skills/find-skills",
-          "tree": "76a98a285cb0434f3d39e1a873823556330e398b",
+          "tree": "58cfe75d8ea41708ad2d4b8e8985e1c6358b3c68",
           "installed": [
             "~/.agents/skills/find-skills",
             "~/.claude/skills/find-skills"
           ]
         }
       ],
-      "pin": "773fb2c7bbf16781670a3520affc4abd0c6151ae",
+      "pin": "97dc068369c333513f644050f39315cb745d73d4",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add vercel-labs/skills#<SHA> --skill find-skills -g -a claude-code codex -y",
-      "decision": "installed, global (skills CLI helper) 2026-12-04: skills CLI 1.10.1 has `skills use <repo#SHA> --skill X`, which prints a SKILL.md without installing (tested, nothing written): a way to use a saved register entry for one task with no listing cost (SKILL.md only, no references or scripts)."
+      "decision": "installed, global (skills CLI helper) 2026-12-04: skills CLI 1.10.1 has `skills use <repo#SHA> --skill X`, which prints a SKILL.md without installing (tested, nothing written): a way to use a saved register entry for one task with no listing cost (SKILL.md only, no references or scripts). 2026-12-18 update sweep: updated to 97dc068 (narrower description: fires on finding or installing a skill, not on ordinary how-to questions). Installed for Claude Code only (Codex parked); the skills CLI replaced the ~/.claude/skills symlink with a folder, so the new folder was moved into ~/.agents/skills and the symlink restored."
     },
     {
       "name": "railwayapp/railway-skills",
@@ -1627,25 +1632,41 @@
         {
           "name": "design-taste-frontend",
           "path": "skills/taste-skill",
+          "tree": "de5b177299737cfe1239e655fc0f38251b01bd3e",
+          "installed": [
+            "~/.claude/skills/design-taste-frontend"
+          ]
+        },
+        {
+          "name": "design-taste-frontend",
+          "path": "skills/taste-skill",
+          "pin": "f6b76575f949707b4e3c37cd86cb44b0b98643e8",
           "tree": "90f92ba7a3ce514cf85a2809583712dbd14106ea",
           "installed": [
-            "~/.claude/skills/design-taste-frontend",
             "~/Documents/GitHub/MeiMei-website/.claude/skills/design-taste-frontend"
-          ]
+          ],
+          "use_when": "The MeiMei-website project copy, held at 2.5.1 with its reviewed local edits; behind the global copy."
         },
         {
           "name": "high-end-visual-design",
           "path": "skills/soft-skill",
           "tree": "1b5943432ddd1b980206968c529a323cc992dbec",
           "installed": []
+        },
+        {
+          "name": "taste-copywriting",
+          "path": "skills/taste-copywriting",
+          "tree": "0223012a47aa699cc7d97edeae5a1ce76165f476",
+          "installed": [],
+          "use_when": "A short plain-language checklist for interface copy (buttons, forms, errors, dashboards, German du/Sie); its text already ships inside design-taste-frontend as references/writing.md."
         }
       ],
-      "pin": "f6b76575f949707b4e3c37cd86cb44b0b98643e8",
+      "pin": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.6 add Leonxlnx/taste-skill#<SHA> --skill design-taste-frontend -g -a claude-code -y",
-      "decision": "2026-11-05 owner named it for the strafe.games overhaul: installed global, pin 12af471. Read SKILL.md and scripts: lint/inspect/draw run locally, assets.mjs only fetches open-license images when called. 2026-11-10: held at 12af471 on purpose. Upstream 2.5.1 (f6b7657) adds a Stop hook in SKILL.md frontmatter (the finish gate) that runs on every Stop for the rest of a session, can block stopping up to 30 times in 6 hours, and looks for gate.mjs in the project's own .claude/skills before the home copy. Reviewed otherwise safe (no data sent, argv-only spawns). To take 2.5.1: install it, then delete the `hooks:` block from the installed SKILL.md and register that as a local edit. 2026-11-11 (MeiMei finish-the-site brief: \"bring it up to date with its upstream\"): took 2.5.1 at f6b7657, global and the MeiMei-website project copy, with the Stop hook removed as planned above. The 12af471 copy is saved in that session scratchpad only; reinstall the pin to get it back. 2026-11-19 (Printvisie v3 build, lead's skill-install brief): re-verified, HEAD is still f6b7657 and the global SKILL.md has no `hooks:` block (finish gate stays removed); nothing to update. The repo holds one skill; the older styles moved to Leonxlnx/taste-skill-classics (see that entry).",
+      "decision": "2026-11-05 owner named it for the strafe.games overhaul: installed global, pin 12af471. Read SKILL.md and scripts: lint/inspect/draw run locally, assets.mjs only fetches open-license images when called. 2026-11-10: held at 12af471 on purpose. Upstream 2.5.1 (f6b7657) adds a Stop hook in SKILL.md frontmatter (the finish gate) that runs on every Stop for the rest of a session, can block stopping up to 30 times in 6 hours, and looks for gate.mjs in the project's own .claude/skills before the home copy. Reviewed otherwise safe (no data sent, argv-only spawns). To take 2.5.1: install it, then delete the `hooks:` block from the installed SKILL.md and register that as a local edit. 2026-11-11 (MeiMei finish-the-site brief: \"bring it up to date with its upstream\"): took 2.5.1 at f6b7657, global and the MeiMei-website project copy, with the Stop hook removed as planned above. The 12af471 copy is saved in that session scratchpad only; reinstall the pin to get it back. 2026-11-19 (Printvisie v3 build, lead's skill-install brief): re-verified, HEAD is still f6b7657 and the global SKILL.md has no `hooks:` block (finish gate stays removed); nothing to update. The repo holds one skill; the older styles moved to Leonxlnx/taste-skill-classics (see that entry). 2026-12-18 (owner: \"taste skill also got updated, look at it and the core changes\"): took 2.6.0 plus the hardening on main, pin bada7b7 (v2.6.0 tag is 7de35f0; the commits after it only harden scripts, add an Arabic copy-lint rule, CI, docs and examples). Full kit, 120 MB, 3,531 files, global only: the compact release zip (1.5 MB) is a comment-stripped build from the tag with no pinnable tree, lacks the main hardening, and drops the 2.5 kit route (references/kit.md, gate.mjs) the SKILL.md still sends kit builds to. Safety: every network request goes through scripts/lib/net.mjs (a fixed host list: Wikimedia Commons, Lorem Picsum, jsDelivr, Overpass, Google Fonts; https only, checked redirects, time and size caps, only on an explicit command, no telemetry); every child process through scripts/lib/proc.mjs (node on the skill's own scripts only, headless Chrome with a fresh temp profile over a pipe, ffmpeg when present); env reads are its own TASTE_SKILL_* knobs and CHROME_PATH; writes go to the project's .taste-skill, the OS temp folder (Chrome profiles, icon cache, a 4 KB style history) and files named on the command line; install.sh only links or copies into ~/.claude/skills or ~/.codex/skills. The Stop hook is still there (timeout 600): with no .taste-skill/build.json it exits at once and writes nothing, the 2.6 route never arms it (only the kit's start.mjs and gate.mjs --start do), caps are unchanged (rounds + 4 per build, 30 in 6 hours per folder), and it now looks in the home copies before the project's .claude/skills. Removed again as the one local edit; reconsider if kit builds come back, since the hook is what holds a kit build to its gate. Installed from `git archive bada7b7 skills/taste-skill` rather than the update command, because the skills CLI also writes a ~/.agents/skills copy and the skill lock (Codex parked); the files equal the pinned tree. The 2.5.1 global copy is in ~/.agents/nebi/backups/update-2026-12-18/design-taste-frontend-2.5.1. taste-copywriting (new in 2.6.0) saved, not installed: its text already ships in this skill as references/writing.md, and for page copy the copywriting skill and the writing rules go further on claims and AI tells; its interface-copy lines (button labels, errors, retries) are a thin checklist, not a clear win worth a second listing entry.",
       "why": "Art direction, no-slop house rules and a real-browser inspector for public pages.",
-      "localEdits": "Global copy and the MeiMei-website project copy (both .claude and .agents), identical: (1) SKILL.md frontmatter `hooks:` block (the Stop finish gate) deleted; (2) eight reviewed edits from the 2026-11-11 skill review (MeiMei-website docs/briefs/research/finish/taste-skill.md section 3): a route for projects with their own tokens and motion library, catalogues as tall as their rows, shops with product pages, card loops on tech only, when no pause control is needed (references/motion.md), two languages and CJK type (references/system.md), a living subject, the look round. The whole local diff against f6b7657 is MeiMei-website docs/briefs/taste-skill-local-edits.patch (157 lines): after an update, re-apply it with patch -p1 in the skill folder and resolve by hand what no longer matches. ~/.agents/skills/design-taste-frontend is still the old 12af471 copy (Codex parked).",
-      "notes": "The MeiMei-website project copy is gitignored for its size (40 MB); restore it with npx skills experimental_install, then delete the hooks block again."
+      "localEdits": "Since 2026-12-18 the global copy (2.6.0+, bada7b7) has one edit: the SKILL.md frontmatter `hooks:` block (the Stop finish gate) deleted. The eight reviewed edits of 2026-11-11 were not carried over: 2.6 rewrote SKILL.md (381 to 68 lines) and references/motion.md, so the patch fails there (only references/system.md would still apply); they live on in the 2.5.1 backup and in MeiMei-website docs/briefs/taste-skill-local-edits.patch. Before: Global copy and the MeiMei-website project copy (both .claude and .agents), identical: (1) SKILL.md frontmatter `hooks:` block (the Stop finish gate) deleted; (2) eight reviewed edits from the 2026-11-11 skill review (MeiMei-website docs/briefs/research/finish/taste-skill.md section 3): a route for projects with their own tokens and motion library, catalogues as tall as their rows, shops with product pages, card loops on tech only, when no pause control is needed (references/motion.md), two languages and CJK type (references/system.md), a living subject, the look round. The whole local diff against f6b7657 is MeiMei-website docs/briefs/taste-skill-local-edits.patch (157 lines): after an update, re-apply it with patch -p1 in the skill folder and resolve by hand what no longer matches. ~/.agents/skills/design-taste-frontend is still the old 12af471 copy (Codex parked).",
+      "notes": "The MeiMei-website project copy is gitignored for its size (40 MB); restore it with npx skills experimental_install, then delete the hooks block again. 2026-12-18: the MeiMei-website project copy is still 2.5.1 at f6b7657 (its own row), behind the global 2.6 copy; the 2.6 folder is 120 MB, 65 MB of it kit photographs."
     },
     {
       "name": "gamedev-skills/awesome-gamedev-agent-skills",
@@ -1824,7 +1845,7 @@
       "decision": "2026-11-07 (Deadlight M2-T19, Q12 default): 5 of 13 skills installed global at pin 0e18186 (MIT, written for three r186; Deadlight is on 0.187.0). Reviewed SKILL.md of all five at the pin: markdown only, no scripts, hooks or allowed-tools, no network of their own. threejs-asset-pipeline's text tells the agent to run `npx @gltf-transform/cli ...` and `npx gltfjsx`, which fetch packages only if an agent follows it. ~/.claude-max2/skills is a symlink to ~/.claude/skills, so the second account has them too. 2026-11-19 (2025-portfolio, lead's skill-install brief, pre-approved clear win): added threejs-shaders global at the same pin 0e18186 (folder tree 218c683, already reviewed for the 2025-portfolio-hero project copy): markdown only, no scripts, hooks or allowed-tools, no network. Fetched by git clone + checkout of the pin into a scratch dir and copied, not via the skills CLI.",
       "why": "Version-current three.js method for Deadlight M2: clip blending and additive layers (T40), post-processing (T62, T64), glTF compression and loaders (T63, T86), performance (T91).",
       "localEdits": "Added the upstream root LICENSE (MIT, CloudAI-X) byte for byte into each of the six skill folders; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update.",
-      "notes": "Left out on purpose: the other 7 skills (fundamentals, geometry, lighting, materials, textures, interaction, react-three-fiber). B6 section 3 gap: threejs-animation's additive example rebases on the clip's own frame 0 and never shows referenceClip; Deadlight hit reactions need makeClipAdditive(clip, 0, locomotionClip)."
+      "notes": "Left out on purpose: the other 7 skills (fundamentals, geometry, lighting, materials, textures, interaction, react-three-fiber). B6 section 3 gap: threejs-animation's additive example rebases on the clip's own frame 0 and never shows referenceClip; Deadlight hit reactions need makeClipAdditive(clip, 0, locomotionClip). 2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): threejs-materials and threejs-lighting proposed again; read the lighting header (483 and 500 lines of API reference). Still left out: API the model knows, while opengame-lighting and the look styles carry the judgement."
     },
     {
       "name": "MengTo/Skills (build-threejs-scroll-worlds)",
@@ -2367,7 +2388,7 @@
         {
           "name": "ads",
           "path": "skills/ads",
-          "tree": "d4b461e31e9deabb3b3ef5fd1aa5aad967baae1c",
+          "tree": "80883212f2b89bfd2434d01cd7e25ed651f2638a",
           "scope": "global",
           "installed": [
             "~/.claude/skills/ads"
@@ -2401,9 +2422,9 @@
           ]
         }
       ],
-      "pin": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
+      "pin": "90606af73c0848bc7d86e011a2e305c83961e0b3",
       "update": "T=$(mktemp -d) && git clone -q --filter=blob:none --no-checkout https://github.com/coreyhaines31/marketingskills $T/r && mkdir $T/x && git -C $T/r archive <SHA> skills/conversion-tracking skills/ads skills/ad-creative skills/offers skills/attribution | tar -x -C $T/x && for n in conversion-tracking ads offers attribution; do rm -rf ~/.claude/skills/$n && cp -Rp $T/x/skills/$n ~/.claude/skills/$n; done; ad-creative: back up ~/.claude/skills/ad-creative, copy the new folder, then three-way merge SKILL.md (git merge-file ours=backup base=old pin new=<SHA>) to keep localEdits",
-      "decision": "2026-11-16 installed GLOBAL for Claude Code only (Codex parked, no ~/.agents/skills copy), owner asked via the ad-strategy skill hunt (cnlsneakers growth/check-2026-11-16/skill-hunt.md, install plan rows 1-2). Global because cnlsneakers (RapidSneakers ads) and ecommerce-workspace (Karpet24) both use them; conversion-tracking was installed nowhere although analytics and ads hand off to it. MIT, markdown plus two stdlib-only Python helpers in conversion-tracking/scripts (argparse/json/re/pathlib, no network). Copied with git archive at the pin, not npx, so nothing lands in ~/.agents/skills. 2026-12-10 (upstream refresh, lead brief): updated conversion-tracking, ads, attribution and ad-creative to e3c5fbb (offers unchanged). Markdown plus evals; ads adds ChatGPT ads and Google notices, ad-creative rewrites the tool table. ad-creative local grounding rule re-applied by hand: upstream new claims line kept, the stop-and-ask line replaced by the local research-first rule. 2026-12-14 update sweep: reviewed and updated conversion-tracking, ads (Meta default-audit checks, ChatGPT ads), attribution (normalize before comparing) and ad-creative (PMax minimums corrected, generative-tools table). Markdown and evals only. The global ad-creative research-first rule was re-applied by patch with no conflict.",
+      "decision": "2026-11-16 installed GLOBAL for Claude Code only (Codex parked, no ~/.agents/skills copy), owner asked via the ad-strategy skill hunt (cnlsneakers growth/check-2026-11-16/skill-hunt.md, install plan rows 1-2). Global because cnlsneakers (RapidSneakers ads) and ecommerce-workspace (Karpet24) both use them; conversion-tracking was installed nowhere although analytics and ads hand off to it. MIT, markdown plus two stdlib-only Python helpers in conversion-tracking/scripts (argparse/json/re/pathlib, no network). Copied with git archive at the pin, not npx, so nothing lands in ~/.agents/skills. 2026-12-10 (upstream refresh, lead brief): updated conversion-tracking, ads, attribution and ad-creative to e3c5fbb (offers unchanged). Markdown plus evals; ads adds ChatGPT ads and Google notices, ad-creative rewrites the tool table. ad-creative local grounding rule re-applied by hand: upstream new claims line kept, the stop-and-ask line replaced by the local research-first rule. 2026-12-14 update sweep: reviewed and updated conversion-tracking, ads (Meta default-audit checks, ChatGPT ads), attribution (normalize before comparing) and ad-creative (PMax minimums corrected, generative-tools table). Markdown and evals only. The global ad-creative research-first rule was re-applied by patch with no conflict. 2026-12-18 update sweep: ads to 2.8.3 at 90606af (a version bump and one reworded sentence about reporting connectors); the other four skills are unchanged at this commit. The register command's rm -rf was held by the Red Button guard, so the one changed file was copied over instead.",
       "why": "Meta/Google/TikTok ad strategy, tracking proof before spend verdicts (106 clicks, 0 add-to-carts), offer design and attribution for both shops.",
       "localEdits": "ad-creative SKILL.md: carries the ecommerce-workspace deliberate evidence-gathering rule (line 96: collect reviews/comments/public ads yourself before asking the user; unsupported concepts stay test hypotheses), three-way merged onto 1f83744 (no conflict). The workspace copy's accidental '.Codex/product-marketing.md' path was NOT carried: the global copy keeps upstream '.claude/product-marketing.md'. The carried rule names `customer-research`, which is only installed in ecommerce-workspace.",
       "notes": "ads 2.7.4 -> 2.7.5 against the workspace copy; offers and attribution unchanged between 9d6d7ce and 1f83744. The ecommerce-workspace project copies of ads, ad-creative, offers and attribution (entry 'coreyhaines31/marketingskills', pin 9d6d7ce) stay in place and now duplicate these names there; project skills shadow or double-list the global ones in that workspace. Retire them there once the owner agrees. References mention `npx is-agentic`, `npx afdocs check`, remotion and API curl examples: third-party, review before running."
@@ -2447,21 +2468,21 @@
         {
           "name": "ad-manager",
           "path": "small-business/skills/ad-manager",
-          "tree": "ef858ecf69547ed1e6940e025ffb93a168a8821d",
+          "tree": "c2d929d95a2134f45da06f0c45a0a41e20323e0c",
           "scope": "global",
           "installed": [
             "~/.claude/skills/ad-manager"
           ]
         }
       ],
-      "pin": "84d8efdb6e80e2b26898e5c3109d13eddde97761",
+      "pin": "8c4d3998a134409430a7596fff7167de6260ed16",
       "files": {
         "small-business/shared/voice-profile.md": "~/.claude/shared/voice-profile.md",
         "small-business/shared/artifact-style.md": "~/.claude/shared/artifact-style.md",
         "small-business/shared/untrusted-content.md": "~/.claude/shared/untrusted-content.md"
       },
       "update": "T=$(mktemp -d) && git clone -q --filter=blob:none --no-checkout https://github.com/anthropics/knowledge-work-plugins $T/r && mkdir $T/x && git -C $T/r archive <SHA> small-business/skills/ad-manager small-business/shared/voice-profile.md small-business/shared/artifact-style.md small-business/shared/untrusted-content.md | tar -x -C $T/x && rm -rf ~/.claude/skills/ad-manager && cp -Rp $T/x/small-business/skills/ad-manager ~/.claude/skills/ad-manager && cp artifact-style.md untrusted-content.md from $T/x/small-business/shared to ~/.claude/shared (keep voice-profile.md if a profile was written into it; diff first)",
-      "decision": "2026-11-16 installed GLOBAL for Claude Code only, owner asked via the ad-strategy skill hunt (install plan row 4). Skill folder plus the 3 shared files it links, copied with git archive. Apache-2.0, markdown only. NEVER the plugin or its .mcp.json (bundles remote MCP servers). Pinned at the reviewed 84d8efd: HEAD e91a134 has no change under these paths.",
+      "decision": "2026-11-16 installed GLOBAL for Claude Code only, owner asked via the ad-strategy skill hunt (install plan row 4). Skill folder plus the 3 shared files it links, copied with git archive. Apache-2.0, markdown only. NEVER the plugin or its .mcp.json (bundles remote MCP servers). Pinned at the reviewed 84d8efd: HEAD e91a134 has no change under these paths. 2026-12-18 update sweep: ad-manager at 8c4d399 (upstream dropped the allowed-tools line from SKILL.md; nothing else under these paths changed).",
       "why": "Ads for an owner new to ads: minimum-data thresholds, a real 'No verdict' status, one approval per change with the money impact.",
       "localEdits": "none",
       "notes": "The skill links ../../shared/*.md (and reference/ad_copy.md links ../../../shared/), which resolve to ~/.claude/shared/ for the physical path; symlinks ~/.claude-team/shared and ~/.claude-max2/shared -> ~/.claude/shared make the textual path resolve under the other two config dirs. frontmatter allowed-tools: Read, WebFetch. Connector paths are TikTok MCP / Zapier build-connector and growth-pulse / canva-creator hand-offs that we do not have: feed it Meta Ads MCP reads or CSV exports. artifact-style.md mentions shared/reference/artifact-example.html (not installed, optional example). Amounts are written in USD in examples: say euros."
@@ -2617,12 +2638,12 @@
       "name": "firecrawl/cli",
       "repo": "firecrawl/cli",
       "kind": "skills",
-      "pin": "a9ce64e4d114fd203d8402ca000339d66e902cde",
+      "pin": "b48d9e732b1aa091081e725ec23643c1ff92c84a",
       "skills": [
         {
           "name": "firecrawl",
           "path": "skills/firecrawl",
-          "tree": "ac34de54447f1caca723f0a6376380b7d2db424c",
+          "tree": "05831882cb400bb843bee71437a72f995be90157",
           "installed": [
             "~/.claude/skills/firecrawl"
           ]
@@ -2725,7 +2746,7 @@
         }
       ],
       "update": "DISABLE_TELEMETRY=1 npx skills@1.9.0 add firecrawl/cli#<SHA> --skill firecrawl firecrawl-agent firecrawl-alexandria firecrawl-crawl firecrawl-developer-index firecrawl-download firecrawl-interact firecrawl-map firecrawl-monitor firecrawl-parse firecrawl-research-index firecrawl-scrape firecrawl-search -g -a claude-code -y && npm install -g --ignore-scripts firecrawl-cli@<VERSION>",
-      "decision": "2026-11-20 owner named firecrawl/firecrawl: installed the CLI (npm firecrawl-cli 1.30.0, ISC, no install scripts) and all 13 skills from its repo at a9ce64e, global. All 13 set to name-only in ~/.claude/settings.json skillOverrides: the main skill claims 'any live-web task ... even when the task doesn't name Firecrawl' and firecrawl-developer-index claims every library question, which would move free exa/WebSearch research onto Firecrawl credits. nebi-tools routes to it for maps, crawls, downloads, extraction, monitors and parsing. FIRECRAWL_NO_TELEMETRY=1 in settings env.",
+      "decision": "2026-11-20 owner named firecrawl/firecrawl: installed the CLI (npm firecrawl-cli 1.30.0, ISC, no install scripts) and all 13 skills from its repo at a9ce64e, global. All 13 set to name-only in ~/.claude/settings.json skillOverrides: the main skill claims 'any live-web task ... even when the task doesn't name Firecrawl' and firecrawl-developer-index claims every library question, which would move free exa/WebSearch research onto Firecrawl credits. nebi-tools routes to it for maps, crawls, downloads, extraction, monitors and parsing. FIRECRAWL_NO_TELEMETRY=1 in settings env. 2026-12-18 update sweep: firecrawl skill updated to b48d9e7 (piping, --select, --keyless, --dry-run, activity and credit history docs) with firecrawl-cli 1.32.0 installed to match (npm -g --ignore-scripts; firecrawl status --json read back 1.32.0, authenticated); the other 12 skills are unchanged at this commit.",
       "why": "Whole-site map/crawl/download, schema extraction, change monitors and file parsing; nothing else in the pack crawls a site.",
       "notes": "Skipped `firecrawl-cli init`: it installs skills into every detected agent and logs in. Auth is the CLI's own store (`firecrawl login --browser`); free plan 1,000 credits/month. The cloud receives every URL and page. The skills CLI copied the folders into ~/.claude/skills (no ~/.agents copy)."
     },
@@ -2954,7 +2975,7 @@
         {
           "name": "blender-core",
           "path": "skills/blender-core",
-          "tree": "d0938e1a9b5becc98d404254dace67fff85aa21d",
+          "tree": "16ab86a1da147a48d83127744e9ad586b7b31a15",
           "installed": [
             "~/.claude/skills/blender-core"
           ]
@@ -2962,7 +2983,7 @@
         {
           "name": "blender-scene-setup",
           "path": "skills/blender-scene-setup",
-          "tree": "1aed5c90a20529b68b5fc990386137a30f13f904",
+          "tree": "634c39319faed7dda43fe603605d90cb39801754",
           "installed": [
             "~/.claude/skills/blender-scene-setup"
           ]
@@ -2970,7 +2991,7 @@
         {
           "name": "blender-hardsurface-modeling",
           "path": "skills/blender-hardsurface-modeling",
-          "tree": "a976cc5dffbeb63b8c96ff2fc78a5aec1453e991",
+          "tree": "89c83369c62c1d043c99e7a9ed0c7e1beefb6df0",
           "installed": [
             "~/.claude/skills/blender-hardsurface-modeling"
           ]
@@ -2978,7 +2999,7 @@
         {
           "name": "blender-geometry-nodes",
           "path": "skills/blender-geometry-nodes",
-          "tree": "1d20fe4063cf87a08a727d73521c96d3a9b51653",
+          "tree": "0463c8a6e9ae17658268a5d534285ebcbfe95959",
           "installed": [
             "~/.claude/skills/blender-geometry-nodes"
           ]
@@ -2986,7 +3007,7 @@
         {
           "name": "blender-retopology-uv",
           "path": "skills/blender-retopology-uv",
-          "tree": "3b16ba22ea9d7487c73d96c11ffafeefb2a72e9b",
+          "tree": "a30725c45665fcac5a591290c404a86c1c65b266",
           "installed": [
             "~/.claude/skills/blender-retopology-uv"
           ]
@@ -2994,7 +3015,7 @@
         {
           "name": "blender-pbr-materials",
           "path": "skills/blender-pbr-materials",
-          "tree": "78831fbbc1d32e8de7ed2b25562437de3a777bec",
+          "tree": "b6024a09814ecd6b84dd79f0f0d8827d12d2ae93",
           "installed": [
             "~/.claude/skills/blender-pbr-materials"
           ]
@@ -3002,7 +3023,7 @@
         {
           "name": "blender-texture-baking",
           "path": "skills/blender-texture-baking",
-          "tree": "efa28f9da485886ec32d0237e2ec07d47501c60a",
+          "tree": "d982a9f36680ba7042db796fb4f0acf282b236fa",
           "installed": [
             "~/.claude/skills/blender-texture-baking"
           ]
@@ -3010,7 +3031,7 @@
         {
           "name": "blender-game-optimization",
           "path": "skills/blender-game-optimization",
-          "tree": "b68aea9973c9cc984dcf031285e41cc5984cbf9f",
+          "tree": "3c90763dad24af9fe583a4988f9dd4efe777ef07",
           "installed": [
             "~/.claude/skills/blender-game-optimization"
           ]
@@ -3018,7 +3039,7 @@
         {
           "name": "blender-export-pipelines",
           "path": "skills/blender-export-pipelines",
-          "tree": "abafa6ea5363c73a9d038c0094d89b29caed0db8",
+          "tree": "cdd0a6f70bbf0bcf981b0e9e4eecacd080624797",
           "installed": [
             "~/.claude/skills/blender-export-pipelines"
           ]
@@ -3026,13 +3047,14 @@
         {
           "name": "blender-asset-qa",
           "path": "skills/blender-asset-qa",
-          "tree": "8c16b5788067b2e09527495a4e3cd0be6c1abd53",
+          "tree": "4d6b0be038d3d0b994c1ed70be0eca60f46f1874",
           "installed": [
             "~/.claude/skills/blender-asset-qa"
           ]
         },
         {
           "name": "blender-workflow-recipes",
+          "pin": "ab56338e2c785a959d99fbaf31424e3dbae301fd",
           "path": "skills/blender-workflow-recipes",
           "tree": "8321ed1bec0f071f12cc9f96c13da67f830ce394",
           "installed": [
@@ -3042,7 +3064,7 @@
         {
           "name": "blender-character-rigging",
           "path": "skills/blender-character-rigging",
-          "tree": "9d027415ad270e9f1a7a91cd6a283dcb620a1e04",
+          "tree": "09304fbca78e6658e37faa3407966c095987c3a7",
           "installed": [
             "~/.claude/skills/blender-character-rigging"
           ]
@@ -3050,16 +3072,16 @@
         {
           "name": "blender-animation",
           "path": "skills/blender-animation",
-          "tree": "2f1cd6c47b60334d6a0d6345e84dd31b737993e0",
+          "tree": "4e4623415485d5d8c72ecbe3c21a0ef83d38eae2",
           "installed": [
             "~/.claude/skills/blender-animation"
           ]
         }
       ],
-      "pin": "ab56338e2c785a959d99fbaf31424e3dbae301fd",
+      "pin": "164b01d081a3a45920402b527c0dddb4b02a3b14",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add EL4CTEO/blender-skills#<SHA> --skill blender-core blender-scene-setup blender-hardsurface-modeling blender-geometry-nodes blender-retopology-uv blender-pbr-materials blender-texture-baking blender-game-optimization blender-export-pipelines blender-asset-qa blender-workflow-recipes blender-character-rigging blender-animation -g -a claude-code -y; then re-copy the upstream root LICENSE into each skill folder",
       "use_when": "Any Blender craft job: bpy rules and 5.x API changes, modelling, geometry nodes, retopology and UVs, PBR, baking, game budgets, Roblox and web export presets, the asset QA gate, biped rigging and weights with a Roblox R15 check, and keyframe clips baked and exported per clip.",
-      "decision": "2026-11-21 Blender skill hunt (lead brief: should nebi-blender exist?): 11 of 28 skills installed global at 9e7e04a (MIT, plugin v1.3.2, 2,572 stars, pushed 2026-11-17, Blender 5.2 LTS+ verified on 5.3). Read blender-core, -export-pipelines (with roblox.md and godot-web.md), -asset-qa, -game-optimization, -retopology-uv, -workflow-recipes and run_in_blender.py; a grep of every skill script found no network calls, and the only subprocess launches Blender. Its own suite on this Mac's Blender 5.3.0: 73 passed, 0 failed, 0 skipped. Installed copies are diff-identical to the reviewed clone. Chosen over scenario-labs, RobLe3, majidmanzarpour and the others below: the only pack that is current, tested in a real Blender, and covers Roblox and web export plus AI-mesh cleanup. nebi-blender was trimmed to the shell-only helper and the routing to these. 2026-11-21 (MeiMei-Roblox mm-art rigging hunt): blender-character-rigging and blender-animation added global at 1a1cc6c (release 1.3.3, same day; per-skill pin, the other 11 stay at 9e7e04a). Read both SKILL.md files and all 7 scripts at the pin: os is used for paths only, no network or subprocess. Upstream tests on this Mac's Blender 5.3.0: rigging 4/4 and animation 5/5 passed (filter 'animation' also ran one export test). Gap they fill: biped skinning with a heat-to-voxel-proxy fallback for AI meshes, 4-influence cleanup, rig_check --profile roblox (R15 names, no root weights), stress poses, control-rig to game-skeleton bake, loop pop/hitch check and per-clip FBX/glTF export. roblox-3d-model only rigs quadrupeds and roblox-animation bakes to the 16 R15 joints as KeyframeSequence data, not FBX. Chosen over scenario-blender-rigging, codepawl rig-characters and the others below: the only one with executable, tested scripts and a Roblox profile. 2026-12-14 update sweep: reviewed and updated to 2.0.0: run_in_blender.py now returns Blender's exit code. The root MIT LICENSE was copied back into each skill folder, as before.",
+      "decision": "2026-11-21 Blender skill hunt (lead brief: should nebi-blender exist?): 11 of 28 skills installed global at 9e7e04a (MIT, plugin v1.3.2, 2,572 stars, pushed 2026-11-17, Blender 5.2 LTS+ verified on 5.3). Read blender-core, -export-pipelines (with roblox.md and godot-web.md), -asset-qa, -game-optimization, -retopology-uv, -workflow-recipes and run_in_blender.py; a grep of every skill script found no network calls, and the only subprocess launches Blender. Its own suite on this Mac's Blender 5.3.0: 73 passed, 0 failed, 0 skipped. Installed copies are diff-identical to the reviewed clone. Chosen over scenario-labs, RobLe3, majidmanzarpour and the others below: the only pack that is current, tested in a real Blender, and covers Roblox and web export plus AI-mesh cleanup. nebi-blender was trimmed to the shell-only helper and the routing to these. 2026-11-21 (MeiMei-Roblox mm-art rigging hunt): blender-character-rigging and blender-animation added global at 1a1cc6c (release 1.3.3, same day; per-skill pin, the other 11 stay at 9e7e04a). Read both SKILL.md files and all 7 scripts at the pin: os is used for paths only, no network or subprocess. Upstream tests on this Mac's Blender 5.3.0: rigging 4/4 and animation 5/5 passed (filter 'animation' also ran one export test). Gap they fill: biped skinning with a heat-to-voxel-proxy fallback for AI meshes, 4-influence cleanup, rig_check --profile roblox (R15 names, no root weights), stress poses, control-rig to game-skeleton bake, loop pop/hitch check and per-clip FBX/glTF export. roblox-3d-model only rigs quadrupeds and roblox-animation bakes to the 16 R15 joints as KeyframeSequence data, not FBX. Chosen over scenario-blender-rigging, codepawl rig-characters and the others below: the only one with executable, tested scripts and a Roblox profile. 2026-12-14 update sweep: reviewed and updated to 2.0.0: run_in_blender.py now returns Blender's exit code. The root MIT LICENSE was copied back into each skill folder, as before. 2026-12-18 update sweep: 12 updated to 164b01d (release 2.1.1) with the root LICENSE copied back. blender-workflow-recipes was folded upstream into blender-core/references/workflows.md (skill_aliases.txt maps it); it stays installed at its old pin until it is retired. Reviewed: new check_export.py (re-import delivery check), smart_material.py and decal.py (in installed blender-pbr-materials), _bpyx.py helper, run_in_blender.py alias handling and more Windows paths; no network calls or new subprocesses in the diff. Proof: py_compile on the changed scripts passed; run_in_blender.py --which found /opt/homebrew/bin/blender.",
       "why": "Deeper, tested Blender method than nebi-blender carried: a 5.x API-change table, Roblox (R15, cages, SurfaceAppearance) and web export presets, a QA gate with review sheets, budgets and LODs, retopology and baking for AI meshes.",
       "localEdits": "Added the upstream root LICENSE (MIT, EL4CTEO) byte for byte into each of the 13 skill folders; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update.",
       "notes": "Left out on purpose (15, after the 2026-11-21 rigging add): sculpting, facial-shapekeys, clothing, hair-grooming, texturing, rendering, lighting-lookdev, stylized-npr, environment-kits, video-editing, simulation, time-of-day, weather-fx, addon-development, pipeline-automation. The skill listing is already over budget (skill-doctor 2026-11-21: 154 skills listed by name only), so only skills for Roblox, three.js and AI-mesh work went in; add one with the update command when a job needs it. Written for the community MCP server: look, search_assets, import_asset and generate_3d do not exist on the official Lab server, and nebi-blender maps them. Gaps found: auto_retopo.py --method decimate does not weld an imported AI GLB (on a 245,698-vert test mesh it left 9,988 loose pieces at 10,000 tris; welded first it stayed one piece). Its Roblox preset treats 1 Blender unit as 1 m, blendtool.py roblox as 1 stud. blender-core's description claims any 3D-asset request, so it may co-load on roblox-* and threejs-* tasks (trigger evals not run). Rigging hunt notes (2026-11-21): sculpting left out again (Sculpt Mode crashes headless; its procedural ops are remesh, multires and noise, which blender-geometry-nodes and retopology already reach). rigify_build's Rigify path emits Rigify names, so an R15 skeleton is built by hand or from Roblox's template and then checked with rig_check --profile roblox. 2026-12-09: all 13 updated to 6a3a46f (release 1.4.3; 11 were at 9e7e04a, rigging and animation at 1a1cc6c, which 1.4.3 does not change). Local edits checked first: only the copied LICENSE (plus __pycache__ from runs), so the 13 were reinstalled with the update command and the LICENSE copied back. Reviewed the 12 changed files: 1.3.3 to 1.4.3 fixes in export_asset (hidden LODs, static FBX takes), bake_maps (AO, curvature from the high mesh), mesh_stats (LOD and collision meshes not counted), make_lods (planar and unsubdiv modes), review_shots, qa_check, apply_stack and auto_retopo; run_in_blender.py gains argparse, WSL and Git Bash path handling (its only new subprocess is `wslpath`, on WSL only). No network calls. The smart_material fix in the 1.4.3 notes is in a skill not installed. Proof: python3 -m py_compile on the 9 changed scripts passed; run_in_blender.py --which and --expr returned Blender 5.3.0."
@@ -3439,15 +3461,15 @@
         {
           "name": "storefront-best-practices",
           "path": "plugins/ecommerce-storefront/skills/storefront-best-practices",
-          "tree": "70cb03b2aaab4a51473113d75af50b9bc8ff1a25",
+          "tree": "997bba91e09ca889966839992175a9acf66fc40b",
           "installed": [
             "~/.claude/skills/storefront-best-practices"
           ]
         }
       ],
-      "pin": "91734f2d0f9e6add65161885e15aefacb2252f0a",
+      "pin": "e56ec9fdccfe1431f1a8625d80ba19b6ad5739c0",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.6 add medusajs/medusa-agent-skills#<SHA> --skill storefront-best-practices -g -a claude-code -y",
-      "decision": "2026-11-24 1oneam shop build, lead's install brief: installed storefront-best-practices global for Claude Code at 42b9afd (2026-10-21; HEAD was c5a56b4), copied straight from the reviewed tree, no local edits; Codex copy skipped (parked). Review: Markdown only (SKILL.md + 28 references), no scripts or hooks in the skill; repo-level scripts (incl. a PostHog stats script) are not installed. curl commands in agent-friendly.md are example checks against example.com. Odd: the repo has no LICENSE (GitHub reports none); the description is written to over-trigger (\"ALWAYS use\", \"CRITICAL\") and pushes the Medusa docs MCP. Medusa-only rules do not apply to the Shopify/Hydrogen shop: price as-is vs divide-by-100 handling, Medusa JS SDK and region_id calls, @medusajs/types, port 8000, the Medusa MCP setup. Its product-details rule to block selecting out-of-stock variants conflicts with Baymard's guidance to keep sold-out sizes visible (and selectable for notify-me); follow Baymard there. 2026-12-10 (upstream refresh, lead brief): updated storefront-best-practices to 91734f2 (one-line Markdown change).",
+      "decision": "2026-11-24 1oneam shop build, lead's install brief: installed storefront-best-practices global for Claude Code at 42b9afd (2026-10-21; HEAD was c5a56b4), copied straight from the reviewed tree, no local edits; Codex copy skipped (parked). Review: Markdown only (SKILL.md + 28 references), no scripts or hooks in the skill; repo-level scripts (incl. a PostHog stats script) are not installed. curl commands in agent-friendly.md are example checks against example.com. Odd: the repo has no LICENSE (GitHub reports none); the description is written to over-trigger (\"ALWAYS use\", \"CRITICAL\") and pushes the Medusa docs MCP. Medusa-only rules do not apply to the Shopify/Hydrogen shop: price as-is vs divide-by-100 handling, Medusa JS SDK and region_id calls, @medusajs/types, port 8000, the Medusa MCP setup. Its product-details rule to block selecting out-of-stock variants conflicts with Baymard's guidance to keep sold-out sizes visible (and selectable for notify-me); follow Baymard there. 2026-12-10 (upstream refresh, lead brief): updated storefront-best-practices to 91734f2 (one-line Markdown change). 2026-12-18 update sweep: updated to e56ec9f; upstream tightened credential handling (no reading dotenv files or runtime env values, no MCP install without authorization) and dropped the push to add the Medusa Docs MCP.",
       "why": "E-commerce storefront layout rules for listing, product page, cart, checkout and product card."
     },
     {
@@ -3478,15 +3500,15 @@
         {
           "name": "music",
           "path": "music",
-          "tree": "d781a92a35ef506bf1e6cdeb0b50c3df40c6a100",
+          "tree": "50b9a974e8c995af249205cfa8917923aab8489d",
           "installed": [
             "~/.claude/skills/music"
           ]
         }
       ],
-      "pin": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "pin": "0b96c4747da23706eb3dcd1a305f3424417d3c10",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.7.6 add elevenlabs/skills#<SHA> --skill sound-effects setup-api-key music -g -a claude-code -y",
-      "decision": "2026-11-24 (1oneam-project, teaser rebuild skill hunt), lead's install brief: INSTALLED global for Claude Code at 97478d1 (2026-11-18, = HEAD on install), copied straight from the reviewed folder trees, no local edits; Codex copy skipped (parked). MIT (ElevenLabs). Markdown only (SKILL.md + references), no scripts or hooks. sound-effects is for the teaser's narrator blips: pass model_id eleven_text_to_sound_v3 (SFX v3) explicitly, since the API default is still v2, which is deprecated on 2027-03-01. Caution: the skills' setup lines run unpinned `npx -y @elevenlabs/cli@latest onboard init` / `onboard check`; do not run them, the key already lives in the shared tools env file. Older unregistered copies sit in another project's .agents/skills (different content). 2026-12-10 (upstream refresh, lead brief): updated setup-api-key to 19f67eb (wording; still tells the user to put the key in the app env file, never in chat). sound-effects and music unchanged.",
+      "decision": "2026-11-24 (1oneam-project, teaser rebuild skill hunt), lead's install brief: INSTALLED global for Claude Code at 97478d1 (2026-11-18, = HEAD on install), copied straight from the reviewed folder trees, no local edits; Codex copy skipped (parked). MIT (ElevenLabs). Markdown only (SKILL.md + references), no scripts or hooks. sound-effects is for the teaser's narrator blips: pass model_id eleven_text_to_sound_v3 (SFX v3) explicitly, since the API default is still v2, which is deprecated on 2027-03-01. Caution: the skills' setup lines run unpinned `npx -y @elevenlabs/cli@latest onboard init` / `onboard check`; do not run them, the key already lives in the shared tools env file. Older unregistered copies sit in another project's .agents/skills (different content). 2026-12-10 (upstream refresh, lead brief): updated setup-api-key to 19f67eb (wording; still tells the user to put the key in the app env file, never in chat). sound-effects and music unchanged. 2026-12-18 update sweep: music updated to 0b96c47 (documents the finetune_strength parameter); the other two are unchanged.",
       "why": "Official vendor skills that track the ElevenLabs SFX and Music APIs."
     },
     {
@@ -4793,11 +4815,29 @@
           "installed": [
             "~/.claude/skills/opengame-sdk"
           ]
+        },
+        {
+          "name": "opengame-lo-fi-3d-realism",
+          "path": "skills/opengame-lo-fi-3d-realism",
+          "pin": "2328a15b28dc243932af3b26b051dc89e5214c1b",
+          "tree": "86a580838c1688827eb5985424e387b6ddf4e6c6",
+          "installed": [
+            "~/.claude/skills/opengame-lo-fi-3d-realism"
+          ]
+        },
+        {
+          "name": "opengame-low-poly-realism-style",
+          "path": "skills/opengame-low-poly-realism-style",
+          "pin": "2328a15b28dc243932af3b26b051dc89e5214c1b",
+          "tree": "5f0ff7645108c97ca3962e9598a3eba7b94b8373",
+          "installed": [
+            "~/.claude/skills/opengame-low-poly-realism-style"
+          ]
         }
       ],
       "pin": "069c09c57d6dbf159be2bdcc43ccc2dcbe1dd16f",
-      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add opengamehq/opengame#<SHA> --skill opengame-quality-bar opengame-depth opengame-performance opengame-loading opengame-stability opengame-verification opengame-scene-audit opengame-world-physics opengame-characters opengame-maps opengame-enemies opengame-weapons opengame-audio opengame-look opengame-lighting opengame-front-end opengame-assets opengame-capture opengame-game-feel opengame-production opengame-jam opengame-deploy opengame-router opengame-sdk -g -a claude-code -y",
-      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. 24 of the 38 skills from the jam organiser's own pack (@opengamehq/skills 1.8.2, Apache-2.0, repo pushed 2026-12-02, 2 stars because it is new). Read at the pin: the router, quality-bar, performance and jam SKILL.md, every skill's description and section list, and all helper scripts. Helpers are local only: browser-evidence.mjs launches the project's own Playwright headless, the rest are browser-side modules (audio-chain.js, light-pool.js, spring.js, scene-audit.js) and a loading counter; no network calls, hooks or allowed-tools. Installed from the rendered root skills/ folder, not packages/skills/skills, whose sources still carry {{...}} placeholders. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits. 2026-12-10 (upstream refresh, lead brief): updated opengame-deploy and opengame-sdk to 914445c (others unchanged at that commit). New: deploy notes for players are drafted and shown to the creator before they are passed; no new scripts. 2026-12-14 update sweep: reviewed and updated opengame-deploy 1.1.27, opengame-router 1.0.15 and opengame-sdk 1.0.20 (adds references/saves.md); Markdown only.",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add opengamehq/opengame#<SHA> --skill opengame-quality-bar opengame-depth opengame-performance opengame-loading opengame-stability opengame-verification opengame-scene-audit opengame-world-physics opengame-characters opengame-maps opengame-enemies opengame-weapons opengame-audio opengame-look opengame-lighting opengame-front-end opengame-assets opengame-capture opengame-game-feel opengame-production opengame-jam opengame-deploy opengame-router opengame-sdk -g -a claude-code -y ; the two look styles: same command with --skill opengame-lo-fi-3d-realism opengame-low-poly-realism-style",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. 24 of the 38 skills from the jam organiser's own pack (@opengamehq/skills 1.8.2, Apache-2.0, repo pushed 2026-12-02, 2 stars because it is new). Read at the pin: the router, quality-bar, performance and jam SKILL.md, every skill's description and section list, and all helper scripts. Helpers are local only: browser-evidence.mjs launches the project's own Playwright headless, the rest are browser-side modules (audio-chain.js, light-pool.js, spring.js, scene-audit.js) and a loading counter; no network calls, hooks or allowed-tools. Installed from the rendered root skills/ folder, not packages/skills/skills, whose sources still carry {{...}} placeholders. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits. 2026-12-10 (upstream refresh, lead brief): updated opengame-deploy and opengame-sdk to 914445c (others unchanged at that commit). New: deploy notes for players are drafted and shown to the creator before they are passed; no new scripts. 2026-12-14 update sweep: reviewed and updated opengame-deploy 1.1.27, opengame-router 1.0.15 and opengame-sdk 1.0.20 (adds references/saves.md); Markdown only. 2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): INSTALLED global at 2328a15 (new look-style skills, v1.0.3 and v1.1.0, Apache-2.0): opengame-lo-fi-3d-realism (PS1-era survival-horror realism: vertex light, pixel snap and dither pass, hand lamp, shoulder camera, sneaking and telegraphed cost) for the watchman night, and opengame-low-poly-realism-style (PS2-era grounded look: baked light, fog, first-person hands with a held prop, frame-match tool) for the door-gunner night. Read the lo-fi SKILL.md in full and the low-poly one through its order of work plus every rule heading and grepped every helper: browser-side three.js modules; match.mjs and verify.mjs read local files and match.mjs spawns local ffmpeg on a frame; no network, hooks or allowed-tools. Git-archive copy of the pinned folder tree, no local edits.",
       "why": "The judges' own bar as pass/fail rules with measured reference numbers from shipped OpenGame titles: quality, depth, performance on an ordinary laptop, loading, stability, verification, maps, physics, characters, audio, look, lighting, menus, assets with spend caps, capture, the jam rules and the deploy path.",
       "use_when": "Any build, review or submission step of an OpenGame entry; start from opengame-router or opengame-quality-bar.",
       "notes": "Caution: `opengame setup`, and the first run of any `opengame` command after a CLI install or update, copies every skill into each agent's global skills folder and refreshes them, which would replace these pinned copies and add the 13 left out. Run `opengame setup --no-skills` once (or OPENGAME_SKILLS_AUTO=0 per run). The skills name `opengame deploy`/`publish`; both stay behind an explicit owner yes. Helper code copied into a game ships under Apache-2.0 and needs a credit. Jam-scoped: park after 18 Dec 2026 if no other OpenGame entry is planned."
@@ -4811,11 +4851,11 @@
       ],
       "status": "saved",
       "pin": "ceb2ea0e7ed3aa7d579f4c2df7b908cd3d438c54",
-      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Not installed from the same pack at ceb2ea0: opengame-accessibility (subtitles, controller reach, reduced motion), opengame-cli and opengame-api (command and API reference), opengame-trailer-plan/-make/-review-and-improve and opengame-montage-plan/-make/-review-and-improve (filming the game), opengame-brush-stroke-shader-style (painted look with a 1,800-line shader kit), opengame-mobile, opengame-multiplayer, opengame-rhythm. opengame-all-in-one is DECLINED: it repeats every other skill under references/ (2.9 MB).",
-      "use_when": "A trailer or montage for the jam page, a subtitles/accessibility pass, a painterly realm, or a CLI/API detail the deploy skill does not cover."
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Not installed from the same pack at ceb2ea0: opengame-accessibility (subtitles, controller reach, reduced motion), opengame-cli and opengame-api (command and API reference), opengame-trailer-plan/-make/-review-and-improve and opengame-montage-plan/-make/-review-and-improve (filming the game), opengame-brush-stroke-shader-style (painted look with a 1,800-line shader kit), opengame-mobile, opengame-multiplayer, opengame-rhythm. opengame-all-in-one is DECLINED: it repeats every other skill under references/ (2.9 MB). 2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): also SAVED at 2328a15: opengame-retro-pc-realism (early-2000s PC realism, sunlit outdoors and physics puzzles; no night of ours is daylight), opengame-retro-3d-stylized (sunny N64-era platformer) and opengame-retro-cel-shaded (inked cel look). SKILL.md of retro-pc-realism read; the other two by description.",
+      "use_when": "A trailer or montage for the jam page, a subtitles/accessibility pass, a painterly realm, or a CLI/API detail the deploy skill does not cover. Also: a night that should look like an early-2000s PC game, a sunny N64 platformer or a cel-shaded console game."
     },
     {
-      "name": "gamedev-skills/awesome-gamedev-agent-skills (level-design, dialogue-systems)",
+      "name": "gamedev-skills/awesome-gamedev-agent-skills (level-design, dialogue-systems, puzzle, camera-systems)",
       "repo": "gamedev-skills/awesome-gamedev-agent-skills",
       "kind": "skills",
       "projects": [
@@ -4837,17 +4877,33 @@
           "installed": [
             "~/.claude/skills/dialogue-systems"
           ]
+        },
+        {
+          "name": "puzzle",
+          "path": "skills/genres/puzzle",
+          "tree": "5da3f96f0f81c25650e5c0bf982e8e964ad9219f",
+          "installed": [
+            "~/.claude/skills/puzzle"
+          ]
+        },
+        {
+          "name": "camera-systems",
+          "path": "skills/disciplines/camera-systems",
+          "tree": "2fa5e120594a3f8f3176c37068a9a87c2096780e",
+          "installed": [
+            "~/.claude/skills/camera-systems"
+          ]
         }
       ],
       "pin": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
-      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill level-design dialogue-systems -g -a claude-code -y",
-      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Same upstream as the installed game-feel/game-ai set (Apache-2.0, 13.5k stars, pushed 2026-12-04). Read dialogue-systems in full and level-design's workflow: markdown plus references, no scripts or hooks. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
-      "why": "dialogue-systems: Ink vs Yarn vs a small JSON runner, a node contract, a variable store outside the UI and line IDs from day one, which map onto ElevenLabs clip files; names inkjs for the web. level-design: blockout from measured player metrics, a room/gate graph with a soft-lock check, pacing beats as data.",
-      "use_when": "Building the voiced NPC dialogue runtime, or laying out the hub and realm levels and gating pre-quests.",
-      "notes": "Check code is GDScript/Python for Godot: port validate_graph and the jump measurement to TypeScript. The folder name level-design is also used by a parked pluginagentmarketplace skill in ~/.agents/skills-project-packs; park this one before restoring that one."
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill level-design dialogue-systems puzzle camera-systems -g -a claude-code -y",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Same upstream as the installed game-feel/game-ai set (Apache-2.0, 13.5k stars, pushed 2026-12-04). Read dialogue-systems in full and level-design's workflow: markdown plus references, no scripts or hooks. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits. 2026-12-16 (opengame-jam, lead brief): puzzle and camera-systems also INSTALLED global at the same pin 523eb36. Both read in full (SKILL.md plus one reference each): markdown only, no scripts, hooks or remote fetches. Installed as a git-archive copy of the pinned folder trees into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
+      "why": "dialogue-systems: Ink vs Yarn vs a small JSON runner, a node contract, a variable store outside the UI and line IDs from day one, which map onto ElevenLabs clip files; names inkjs for the web. level-design: blockout from measured player metrics, a room/gate graph with a soft-lock check, pacing beats as data. puzzle: board model as pure apply(state, move), undo that snapshots RNG, a solver that validates every level, solvability and uniqueness checks. camera-systems: frame-rate-independent follow (1 - exp(-rate*dt)), deadzone and look-ahead, clamping the view not the centre, spring-arm collision, hard cut on teleport.",
+      "use_when": "Building the voiced NPC dialogue runtime, or laying out the hub and realm levels and gating pre-quests. Also: a discrete board puzzle with solver-checked levels and exact undo (puzzle); a follow camera that lags, jitters, clips or changes with frame rate (camera-systems).",
+      "notes": "Check code is GDScript/Python for Godot: port validate_graph and the jump measurement to TypeScript. The folder name level-design is also used by a parked pluginagentmarketplace skill in ~/.agents/skills-project-packs; park this one before restoring that one. puzzle covers discrete board puzzles only (match-3, Sokoban, logic grids), not physics or two-player cooperative puzzles. Code samples in puzzle and camera-systems are GDScript, Python and Unity C#: port to TypeScript."
     },
     {
-      "name": "gamedev-skills/awesome-gamedev-agent-skills (camera-systems, save-systems, game-jam, puzzle)",
+      "name": "gamedev-skills/awesome-gamedev-agent-skills (save-systems, game-jam, web-game-playtest, audio-design)",
       "repo": "gamedev-skills/awesome-gamedev-agent-skills",
       "kind": "skills",
       "projects": [
@@ -4855,8 +4911,8 @@
       ],
       "status": "saved",
       "pin": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
-      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Same pack, read by outline only. camera-systems: frame-rate-independent follow and third-person orbit with collision push-in. save-systems: versioned saves with migration and a round-trip test. game-jam: scope and cut list against a deadline (opengame-production and opengame-jam cover this entry). puzzle: grid puzzles only (match-3, Sokoban). Godot code samples.",
-      "use_when": "A third-person camera that clips or jitters, the save format and its migration once chapters are added, or a grid puzzle realm."
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. Same pack, read by outline only. camera-systems: frame-rate-independent follow and third-person orbit with collision push-in. save-systems: versioned saves with migration and a round-trip test. game-jam: scope and cut list against a deadline (opengame-production and opengame-jam cover this entry). puzzle: grid puzzles only (match-3, Sokoban). Godot code samples. 2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): rechecked at 70affc7. puzzle still owns discrete board puzzles only (match-3, Sokoban, logic grids, solver and undo); the handheld night is a two-player game crossed together, not a board, so still SAVED. web-game-playtest SAVED: SKILL.md read, a Playwright before/input/after runner (scripts/playtest.mjs, not run); opengame-verification plus playwright-cli and frame-capture already cover it. audio-design SAVED by description: buses, ducking and variation, which opengame-audio covers. 2026-12-16: camera-systems and puzzle moved to the installed entry of this pack.",
+      "use_when": "A third-person camera that clips or jitters, the save format and its migration once chapters are added, or a grid puzzle realm. Also: a scripted JSON playtest plan for a canvas build (web-game-playtest), or a bus and ducking mix outside opengame-audio (audio-design)."
     },
     {
       "name": "majidmanzarpour/threejs-game-skills (threejs-aaa-vfx-builder)",
@@ -4891,7 +4947,7 @@
       ],
       "status": "saved",
       "pin": "8cbda8bbfeb9b47b4c683bc32edb9bf04e3e16e2",
-      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. SAVED: threejs-gameplay-systems for references/physics-engine-selection.md (custom vs Rapier vs cannon-es vs Jolt, Rapier with a clamped fixed timestep, collider proxies), the best Rapier guidance found; threejs-aaa-graphics-builder (visual scorecard, technical art); threejs-qa-release and threejs-debug-profiler (canvas-pixel inspector, bot playtest template), which overlap opengame-verification, so pick one harness. DECLINED: threejs-game-director (credentials probe that sources shell profiles), threejs-audio-generator, threejs-3d-generator and threejs-image-generator (their scripts call ElevenLabs, Tripo and Gemini; the jam routes through the vendors' own skills).",
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. SAVED: threejs-gameplay-systems for references/physics-engine-selection.md (custom vs Rapier vs cannon-es vs Jolt, Rapier with a clamped fixed timestep, collider proxies), the best Rapier guidance found; threejs-aaa-graphics-builder (visual scorecard, technical art); threejs-qa-release and threejs-debug-profiler (canvas-pixel inspector, bot playtest template), which overlap opengame-verification, so pick one harness. DECLINED: threejs-game-director (credentials probe that sources shell profiles), threejs-audio-generator, threejs-3d-generator and threejs-image-generator (their scripts call ElevenLabs, Tripo and Gemini; the jam routes through the vendors' own skills). 2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): threejs-aaa-graphics-builder and threejs-qa-release proposed again by an outside list; no new reason, they stay SAVED (look is now carried by the opengame look styles, QA by opengame-verification).",
       "use_when": "Choosing a physics engine for the three.js kernel, or wanting a second canvas-inspection harness."
     },
     {
@@ -5211,8 +5267,8 @@
         "opengame-jam"
       ],
       "status": "saved",
-      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 52 stars, pushed 2026-12-05. Description read: a procedural late-70s to mid-80s chip audio system with BGM loops, adaptive cues, SFX arbitration and audio-contract tests. Synthesised, so it adds nothing to the ElevenLabs track.",
-      "use_when": "The pixel realm should sound like its era with zero audio bytes to download."
+      "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): SAVED. MIT, 52 stars, pushed 2026-12-05. Description read: a procedural late-70s to mid-80s chip audio system with BGM loops, adaptive cues, SFX arbitration and audio-contract tests. Synthesised, so it adds nothing to the ElevenLabs track. 2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): at 23cc976 read three more SKILL.md: gating-intent-legibility (blind isolated graders name goal, options and risk from sampled frames; needs deterministic replay and spawned agents) and auditing-game-screen-readability (HUD overlap, clipping and faintness from a per-frame rect manifest, local check-screen-frames.mjs not run) SAVED; maximizing-game-feel DECLINED as a duplicate of game-feel and opengame-game-feel.",
+      "use_when": "The pixel realm should sound like its era with zero audio bytes to download. Also: checking whether a first-time player reads a night's goal without text (gating-intent-legibility), or a HUD overlap audit before release (auditing-game-screen-readability)."
     },
     {
       "name": "upstash/context7",
@@ -5760,6 +5816,18 @@
       "projects": [
         "nebi-skill"
       ]
+    },
+    {
+      "name": "arjun988/blender-skills (genre-stealth)",
+      "repo": "arjun988/blender-skills",
+      "kind": "skills",
+      "projects": [
+        "opengame-jam"
+      ],
+      "status": "declined",
+      "pin": "7b6c2b12b00c9774d4e504f785db32ce9761f250",
+      "decision": "2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): DECLINED. MIT, pushed 2026-12-10. genre-stealth SKILL.md is a 16-line Blender art-direction stub (\"Shadows are gameplay\") plus one layout reference; no stealth mechanics, detection or patrol method. level-design, game-ai and opengame-lo-fi-3d-realism cover the watchman night better.",
+      "use_when": "Only if a Blender scene needs stealth-level dressing notes; a new reason is needed to propose it again."
     }
   ],
   "docs": [
@@ -5767,19 +5835,19 @@
       "id": "claude-dev-blog",
       "url": "https://claude.dev/blog/",
       "kind": "index",
-      "reviewed": "2026-11-10",
-      "sha256": "610e7a84cfb08fbe4ac23ba7411dbc3d6f780bcdc2d6195394d34708d3edc33e",
+      "reviewed": "2026-12-18",
+      "sha256": "a8e3207eed952d78554c5494df92a79587cc3e940d45d5fb279a698265526cd0",
       "why": "Anthropic dev log: the 2026-09-23 dev-log pass read all eight posts; nebi-hillclimb, nebi-maintenance and nebi-orchestration methods and core §1, §3 and §6 lines rest on them",
       "posts": [
-        "https://claude.dev/blog/automating-eval-design-and-hillclimbing/",
         "https://claude.dev/blog/building-effective-agent-automations/",
-        "https://claude.dev/blog/building-with-claude-sonnet-5-5/",
-        "https://claude.dev/blog/claude-code-in-the-cloud/",
-        "https://claude.dev/blog/getting-started-with-claude-code-mods/",
+        "https://claude.dev/blog/chaos-loop-claude-docs-launch/",
+        "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/",
+        "https://claude.dev/blog/our-prs-doubled-every-45-days/",
+        "https://claude.dev/blog/rethinking-claude-code-best-practices/",
         "https://claude.dev/blog/safely-scaling-multi-agent-teams-with-fable-5-2/",
         "https://claude.dev/blog/solving-code-review-at-anthropic/",
-        "https://claude.dev/blog/spending-your-effort/",
-        "https://claude.dev/blog/what-a-task-costs-on-opus-5-5/",
+        "https://claude.dev/blog/the-work-after-you-open-a-pr/",
+        "https://claude.dev/blog/unhobbling-agent-harnesses/",
         "https://claude.dev/blog/which-claude-model-should-you-build-with/"
       ]
     },

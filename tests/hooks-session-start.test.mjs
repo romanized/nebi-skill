@@ -414,3 +414,37 @@ test('session start names recurring failure-log classes in one line, only in the
   writeFileSync(log, `- ${day} one entry only [tag:collision]\n`);
   assert.doesNotMatch(context(home, { cwd: dir, session_id: 'r3' }), /Failure log,/);
 });
+
+// A live session record as Claude Code writes it in <config>/sessions/<pid>.json. pid 1 always
+// answers a signal-0 probe (EPERM counts as alive) and is never the hook's parent.
+function liveSession(home, folder, file, record) {
+  const sessions = path.join(home, folder, 'sessions');
+  mkdirSync(sessions, { recursive: true });
+  const socket = path.join(sessions, `${file}.sock`);
+  writeFileSync(socket, '');
+  writeFileSync(path.join(sessions, `${file}.json`), JSON.stringify({ pid: 1, messagingSocketPath: socket, ...record }));
+}
+
+test('another live session in the same checkout gets one line; worktrees, other repos and this session do not', () => {
+  const home = bareHome('shared-checkout');
+  const repo = makeRepo('shared-checkout-repo');
+  const nested = path.join(repo, '.claude', 'worktrees', 'lane');
+  git(repo, 'worktree', 'add', '-q', '-b', 'lane', nested);
+  mkdirSync(path.join(nested, 'src'), { recursive: true });
+  mkdirSync(path.join(repo, 'docs'), { recursive: true });
+  const other = makeRepo('shared-checkout-other');
+  const line = (input) => context(home, input).split('\n').filter((l) => l.startsWith('Shared checkout:'));
+
+  liveSession(home, '.claude', 'self', { sessionId: 'me-1', cwd: repo, name: 'me', status: 'busy' });
+  liveSession(home, '.claude', 'tree', { sessionId: 'p-tree', cwd: path.join(nested, 'src'), name: 'tree-lane', status: 'busy' });
+  liveSession(home, '.claude-team', 'away', { sessionId: 'p-away', cwd: other, name: 'elsewhere', status: 'busy' });
+  assert.deepEqual(line({ cwd: repo, session_id: 'me-1' }), [], 'alone in the checkout: nothing printed');
+
+  liveSession(home, '.claude-team', 'docs', { sessionId: 'p-docs', cwd: path.join(repo, 'docs'), name: 'docs-writer', status: 'idle' });
+  liveSession(home, '.claude-max2', 'root', { sessionId: 'p-root', cwd: repo, status: 'busy' });
+  assert.deepEqual(line({ cwd: repo, session_id: 'me-1' }), [
+    'Shared checkout: "docs-writer" (idle), an unnamed session (pid 1, busy) are also live in this checkout. Stage and commit only your own paths (git commit -- <paths>), or work in your own worktree.',
+  ]);
+  assert.deepEqual(line({ cwd: nested, session_id: 'me-2' }).length, 1, 'from the nested worktree only its own session (tree-lane) shares the checkout');
+  assert.match(line({ cwd: nested, session_id: 'me-2' })[0], /^Shared checkout: "tree-lane" \(busy\) is also live/);
+});

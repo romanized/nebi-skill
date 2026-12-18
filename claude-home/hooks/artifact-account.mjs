@@ -3,7 +3,8 @@
 // account owns it, so the link goes to Nebi with "open it signed in to <account>".
 // Why: Nebi runs four Claude accounts. A new artifact is private to the account that published
 // it, so his browser showed "Sign in to view this page" and he could not tell which login it
-// wanted (10 Dec 2026). Wired by deploy.mjs into PostToolUse for the claude-artifacts publish
+// wanted (10 Dec 2026). On 18 Dec he said the links still do not work for him across accounts, so
+// the note now asks for a local file first. Wired by deploy.mjs into PostToolUse for the claude-artifacts publish
 // tools. Reads only the account's email and organization from the active config folder.
 // Fail-safe: any error or a missing login prints nothing and exits 0.
 import { readFileSync } from 'node:fs';
@@ -30,7 +31,8 @@ export function note(payload, account) {
   return `Artifact account: this page belongs to the claude.ai login ${account.email}` +
     `${account.org ? ` (${account.org})` : ''}, profile ${account.profile}. A new artifact is private to that login, ` +
     'so when you give Nebi the link, say on the same line which login to open it with. ' +
-    'If he may be signed in elsewhere, also send the page file with SendUserFile.';
+    'He reads pages as local files (18 Dec 2026): save this page under ~/Documents/Claude-pages/ too and give that path first; ' +
+    'the link is the extra for sharing. If he is following from another device, send the page file with SendUserFile.';
 }
 
 if (isEntry(import.meta.url)) {

@@ -25,7 +25,13 @@ if (agent && !(await ensureRunning(agent))) process.stderr.write(`agent-browser-
 // --backgroundNewPages: tabs agents open never steal focus from Nebi's windows.
 const target = agent ? ['--browserUrl', `http://127.0.0.1:${agent.port}`, '--backgroundNewPages'] : ['--isolated']
 
-const args = ['--no-usage-statistics', ...target]
+// The server writes screenshots, snapshots and script output only inside its workspace roots:
+// the folders the client reports (the project) plus these. Without them it refused every save
+// to the session scratchpad under /private/tmp and to worktrees outside the project (52 refusals
+// in the week to 18 Dec 2026). Both folders are ones a session already reaches through its shell.
+const WORKSPACES = ['/private/tmp', path.join(os.homedir(), 'Documents', 'GitHub')]
+
+const args = ['--no-usage-statistics', ...target, ...WORKSPACES.flatMap((dir) => ['--workspace', dir])]
 const child = fs.existsSync(INSTALLED)
   ? spawn(process.execPath, [fs.realpathSync(INSTALLED), ...args], { stdio: 'inherit' })
   : spawn('npx', ['-y', PIN, ...args], { stdio: 'inherit' })

@@ -15,6 +15,10 @@ test('a publish names the login that owns the page', () => {
   assert.match(note(published, account), /owner@example\.com \(Example BV\), profile claude-team2.*which login to open it with/);
 });
 
+test('a publish also asks for the local file, which opens under any login', () => {
+  assert.match(note(published, account), /Documents\/Claude-pages\/.*give that path first/);
+});
+
 test('other tools, failed publishes and a missing login stay silent', () => {
   assert.equal(note({ tool_name: 'Bash', tool_response: 'https://claude.ai/artifact/AbC' }, account), null);
   assert.equal(note({ tool_name: 'mcp__claude-artifacts__publish_version', tool_response: { error: 'conflict' } }, account), null);

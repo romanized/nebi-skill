@@ -150,6 +150,8 @@ const NON_SKILL_FILES = [
   'nebi/codex-browser.mjs',
   'skills/codex-browser/SKILL.md',
   // Live sessions on every Claude account, with their SendMessage address.
+  // live-sessions.mjs is the reader peers.mjs, session start and the compaction guard share.
+  'nebi/live-sessions.mjs',
   'nebi/peers.mjs',
   // GitHub Actions minutes used this month vs the quota (doctrine §6).
   'nebi/actions-budget.mjs',

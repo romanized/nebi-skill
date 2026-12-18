@@ -7,49 +7,21 @@
 // Usage: node ~/.claude/nebi/peers.mjs [--json]
 // A record counts as live when its pid answers and its socket file exists, so a
 // stale record whose pid was reused by another program can still slip through.
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { accountsByFolder, readAccounts } from './account-registry.mjs'
+import { liveSessions } from './live-sessions.mjs'
 
 const ACCOUNTS = accountsByFolder(readAccounts(homedir()))
 
-const isAlive = pid => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return error.code === 'EPERM'
-  }
-}
-
-const seen = new Set()
-const peers = []
-for (const folder of readdirSync(homedir()).filter(name => name.startsWith('.claude'))) {
-  const dir = join(homedir(), folder, 'sessions')
-  if (!existsSync(dir)) continue
-  const real = realpathSync(dir)
-  if (seen.has(real)) continue
-  seen.add(real)
-  for (const file of readdirSync(dir).filter(name => name.endsWith('.json'))) {
-    let record
-    try {
-      record = JSON.parse(readFileSync(join(dir, file), 'utf8'))
-    } catch {
-      continue
-    }
-    const socket = record.messagingSocketPath
-    if (!record.pid || !socket || !existsSync(socket) || !isAlive(record.pid)) continue
-    peers.push({
-      account: ACCOUNTS[folder] ?? folder,
-      name: record.name ?? '',
-      status: record.status ?? '',
-      project: basename(record.cwd ?? ''),
-      address: `uds:${socket}`,
-      isYou: socket === process.env.CLAUDE_CODE_MESSAGING_SOCKET,
-    })
-  }
-}
+const peers = liveSessions(homedir()).map(session => ({
+  account: ACCOUNTS[session.folder] ?? session.folder,
+  name: session.name,
+  status: session.status,
+  project: basename(session.cwd),
+  address: `uds:${session.socket}`,
+  isYou: session.socket === process.env.CLAUDE_CODE_MESSAGING_SOCKET,
+}))
 peers.sort((x, y) => x.account.localeCompare(y.account) || x.name.localeCompare(y.name))
 
 if (process.argv.includes('--json')) {

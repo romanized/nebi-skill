@@ -74,6 +74,17 @@ Give a fresh worker exactly what it needs, not the session history:
 
 For scouts, cap the questions and return length, require file:line or URL/date receipts for claims, and end with what could not be confirmed and where they looked. When the same fan-out keeps recurring, save it as a workflow template in the skill that owns the job. Hand workers references as code where you can: a failing test, an HTML mockup, a function to port, a rubric. For a few local files, read them directly.
 
+## Several sessions on one goal
+
+Sessions the user starts side by side share only the disk and messages, so the team's state lives in saved checkpoints and one session owns the list. Each rule here answers a logged failure.
+
+- **One lead owns the list.** The strongest session plans the lanes, settles conflicts, merges, and is the only one that asks the user about scope; its first message to each worker says so and carries the dispatch contract above. It saves the goal, the done-check and the lane table (session, job, write scope, branch) in its checkpoint and stays that checkpoint's only writer.
+- **Every session saves its own lane before it starts** (`nebi-sessions`): the job, its write scope and branch, the lane's done-check, the lead's session name and the goal's task id. That is what a compaction gives back, so a session that compacts still knows its job and whose list it is on. Workers read the lead's table with `show --task`; they do not `select` it, or the lead's next step comes back as their own.
+- **One worktree and branch per session.** Only the lead works in the shared checkout, and every commit names its own paths.
+- **Hard work goes up, bulk goes down.** A worker that fails the same thing twice sends the lead what it tried, the failing check and its evidence, then carries on with its next item; work that cannot go wrong (security, money, deleting data, a release decision) goes up at once. The lead hands down whatever is mechanical or parallel instead of building it.
+- **Report, don't chat.** A worker's message is DONE, BLOCKED or ESCALATE with receipts. The lead waits with `notify_when_idle`, and asks a lane that went quiet once before reassigning it.
+- A lane with a runnable done-check can start under `/goal` with that check and a turn ceiling, so the worker cannot stop short of it. The user types that line, so it opens the worker's start line.
+
 ## Observe and replan
 
 Replan before further affected writes when the user changes scope, cancels work, or supplies conflicting new evidence; stop or redirect superseded lanes promptly. Also replan when an interface changes, a shared file or resource appears, evidence contradicts another lane, scope expands, a cross-task check fails, or a small explicit count of rounds (three by default; discovery loops stop on their own rule above) passes with no new evidence. Pause the affected lanes, update the work map, interface contract, and ownership, then dispatch the smallest delta; do not repeat an unchanged attempt.

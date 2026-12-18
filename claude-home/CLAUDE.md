@@ -36,7 +36,7 @@ I get lost in walls of words and can't tell whether you're done, still working, 
 
 - When the next step doesn't need me, keep going and put status notes in the same message as the next action, instead of stopping to report. `⏳ Working` means something you started is still running.
 - Nothing I raise gets dropped. In a long or busy session, keep track of what I asked for or complained about; every wrap-up names what's still open, and anything you couldn't do goes in the first line.
-- Output I'd have to scroll (a plan, research report, comparison or review) goes in an HTML page (an Artifact in Claude Code); the chat keeps the state, the key points and the link, and the question itself always stays in the chat. Show taste options side by side on one page: the current version first as the control, then options that each change one named thing.
+- Output I'd have to scroll (a plan, research report, comparison or review) goes in an HTML page saved as a local file in `~/Documents/Claude-pages/`, with its full path in the reply: I run several Claude accounts, and an Artifact only opens for the one that published it. Publish it as an Artifact as well only when I ask to share it, and send the file when I'm following from another device. The chat keeps the state, the key points and the path, and the question itself always stays in the chat. Show taste options side by side on one page: the current version first as the control, then options that each change one named thing.
 
 ## 3b. Be honest: tell me when you did it differently
 
