@@ -189,6 +189,9 @@ test('a noted balance fills a row no script can check, with its date, and never 
   assert.match(noted.left, /^1,900 of 2,250 credits \(84%\) \+78 purchased @12\/16 /);
   assert.equal(rows.find((r) => r.id === 'el').value, 367699, 'the live ElevenLabs number stands');
   assert.equal(toJson(rows, now).rows.find((r) => r.id === 'runway').tier, 'main');
+  record([runway], 'runway', { left: '2240', limit: '2250' }, now, file);
+  const [nearlyFull] = buildRows([runway], withRecorded([runway], {}, readRecorded(file)), now);
+  assert.match(nearlyFull.left, /^2,240 of 2,250 credits \(99%\)/, 'only a full pool reads 100%');
 });
 
 test('--record writes the note from the command line and a filter word still works beside options', async () => {

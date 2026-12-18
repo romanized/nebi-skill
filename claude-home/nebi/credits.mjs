@@ -248,6 +248,11 @@ export function howToCheck(entry) {
   return c.url || 'unknown';
 }
 
+/** Whole percent left; only a full pool reads 100, so "100%" never hides a little spending. */
+function pct(share) {
+  return share >= 1 ? 100 : Math.min(99, Math.round(share * 100));
+}
+
 function resetText(rule, resetsAt, now) {
   if (resetsAt) {
     const ms = Math.max(0, resetsAt - now);
@@ -280,7 +285,7 @@ function rowFrom(entry, live, now) {
     const left = d.left ?? (d.limit != null && d.used != null ? d.limit - d.used : undefined);
     const share = d.share ?? (d.limit ? left / d.limit : null);
     const text = d.text ?? [
-      d.limit != null ? `${fmtNum(left)} of ${fmtNum(d.limit)} ${d.unit} (${Math.round(share * 100)}%)` : `${fmtNum(left)} ${d.unit}`,
+      d.limit != null ? `${fmtNum(left)} of ${fmtNum(d.limit)} ${d.unit} (${pct(share)}%)` : `${fmtNum(left)} ${d.unit}`,
       d.extra,
     ].filter(Boolean).join(' ');
     return {

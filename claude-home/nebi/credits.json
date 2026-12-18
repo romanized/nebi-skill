@@ -23,7 +23,7 @@
       "use": "Claude API, Batch API, Agent SDK, Managed Agents, Playground; not Claude Code sessions",
       "allowance": "$200/month per Ultra plan; Team pooled, $100 per premium + $20 per standard seat, cap $500; no rollover",
       "reset": { "type": "billing-cycle", "note": "arrives each billing cycle of the plan and expires at its end; set the day in local.json" },
-      "check": { "kind": "manual", "url": "https://platform.claude.com/settings/billing" },
+      "check": { "kind": "manual", "url": "https://platform.claude.com/spending/billing" },
       "sources": [
         { "fact": "amounts, refresh each billing cycle, expiry with no rollover", "source": "https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers", "checked": "2026-12-18" },
         { "fact": "no balance endpoint for these credits", "source": "not checked" }
