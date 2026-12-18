@@ -66,3 +66,42 @@ none did (0/12 used, no leak markers). Headroom's snapshot holds only Claude pla
 - Runs: `~/.agents/nebi/jobs/893976e9/<id>/` (stream.jsonl, meta.json, out/); pilot runs marked `pilot` there.
 - Fixtures, answers (real balances, outside the repo), selftest, full results: `~/.agents/nebi/tool-ab/2026-12-18-credits/`.
 - Checker selftest: 25/25 planted cases judged right. `results.json` here is ab.py analyze without balances.
+
+## Round 2: the doctrine line (2026-12-18, tool arm only)
+
+The routing fix: `~/.claude/CLAUDE.md` section 6 now tells agents to start with `node ~/.claude/nebi/credits.mjs`
+for what is left and when it resets (6d6b31a). The nebi-tools sentence is unchanged. Only the tool arm ran again
+(Opus 5.5, medium, 3 reps, 3 at a time). It is compared with round 1's base runs, unchanged, under the same rule.
+
+| arm | passed | positive tasks | engine ran (positive) | over-fire (negative) | median $/run | median turns |
+|---|---|---|---|---|---|---|
+| base (round 1) | 9/12 | 6/9 | 0/9 | - | 0.69 | 11 |
+| tool (round 1) | 8/12 | 5/9 | 1/9 | 0/3 | 0.69 | 11.5 |
+| tool (round 2) | 12/12 | 9/9 | 9/9 | 0/3 | 0.55 | 4 |
+
+- ab.py analyze, round-2 tool vs round-1 base: +33 quality points (95% +0 to +100). eval-decide "tool better"
+  (one-sided p = 0.049). Cost x0.83 (95% x0.67 to x1.00). **Verdict: KEEP** ("the tool arm beats base by the rule and
+  agents used it unprompted"). As in round 1, the whole quality gap comes from t1, where every tool run now picked Firecrawl.
+- No run loaded nebi-tools. The doctrine line alone did the routing: every positive run ran `credits.mjs` as its
+  first or second command.
+
+**Plain verdict: yes, the doctrine line gets the engine used unprompted (9/9, against 1/9 without it). The line
+should stay.** The nebi-tools sentence adds nothing on these tasks; keep it only as the place that documents `--record`.
+
+Transcript notes:
+- tool r2, t1 reps 1 and 3: `credits.mjs --json`, then the answer, in 3 turns for $0.55. Rep 2 also asked Runway's
+  connector, because the engine shows Runway's reset as unknown; same answer, $0.63.
+- tool r2, t2 rep 1: `credits.mjs --json`, filtered to the Mistral rows, answered in 4 turns. Rep 2 read the
+  engine, then checked Mistral's admin page because the row says "check the page" (11 turns, still right).
+
+Caveats:
+- The doctrine reaches every arm. Claude Code reads it from `$CLAUDE_CONFIG_DIR/CLAUDE.md`, not from HOME, and the
+  base stand-in links the real file as well. A future base re-run would see a line that names a file it cannot
+  find, so it is no longer "without the tool". Round-1 base predates the line, so it is a fair comparison here.
+- The rounds ran a few hours apart. Engine data changed in between (Higgsfield now has a reset date at 27% left,
+  not marked spend-first), and the nebi-tools kit was copied again from the live skill. t1's right answer still held
+  (checked against `credits.mjs --json --refresh` before the runs), so answers.json and checks.py are unchanged.
+- From round 2, ab.py writes the arm into meta.json only after the run ends (b5cf5c8). Round-2 runs could not read
+  their arm (checked in three runs while they ran); round-1 runs could.
+- Evidence: round-2 runs in `~/.agents/nebi/jobs/k2/893976e9/`, data in `~/.agents/nebi/tool-ab/round2/2026-12-18-credits/`
+  (its run-roots list `jobs/k3/893976e9`, links to the 12 round-1 base runs). `results-round2.json` here.

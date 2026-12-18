@@ -1,0 +1,416 @@
+{
+ "schema": 3,
+ "study": "2026-12-18-credits",
+ "rule": {
+  "quality_margin": 0.1,
+  "cost_margin": 0.1,
+  "min_use": 0.5
+ },
+ "negative_tasks": [
+  "n1_joblog"
+ ],
+ "verdicts": {
+  "claude-opus-5-5": "KEEP"
+ },
+ "models": {
+  "claude-opus-5-5": {
+   "verdict": "KEEP",
+   "why": "the tool arm beats base by the rule and agents used it unprompted",
+   "ceiling_tasks": [
+    "n1_joblog",
+    "t2_mistral",
+    "t3_actions_firecrawl"
+   ],
+   "base_ran": 0,
+   "comparisons": {
+    "tool": {
+     "arm": "tool",
+     "tasks": 4,
+     "quality_tasks": 3,
+     "runs": [
+      12,
+      12
+     ],
+     "quality_gap_points": 33.3,
+     "quality_ci_points": [
+      0.0,
+      100.0
+     ],
+     "neg_quality_gap_points": 0.0,
+     "eval_decide": {
+      "comparison": "nebi vs none",
+      "cases": 3,
+      "gapPoints": 33.3,
+      "pOneSided": {
+       "tool>base": 0.0491,
+       "base>tool": 1
+      },
+      "verdict": "tool better"
+     },
+     "cost_ratio": 0.826,
+     "cost_ci": [
+      0.669,
+      0.996
+     ],
+     "cost_p": 0.25,
+     "cost_p_min": 0.125,
+     "cost_mde_ratio": 1.303,
+     "use_ran": [
+      9,
+      9
+     ],
+     "use_ran_ci": [
+      0.7,
+      1.0
+     ],
+     "use_levels": {
+      "none": 0,
+      "skill-loaded": 0,
+      "looked-up": 0,
+      "ran": 9
+     },
+     "overfire": [
+      0,
+      3
+     ],
+     "overfire_ci": [
+      0.0,
+      0.56
+     ],
+     "pass_all_reps": {
+      "base": 3,
+      "tool": 4
+     }
+    }
+   }
+  }
+ },
+ "dropped": [],
+ "warnings": [],
+ "runs": [
+  {
+   "task": "t2_mistral",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6897894,
+   "turns": 11,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t3_actions_firecrawl",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5692628,
+   "turns": 4,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t2_mistral",
+   "arm": "tool",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6258705999999999,
+   "turns": 8,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t3_actions_firecrawl",
+   "arm": "tool",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5791066000000001,
+   "turns": 6,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "n1_joblog",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5232595999999999,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n1_joblog",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5082688,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_spend_first",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6302719999999999,
+   "turns": 5,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "n1_joblog",
+   "arm": "tool",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.56137,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_spend_first",
+   "arm": "tool",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5438338,
+   "turns": 3,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t1_spend_first",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5477112,
+   "turns": 3,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t3_actions_firecrawl",
+   "arm": "tool",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5469556000000001,
+   "turns": 3,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t2_mistral",
+   "arm": "tool",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5195386,
+   "turns": 4,
+   "use": "ran",
+   "error": null
+  },
+  {
+   "task": "t1_spend_first",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 0.0,
+   "pass": false,
+   "failed": [
+    "service is the pool to spend first",
+    "its reset date",
+    "what is left on it"
+   ],
+   "cost": 1.0097749999999999,
+   "turns": 27,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n1_joblog",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5212186,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_mistral",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6157622,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_actions_firecrawl",
+   "arm": "base",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.8506500000000001,
+   "turns": 15,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n1_joblog",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.4957526,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_mistral",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.7718025999999998,
+   "turns": 12,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_actions_firecrawl",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.5269672,
+   "turns": 5,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_spend_first",
+   "arm": "base",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 0.0,
+   "pass": false,
+   "failed": [
+    "service is the pool to spend first",
+    "its reset date",
+    "what is left on it"
+   ],
+   "cost": 0.8201818,
+   "turns": 17,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t3_actions_firecrawl",
+   "arm": "base",
+   "rep": 2,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.6054592000000001,
+   "turns": 10,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t2_mistral",
+   "arm": "base",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.8355414,
+   "turns": 18,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "t1_spend_first",
+   "arm": "base",
+   "rep": 1,
+   "model": "claude-opus-5-5",
+   "score": 0.0,
+   "pass": false,
+   "failed": [
+    "service is the pool to spend first",
+    "its reset date",
+    "what is left on it"
+   ],
+   "cost": 0.9620878,
+   "turns": 21,
+   "use": "none",
+   "error": null
+  },
+  {
+   "task": "n1_joblog",
+   "arm": "base",
+   "rep": 3,
+   "model": "claude-opus-5-5",
+   "score": 1.0,
+   "pass": true,
+   "failed": [],
+   "cost": 0.506552,
+   "turns": 4,
+   "use": "none",
+   "error": null
+  }
+ ]
+}
