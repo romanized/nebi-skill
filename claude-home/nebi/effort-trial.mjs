@@ -222,6 +222,17 @@ function summarize(acc, failures, feedback, days, interactive) {
 }
 
 /** Run the comparison. Every input can be overridden, which is how the tests feed fixtures. */
+/**
+ * Every captured line, triaged or not. Triage moves processed lines out of inbox.jsonl into
+ * triaged-<date>.jsonl beside it, so reading the inbox alone makes the older side of a comparison
+ * look complaint-free (the first report of this trial said 0.00 before, against 36 real complaints).
+ */
+export function feedbackText(dir) {
+  let names = [];
+  try { names = readdirSync(dir).filter(name => name.endsWith('.jsonl')).sort(); } catch { return ''; }
+  return names.map(name => { try { return readFileSync(path.join(dir, name), 'utf8'); } catch { return ''; } }).join('\n');
+}
+
 export async function compare(options = {}) {
   const home = options.home ?? homedir();
   const trial = options.trial ?? JSON.parse(readFileSync(options.trialFile ?? DEFAULT_TRIAL, 'utf8'));
@@ -241,7 +252,7 @@ export async function compare(options = {}) {
   const readText = file => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
   const failures = failureCounts(options.failureLog ?? readText(path.join(home, '.claude', 'nebi', 'failure-log.md')), win);
   const counted = where => new Set(countedSessions(state[where], options.interactive).map(([id]) => id));
-  const feedback = feedbackCounts(options.inbox ?? readText(path.join(home, '.agents', 'nebi', 'feedback', 'inbox.jsonl')), win, { before: counted('before'), after: counted('after') });
+  const feedback = feedbackCounts(options.inbox ?? feedbackText(path.join(home, '.agents', 'nebi', 'feedback')), win, { before: counted('before'), after: counted('after') });
   const afterDays = Math.max(0, Math.min(now, win.after[1]) - start) / DAY;
   return {
     trial: trial.trial ?? 'trial',

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { compare, failureCounts, feedbackCounts, isTurn, verdict, windows } from '../claude-home/nebi/effort-trial.mjs';
+import { compare, failureCounts, feedbackCounts, feedbackText, isTurn, verdict, windows } from '../claude-home/nebi/effort-trial.mjs';
 
 // Bare failure-log dates are read in local time; pin the zone so the start-day rule is stable.
 process.env.TZ = 'Europe/Amsterdam';
@@ -161,4 +161,16 @@ test('CLI: prints the table and the read from a fixture home', () => {
   assert.match(result.stdout, /^Read: Too early: 6\.0 h of data per side/m);
   const bad = spawnSync(process.execPath, [path.join(root, 'claude-home/nebi/effort-trial.mjs'), '--days', '0', '--trial', trialFile], { encoding: 'utf8', env: { ...process.env, HOME: home } });
   assert.equal(bad.status, 2);
+});
+
+test('feedbackText: triaged lines count too, so a triage pass cannot empty the older side', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feedback-'));
+  fs.writeFileSync(path.join(dir, 'inbox.jsonl'), '{"kind":"complaint","id":"new"}\n');
+  fs.writeFileSync(path.join(dir, 'triaged-2026-12-02.jsonl'), '{"kind":"complaint","id":"old"}\n');
+  fs.writeFileSync(path.join(dir, 'notes.md'), 'not a capture file');
+  const text = feedbackText(dir);
+  assert.match(text, /"id":"new"/);
+  assert.match(text, /"id":"old"/);
+  assert.doesNotMatch(text, /not a capture/);
+  assert.equal(feedbackText(path.join(dir, 'missing')), '');
 });

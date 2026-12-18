@@ -37,10 +37,6 @@
       "source": "./nebi-red-button"
     },
     {
-      "name": "nebi-model-lock",
-      "source": "./nebi-model-lock"
-    },
-    {
       "name": "nebi-wispr",
       "source": "./nebi-wispr"
     },

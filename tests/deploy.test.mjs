@@ -397,7 +397,7 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     CLAUDE_CODE_SUBAGENT_MODEL: 'opus',
   });
   const mods = ['nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
-    'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-model-lock', 'nebi-wispr', 'nebi-keepwarm'];
+    'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-wispr', 'nebi-keepwarm'];
   // Every mod folder in the marketplace is either deployed on or retired off.
   const marketplace = readJson(path.join(REPO_ROOT, 'mods', '.claude-plugin', 'marketplace.json'));
   for (const plugin of marketplace.plugins) assert.ok(mods.includes(plugin.name), `${plugin.name} is enabled by deploy`);
@@ -409,6 +409,8 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     ...Object.fromEntries(mods.map((name) => [`${name}@nebi-mods`, true])),
     'nebi-fleet-radar@nebi-mods': false,
     'nebi-plan-rail@nebi-mods': false,
+    // Retired 2026-12-18: the lead passes the model Nebi names on each dispatch; nothing rewrites spawns.
+    'nebi-model-lock@nebi-mods': false,
     'modern-web-guidance@googlechrome': false,
   });
 

@@ -2,7 +2,7 @@
 // model-receipt.mjs — tells the lead when a sub-agent ran on another model than it asked for.
 // Wired by deploy.mjs into PostToolUse (matcher Agent|Task|Workflow), UserPromptSubmit and Stop.
 // The biggest failure class in nebi/failure-log.md was a model that ran without
-// being the model named (a model lock rewriting spawns, a type's default, a
+// being the model named (a type's default, a
 // workflow agent set to Mythos running Opus), and nobody was told. This hook
 // stays silent while models match and adds one line per mismatch, once:
 //   Model receipt: agent "V1 voice pack" was dispatched with model opus but runs claude-fable-5-2. ...

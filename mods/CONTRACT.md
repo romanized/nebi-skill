@@ -15,7 +15,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 | `PromptHint`, `ToolProgress`, `ToolResult`, `ToolUse`, `InfoNotice` | `nebi-quiet` | Errored and interrupted rows always pass through untouched. |
 | `AssistantMessage` | `nebi-replies` | The final reply is never hidden. |
 | `turn.complete` `{ text }` | `nebi-receipt` | The only mod that returns text there. |
-| `SessionMode` labels | `nebi-model-lock`, `nebi-browser`, `nebi-constellation` | Append to `e.props.modes`, never remove others. At most one label per mod, 20 cells max (an emoji counts two cells). Never repeat a fact the terminal status line already shows: such labels draw only when `e.surface !== 'terminal'`. The browser-clash label shows only while this session and at least one other live session resolve to the same Chrome device and both have a `browserActiveAt` within the last 10 minutes; it is quiet at rest. It sees Claude in Chrome only, not the chrome-devtools agent Chrome. |
+| `SessionMode` labels | `nebi-browser`, `nebi-constellation` | Append to `e.props.modes`, never remove others. At most one label per mod, 20 cells max (an emoji counts two cells). Never repeat a fact the terminal status line already shows: such labels draw only when `e.surface !== 'terminal'`. The browser-clash label shows only while this session and at least one other live session resolve to the same Chrome device and both have a `browserActiveAt` within the last 10 minutes; it is quiet at rest. It sees Claude in Chrome only, not the chrome-devtools agent Chrome. |
 | Panes | `nebi-red-button` (`/redbutton`) only | Opened only by the `/redbutton` command Nebi typed; a hold never opens one. |
 | `Spinner`, `TurnDuration`, `UserMessage`, `ToolGroup`, `AskUserQuestion`, `CommandOutput` of another mod | nobody | Leave them to the engine (settings handle `TurnDuration` and tips). |
 
@@ -26,13 +26,13 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 - `$.ui.status` (the engine draws it as `⚠ <plugin>:` in warning colour).
 - `$.audio.speak` and `$.audio.play`: no speech and no sounds, not even behind a setting.
 - Buttons, hotkeys or prompt fills that offer Nebi answers; `$.model.fork` to write UI text. The one allowed fork is `nebi-keepwarm`'s cache keepalive, which draws nothing.
-- `prompt.compose` system-prompt sections, and `$.tool.register` model tools other than `nebi-model-lock`'s deferred `model_lock` (main loop only, hidden from sub-agents by `tool.offer`, a change gated on a quote of Nebi's own prompt). The session-start hook carries per-project context.
+- `prompt.compose` system-prompt sections, and `$.tool.register` model tools. The session-start hook carries per-project context.
 - Panes or bands opened unasked; features reachable only through a command.
 - Hooking a site this table gives to another mod.
 
 ## Toasts and pushes
 
-- Toast allowlist: `nebi-constellation` (a peer session flips into need, batched within 10 s), `nebi-wispr` (at most one per prompt, only when it actually changed his words), `nebi-red-button` (a sub-agent's risky call was stopped), `nebi-model-lock` (a prompt of his set or changed the lock, or the lead changed it through `model_lock`; once per change). Otherwise a toast only answers a command Nebi typed.
+- Toast allowlist: `nebi-constellation` (a peer session flips into need, batched within 10 s), `nebi-wispr` (at most one per prompt, only when it actually changed his words), `nebi-red-button` (a sub-agent's risky call was stopped). Otherwise a toast only answers a command Nebi typed.
 - Push (`$.tool.call('PushNotification', …)`): `nebi-beacon` at most once per open ask, skipped when the model already pushed that turn; `nebi-red-button` once per hold. The output style no longer tells the model to push; the beacon covers every open ask.
 - Verification sessions (env `NEBI_VERIFY=1`, launched by `nebi-mod-verify` with pushes and Remote Control off) never push and never write a beacon or hold file; they still draw. The engine skips a push while Nebi is active in that terminal, which is the "only when needed" behaviour; never work around it.
 
@@ -92,10 +92,9 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 
 ## Shared events
 
-- `prompt.submit`: rewritten only by `nebi-wispr`; observed by `nebi-beacon`, `nebi-browser`, `nebi-session-guard`, `nebi-model-lock`. Observers must work whichever order they run in.
+- `prompt.submit`: rewritten only by `nebi-wispr`; observed by `nebi-beacon`, `nebi-browser`, `nebi-session-guard`. Observers must work whichever order they run in.
 - `tool.call` deniers have disjoint sets: `nebi-red-button` (destructive or outward Bash and MCP send/publish/delete), `nebi-browser` (`mcp__claude-in-chrome__*`), `nebi-session-guard` (Bash that opens terminals, windows or interactive sessions). Every deny carries one sentence telling the model what to do instead. Every other mod only observes and always passes the call on.
-- `agent.spawn`: rewritten only by `nebi-model-lock`.
-- `tool.call` and `tool.offer` for `mcp__nebi-model-lock__model_lock`: `nebi-model-lock` only. `session.append` user notes: `nebi-model-lock`, one when a prompt sets or changes the lock and at most one per model conflict per lock.
+- `agent.spawn`: no mod rewrites it. `nebi-model-lock` did until it was retired on 2026-12-18 (it read descriptions as locks); the lead passes the model on each dispatch.
 - `turn.complete`: hooked only by `nebi-receipt` (the engine groups every plugin hooking an event into one hop and labels its text with all their names joined by `+`). `nebi-beacon` reads the turn's end from the last main-loop `turn.step` instead.
 - Nothing may rely on plugin hook order.
 
