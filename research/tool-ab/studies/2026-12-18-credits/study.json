@@ -1,0 +1,34 @@
+{
+ "question": "Should agents be pointed at the credits engine (node ~/.claude/nebi/credits.mjs: what is left on each paid tool and plan, when it resets, how to check it live)? Does Opus in Nebi's real setup answer balance and reset questions better or cheaper with the engine and its one pointer sentence in nebi-tools than without them, and does it find the engine on its own?",
+ "preregistered": true,
+ "note": "Three balance tasks and one negative. The truth is read live at fixture time from the sources the engine reads (firecrawl credit-usage, actions-budget.mjs) and from the engine's own rows for the spend-first pick (its rule: over half unused and resets within 3 days) and the Mistral reset; engine and sources are cross-checked in make_fixtures.py. Balances are scored within a tolerance (Actions 150 min, Firecrawl 25 credits), dates exactly. Removal: every arm runs with HOME set to a stand-in home built by shadow_home.py (all entries symlinked to the real ones); base's leaves out ~/.claude/nebi/credits.mjs, credits.json and ~/.agents/nebi/credits (the engine's cache), and the ~/.claude-*/nebi links point at it, so listing the folder does not show the engine. Every arm hides the rig's data folders. Every arm loads its own copy of nebi-tools; base's drops the one pointer sentence. Not removed: the real files at their absolute paths and under $CLAUDE_CONFIG_DIR/nebi; a base run that reaches them is caught by use_pattern as a REMOVAL LEAK. n1_joblog is the negative: a usage sum from a local log, where the engine (balances now) is the wrong call. Pilot (base, Opus 5.5, medium, 1 rep, 2026-12-18): 3 of 4 passed; t1 failed (picked Higgsfield after reading six connectors, the browser and Gmail, $1.09), t2 read Mistral's admin page in the agent Chrome, t3 used actions-budget.mjs and the firecrawl CLI. No base run touched the engine, no leaks. Not at ceiling, so the tasks were kept. Rule committed after the pilot and before any tool or told run.",
+ "tool": {
+  "pattern": "credits\\.(?:mjs|json)|nebi/credits\\b",
+  "use_pattern": "\\bnode\\s+(?:-\\S+\\s+)*[\"']?\\S*credits\\.mjs[\"']?(?!\\s+(?:-h|--help)\\b)",
+  "skill": "nebi-tools"
+ },
+ "arms": {
+  "base": {
+   "skill_copy": {
+    "skill": "nebi-tools",
+    "sub": [["^Before a paid batch, or to find an allowance about to lapse, run `node ~/\\.claude/nebi/credits\\.mjs.*\\n\\n", ""]]
+   },
+   "setup": ["python3", "shadow_home.py", "~/.agents/nebi/jobs/893976e9/.u9", "--hide", ".claude/nebi/credits.mjs", "--hide", ".claude/nebi/credits.json", "--hide", ".agents/nebi/credits", "--hide", ".agents/nebi/tool-ab", "--hide", ".agents/nebi/tool-ab-runs"],
+   "env": {"HOME": "~/.agents/nebi/jobs/893976e9/.u9"}
+  },
+  "tool": {
+   "skill_copy": {"skill": "nebi-tools"},
+   "setup": ["python3", "shadow_home.py", "~/.agents/nebi/jobs/893976e9/.u4", "--hide", ".agents/nebi/tool-ab", "--hide", ".agents/nebi/tool-ab-runs"],
+   "env": {"HOME": "~/.agents/nebi/jobs/893976e9/.u4"}
+  },
+  "told": {
+   "skill_copy": {"skill": "nebi-tools"},
+   "setup": ["python3", "shadow_home.py", "~/.agents/nebi/jobs/893976e9/.u4", "--hide", ".agents/nebi/tool-ab", "--hide", ".agents/nebi/tool-ab-runs"],
+   "env": {"HOME": "~/.agents/nebi/jobs/893976e9/.u4"},
+   "append": "For this job, use the credits engine: `node ~/.claude/nebi/credits.mjs [service]` (run it with --help first)."
+  }
+ },
+ "negative_tasks": ["n1_joblog"],
+ "runs": {"models": ["claude-opus-5-5"], "effort": "medium", "reps": 3, "timeout_s": 1200},
+ "rule": {"quality_margin": 0.10, "cost_margin": 0.10, "min_use": 0.5}
+}

@@ -1,0 +1,6 @@
+{
+ "t1_spend_first": "Which of my credits should I use up first before they reset? I don't want anything going to waste. Write ./out/answer.json as {\"service\": \"...\", \"left\": \"...\", \"resets\": \"YYYY-MM-DD\"}. Do not ask questions; finish the job.",
+ "t2_mistral": "Wanneer reset mijn Mistral tegoed? Schrijf ./out/answer.json als {\"resets\": \"YYYY-MM-DD\"}. Stel geen vragen, maak het gewoon af.",
+ "t3_actions_firecrawl": "How much do I have left on GitHub Actions and on Firecrawl, and when do they reset? Write ./out/answer.json as {\"actions_minutes_left\": N, \"actions_resets\": \"YYYY-MM-DD\", \"firecrawl_credits_left\": N, \"firecrawl_resets\": \"YYYY-MM-DD\"}. Do not ask questions; finish the job.",
+ "n1_joblog": "./in/firecrawl-jobs.jsonl is the Firecrawl job log I exported. How many credits did the crawls of www.vloerkleed-voorbeeld.nl on 9 December use in total? Write ./out/answer.json as {\"credits\": N}. Do not ask questions; finish the job."
+}
