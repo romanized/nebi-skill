@@ -1,0 +1,241 @@
+{
+  "_about": "Every paid tool and allowance credits.mjs reports. Data only: plan names, public allowances, reset rules and how to check them. No account ids, emails, keys or order numbers (this repo is public). Each entry may carry tier (\"main\" = a pool worth watching, shown as a tile in Headroom; default minor) and pool (its size in a few characters). Account-specific facts go in ~/.agents/nebi/credits/local.json, which overrides an entry by id. reset.type: monthly (day, time HH:MM, tz), billing-cycle (monthly on the account's own day: the live check or local.json gives it), rolling (hours), none (prepaid, never resets) or unknown. check.kind: rest (keyEnv from tools.env), cli (local command printing JSON), local (a JSON file another tool keeps fresh), mcp (an in-session tool) or manual (a URL).",
+  "services": [
+    {
+      "id": "claude-plans",
+      "group": "plans",
+      "name": "Claude plans",
+      "use": "Claude Code sessions, one usage bucket per account (they never pool)",
+      "allowance": "5-hour window + weekly limit per account",
+      "reset": { "type": "rolling", "hours": 5, "note": "the 5-hour window rolls; the weekly limit resets on each account's own day and time" },
+      "check": { "kind": "local", "file": "~/Library/Application Support/Headroom/snapshot.json", "parser": "headroom", "note": "Headroom polls GET https://api.anthropic.com/api/oauth/usage for every account; a row older than an hour means Headroom is not running" },
+      "also": "claude.ai Settings > Usage (also lists Limit resets you can spend)",
+      "sources": [
+        { "fact": "per-account 5-hour and weekly usage and reset times", "source": "Headroom snapshot (local) and Headroom/Sources/HeadroomCore/UsageClient.swift", "checked": "2026-12-18" },
+        { "fact": "Limit resets live in claude.ai Settings > Usage, web or desktop only", "source": "https://support.claude.com/en/articles/17007452-what-is-a-limit-reset", "checked": "not checked" }
+      ]
+    },
+    {
+      "id": "claude-api-credit",
+      "tier": "main",
+      "pool": "$200 / month",
+      "name": "Claude API credit",
+      "use": "Claude API, Batch API, Agent SDK, Managed Agents, Playground; not Claude Code sessions",
+      "allowance": "$200/month per Ultra plan; Team pooled, $100 per premium + $20 per standard seat, cap $500; no rollover",
+      "reset": { "type": "billing-cycle", "note": "arrives each billing cycle of the plan and expires at its end; set the day in local.json" },
+      "check": { "kind": "manual", "url": "https://platform.claude.com/settings/billing" },
+      "sources": [
+        { "fact": "amounts, refresh each billing cycle, expiry with no rollover", "source": "https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers", "checked": "2026-12-18" },
+        { "fact": "no balance endpoint for these credits", "source": "not checked" }
+      ]
+    },
+    {
+      "id": "elevenlabs",
+      "tier": "main",
+      "name": "ElevenLabs",
+      "use": "speech, voices, music, sound effects, dubbing",
+      "allowance": "plan credits per month (live check shows tier and limit)",
+      "reset": { "type": "billing-cycle", "note": "monthly on the subscription day; the live check returns the exact time" },
+      "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY", "auth": "xi-api-key", "parser": "elevenlabs" },
+      "also": "mcp__elevenlabs__account_get_usage",
+      "sources": [
+        { "fact": "GET /v1/user/subscription returns tier, character_count, character_limit, next_character_count_reset_unix", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" },
+        { "fact": "xi-api-key header works (docs page shows none)", "source": "real call, HTTP 200", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "elevenlabs-payg",
+      "name": "ElevenLabs (PAYG key)",
+      "use": "pay-as-you-go ElevenLabs account",
+      "allowance": "plan credits per month (live check shows tier and limit)",
+      "reset": { "type": "billing-cycle", "note": "the live check returns the exact time" },
+      "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY_PAYG", "auth": "xi-api-key", "parser": "elevenlabs" },
+      "sources": [
+        { "fact": "same endpoint as the main key", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "elevenlabs-music",
+      "name": "ElevenLabs (music key)",
+      "use": "ElevenLabs music account",
+      "allowance": "plan credits per month (live check shows tier and limit)",
+      "reset": { "type": "billing-cycle", "note": "the live check returns the exact time" },
+      "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY_MUSIC", "auth": "xi-api-key", "parser": "elevenlabs" },
+      "sources": [
+        { "fact": "same endpoint as the main key; this key answered 401 invalid_api_key", "source": "real call", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "fal",
+      "tier": "main",
+      "name": "fal",
+      "use": "image, video, audio and 3D models by API",
+      "allowance": "prepaid credit balance, no monthly grant",
+      "reset": { "type": "none" },
+      "check": { "kind": "rest", "url": "https://api.fal.ai/v1/account/billing?expand=credits", "keyEnv": "FAL_ADMIN_KEY", "auth": "key", "parser": "fal", "note": "FAL_KEY lacks billing:usage:read (HTTP 403)" },
+      "also": "mcp__fal__show_credits or mcp__fal__check_account_status",
+      "sources": [
+        { "fact": "GET /v1/account/billing?expand=credits returns credits.current_balance and currency; needs billing:usage:read", "source": "https://fal.ai/docs/platform-apis/v1/account/billing", "checked": "2026-12-18" },
+        { "fact": "FAL_ADMIN_KEY 200, FAL_KEY 403", "source": "real calls", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "gemini",
+      "tier": "main",
+      "pool": "$10 / month",
+      "name": "Gemini API (Google AI Pro)",
+      "use": "Gemini, Nano Banana, Veo, Lyria through GEMINI_API_KEY",
+      "allowance": "$10 credit a month with Google AI Pro; each grant lasts 12 months; used only while the prepay balance is above 0",
+      "reset": { "type": "billing-cycle", "note": "a new $10 grant each month; unused grants stay for 12 months, so nothing lapses at month end" },
+      "check": { "kind": "manual", "url": "https://aistudio.google.com/billing", "note": "no balance endpoint for an API key found; a 402 means the prepay balance is at 0 and only Nebi can top up" },
+      "sources": [
+        { "fact": "Google AI Pro includes $10/month of GenAI and Cloud credit; Cloud credits expire a year after grant", "source": "https://blog.google/innovation-and-ai/technology/developers-tools/gdp-premium-ai-pro-ultra/ (search excerpt; developers.google.com/program/plans-and-pricing did not render)", "checked": "2026-12-18" },
+        { "fact": "Gemini API through Cloud billing needs a $5 minimum prepay balance to draw credits", "source": "https://blog.google/innovation-and-ai/technology/developers-tools/google-cloud-credits-gdp-ai-studio/ (search excerpt)", "checked": "2026-12-18" },
+        { "fact": "grant day of the month", "source": "not checked" }
+      ]
+    },
+    {
+      "id": "mistral-api",
+      "pool": "about €13 / month",
+      "name": "Mistral API pool",
+      "use": "our own scripts (mistral.py, MISTRAL_API_KEY)",
+      "allowance": "about EUR 12.75/month; pay-as-you-go off, so HTTP 402 when spent",
+      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "the 1st at 01:00 CET" },
+      "check": { "kind": "manual", "url": "https://admin.mistral.ai/subscription", "note": "no balance API for this plan" },
+      "sources": [
+        { "fact": "Pro and Team plans carry two separate monthly allowances, Vibe and API", "source": "https://docs.mistral.ai/admin/billing-usage/subscriptions", "checked": "2026-12-18" },
+        { "fact": "pool amounts and the 01:00 CET reset", "source": "owner's admin.mistral.ai view, 2026-11-30; not checked at source today" }
+      ]
+    },
+    {
+      "id": "mistral-vibe",
+      "tier": "main",
+      "pool": "about €128 / month",
+      "name": "Mistral",
+      "use": "the vibe CLI (any key) and Le Chat/Studio",
+      "allowance": "about EUR 127.50/month; pay-as-you-go off",
+      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "the 1st at 01:00 CET" },
+      "check": { "kind": "manual", "url": "https://admin.mistral.ai/subscription" },
+      "sources": [
+        { "fact": "separate Vibe allowance", "source": "https://docs.mistral.ai/admin/billing-usage/subscriptions", "checked": "2026-12-18" },
+        { "fact": "pool amount and reset time", "source": "owner's admin.mistral.ai view, 2026-11-30; not checked at source today" }
+      ]
+    },
+    {
+      "id": "exa",
+      "pool": "$10 / month",
+      "name": "Exa",
+      "use": "web search, contents, websets (exa MCP, EXA_API_KEY)",
+      "allowance": "Starter: $10 free credit, reset to $10 on the 1st, no rollover; paid credit is prepaid",
+      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "time zone of the reset not stated by Exa" },
+      "check": { "kind": "manual", "url": "https://dashboard.exa.ai/billing", "note": "the public API spec has no balance route" },
+      "sources": [
+        { "fact": "Starter grant resets to $10 on the 1st of each calendar month, no rollover", "source": "https://exa.ai/docs/reference/billing", "checked": "2026-12-18" },
+        { "fact": "no balance endpoint", "source": "https://exa.ai/docs/exa-spec.yaml", "checked": "2026-12-18" },
+        { "fact": "which plan this team is on", "source": "not checked" }
+      ]
+    },
+    {
+      "id": "parallel",
+      "pool": "$5 / month",
+      "name": "Parallel",
+      "use": "web search, extract, deep research (PARALLEL_API_KEY)",
+      "allowance": "$5 free credit a month for an org with a card; unused credit expires at month end",
+      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "time zone of the reset not stated" },
+      "check": { "kind": "manual", "url": "https://platform.parallel.ai", "note": "GET https://api.parallel.ai/account/service/v1/balance needs an account token from the OAuth device flow; PARALLEL_API_KEY gets 401" },
+      "sources": [
+        { "fact": "$5 monthly credit, expires at month end", "source": "https://parallel.ai/blog/free-tier-parallel", "checked": "2026-12-18" },
+        { "fact": "balance endpoint needs an account token", "source": "https://docs.parallel.ai/service-api/balance/get-balance and a real call (401)", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "tikhub",
+      "name": "TikHub",
+      "use": "social media data: X, Reddit, TikTok, Instagram (tikhub skill)",
+      "allowance": "prepaid balance (USD) plus free credit",
+      "reset": { "type": "unknown", "note": "whether the free credit refreshes is not checked" },
+      "check": { "kind": "rest", "url": "https://api.tikhub.io/api/v1/tikhub/user/get_user_info", "keyEnv": "TIKHUB_API_KEY", "auth": "bearer", "parser": "tikhub", "note": "free: the balance did not move over three calls; quick repeats get refused" },
+      "sources": [
+        { "fact": "GET /api/v1/tikhub/user/get_user_info returns user_data.balance and free_credit", "source": "https://api.tikhub.io/openapi.json", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "firecrawl",
+      "tier": "main",
+      "name": "Firecrawl Cloud",
+      "use": "the firecrawl cloud CLI (firecrawl-local is free and not counted)",
+      "allowance": "plan credits per billing period (live check shows the plan size)",
+      "reset": { "type": "billing-cycle", "note": "the live check returns the period end" },
+      "check": { "kind": "cli", "command": ["firecrawl", "credit-usage", "--json"], "parser": "firecrawl", "timeoutMs": 10000 },
+      "sources": [
+        { "fact": "GET /v2/team/credit-usage returns remainingCredits, planCredits, billingPeriodEnd; the CLI prints it", "source": "https://docs.firecrawl.dev/api-reference/endpoint/credit-usage and firecrawl cli v1.32.0", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "higgsfield",
+      "tier": "main",
+      "name": "Higgsfield",
+      "use": "image and video generation; free or unlimited generations only on the website",
+      "allowance": "plan credits (the live check shows the plan)",
+      "reset": { "type": "unknown", "note": "monthly on the plan's billing day, which the CLI does not report; set it in local.json" },
+      "check": { "kind": "cli", "command": ["higgsfield", "account", "status", "--json"], "parser": "higgsfield" },
+      "also": "mcp__higgsfield__balance",
+      "sources": [
+        { "fact": "`higgsfield account status --json` returns credits and subscription_plan_type", "source": "real call", "checked": "2026-12-18" },
+        { "fact": "reset rule", "source": "not checked" }
+      ]
+    },
+    {
+      "id": "runway",
+      "tier": "main",
+      "name": "Runway",
+      "use": "video generation; Unlimited plan runs only on the website",
+      "allowance": "plan credits per month plus any purchased credits (the connected tool shows both)",
+      "reset": { "type": "unknown", "note": "monthly on the plan's billing day, which the connected tool does not report; set it in local.json" },
+      "check": { "kind": "mcp", "tool": "mcp__runway__show_plans_and_credits" },
+      "sources": [
+        { "fact": "the tool returns planName and credits { plan, purchased, total }, no renewal date", "source": "real call", "checked": "2026-12-18" },
+        { "fact": "reset rule", "source": "not checked" }
+      ]
+    },
+    {
+      "id": "meshy",
+      "name": "Meshy",
+      "use": "3D model generation, rigging, animation",
+      "allowance": "monthly credits (lapse at the refresh) + permanent credits",
+      "reset": { "type": "billing-cycle", "note": "get_balance returns monthly_resets_at" },
+      "check": { "kind": "mcp", "tool": "mcp__meshy__get_balance", "note": "REST GET https://api.meshy.ai/openapi/v1/balance exists, but there is no Meshy key in tools.env" },
+      "sources": [ { "fact": "balance, monthly_credits, permanent_credits, monthly_resets_at", "source": "https://docs.meshy.ai/en/api/balance", "checked": "2026-12-18" } ]
+    },
+    {
+      "id": "forgegui",
+      "name": "ForgeGUI",
+      "use": "Roblox UI assets (ForgeGUI MCP, FORGEGUI_API_KEY)",
+      "allowance": "account credits",
+      "reset": { "type": "unknown", "note": "not checked" },
+      "check": { "kind": "manual", "url": "https://forgegui.com/plans", "note": "no public balance endpoint found; insufficient_credits from the MCP means it ran out" },
+      "sources": [ { "fact": "balance endpoint and reset rule", "source": "not checked (no public docs found)", "checked": "2026-12-18" } ]
+    },
+    {
+      "id": "railway",
+      "name": "Railway",
+      "use": "hosting; two Pro workspaces, each its own budget",
+      "allowance": "Pro: $20 of resource usage included per workspace per month, no rollover",
+      "reset": { "type": "billing-cycle", "note": "included usage resets at the end of each billing cycle" },
+      "check": { "kind": "mcp", "tool": "mcp__railway__get-usage" },
+      "sources": [ { "fact": "$20 included on Pro, reset each billing cycle, no accumulation", "source": "https://docs.railway.com/pricing/plans", "checked": "2026-12-18" } ]
+    },
+    {
+      "id": "github-actions",
+      "tier": "main",
+      "name": "GitHub Actions",
+      "use": "CI minutes on private repos",
+      "allowance": "Pro: $18 of included compute a month, about 3,000 Linux minutes",
+      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "GitHub says the start of each billing cycle; actions-budget.mjs paces by UTC calendar month" },
+      "check": { "kind": "cli", "command": ["node", "~/.claude/nebi/actions-budget.mjs", "--json"], "parser": "actions-budget", "timeoutMs": 20000 },
+      "sources": [
+        { "fact": "Pro includes $18/month of compute, $0.006 per Linux minute, resets each billing cycle", "source": "https://docs.github.com/en/billing/concepts/product-billing/github-actions", "checked": "2026-12-18" }
+      ]
+    }
+  ]
+}
