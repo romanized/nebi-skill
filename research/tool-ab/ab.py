@@ -204,7 +204,8 @@ def one_run(job, sdir, data, root, cfg, prov, prep):
     meta = {"id": rid, "task": task, "arm": arm, "rep": rep, "model": model, "effort": cfg["runs"]["effort"],
             "pilot": job["pilot"], "started": datetime.now(timezone.utc).isoformat(), "arm_args": extra,
             "kit": prep["kit"], "kit_sha": prep["kit_sha"], **prov}
-    (w / "meta.json").write_text(json.dumps(meta, indent=1))
+    # the run's cwd is w, so agents can read meta.json: leave the arm out until the run is over
+    (w / "meta.json").write_text(json.dumps({k: v for k, v in meta.items() if k != "arm"}, indent=1))
     cmd = ["claude", "-p", prompt, "--model", model, "--effort", cfg["runs"]["effort"], "--permission-mode", "bypassPermissions",
            "--output-format", "stream-json", "--verbose", *extra]
     try:
@@ -466,6 +467,8 @@ def score_runs(cfg, data, check, answers, include_pilot, now=None):
     rows, dropped, stale, wrong_model = [], [], {}, []
     for w in run_dirs(data):
         meta = json.loads((w / "meta.json").read_text())
+        if "arm" not in meta:  # still running, or ab.py died before the run ended
+            continue
         if meta.get("pilot") and not include_pilot:
             continue
         for k, v in (now or {}).items():
