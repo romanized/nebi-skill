@@ -5835,6 +5835,134 @@
       "pin": "7b6c2b12b00c9774d4e504f785db32ce9761f250",
       "decision": "2026-12-16 (opengame-jam, second skills check of a Gemini list, lead brief, cap five): DECLINED. MIT, pushed 2026-12-10. genre-stealth SKILL.md is a 16-line Blender art-direction stub (\"Shadows are gameplay\") plus one layout reference; no stealth mechanics, detection or patrol method. level-design, game-ai and opengame-lo-fi-3d-realism cover the watchman night better.",
       "use_when": "Only if a Blender scene needs stealth-level dressing notes; a new reason is needed to propose it again."
+    },
+    {
+      "name": "tabooharmony/roblox-brain (roblox-growth)",
+      "repo": "tabooharmony/roblox-brain",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "skills": [
+        {
+          "name": "roblox-growth",
+          "path": "skills/design/roblox-growth",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-growth"
+          ],
+          "tree": "acfb599acd1c1f9e91201ec7062efdb5eea65b1c"
+        }
+      ],
+      "pin": "df19f2545ec5eae64022cf22754b0ee29d6b6aa9",
+      "update": "cd ~/Documents/GitHub/MeiMei-Roblox && DISABLE_TELEMETRY=1 npx skills add tabooharmony/roblox-brain#<SHA> --skill roblox-growth -a claude-code -y",
+      "decision": "installed, project (2026-12-19, user asked for skills before the Roblox launch): one sourced SKILL.md, no scripts, MIT, 284 stars, last_reviewed 2026-11-28; the most current Roblox growth reference found (Kids and Select gate at 100, fee-refund conflict quoted, RFY signals, Home thumbnail pool, ad attribution, Server Fill trap). Beats the roblox-skills plugin, which has no discovery or Ads Manager section.",
+      "use_when": "Launching or growing a Roblox game: Home recommendations, Kids and Select gate, Ads Manager campaigns, thumbnail personalization, experiments, LiveOps.",
+      "notes": "Ad goal names predate the 2026-12-16 rename (All plays, Only longer plays beta, Earnings, Roblox Kids and Select). Sibling roblox-publish-checklist in the same repo not reviewed yet."
+    },
+    {
+      "name": "Intelfy-Co/virality-skills (roblox-thumbnails)",
+      "repo": "Intelfy-Co/virality-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "skills": [
+        {
+          "name": "roblox-thumbnails",
+          "path": "skills/roblox-thumbnails",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-thumbnails"
+          ],
+          "tree": "c05d4ef3c928ddeffacbc5613abd7395718ea05c"
+        }
+      ],
+      "pin": "d764dc56ad8bc406d8c5c975b74f4192ca5a74f4",
+      "update": "cd ~/Documents/GitHub/MeiMei-Roblox && DISABLE_TELEMETRY=1 npx skills add Intelfy-Co/virality-skills#<SHA> --skill roblox-thumbnails -a claude-code -y",
+      "decision": "installed, project (2026-12-19, user asked for skills before launch): MIT, 621 stars, updated the day of review; niche study from a free library of 7,882 top games' thumbnails (find_references.py calls intelfy.co public API, no key), briefs, generation via Gemini key or any other image tool. Scripts read: network only to intelfy.co, raw.githubusercontent (update check) and Google image APIs; sheet.py calls sips. Upgrade over 1nird/rbx-thumbnail (1 install, no data).",
+      "use_when": "Making or judging Roblox thumbnails, icons or ad images against what top games in the same genre show.",
+      "notes": "Generation step wants GEMINI_API_KEY; we use fal or Higgsfield instead (its option 2). The SKILL.md asks to run check_update.py on first use. 2026-12-19: find_references.py fails against the live API (genres now carry 'thumbnails' not 'games'; images carry no 'game' object, and order=asc/desc return the same fixed list), so the niche top-vs-bottom study cannot run; reference/what-works.md (the 7,882-game study) still holds. Recheck after an upstream update."
+    },
+    {
+      "name": "syphodev-yt/roblox-ai-skills (roblox-game-health)",
+      "repo": "syphodev-yt/roblox-ai-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "saved",
+      "skills": [
+        {
+          "name": "roblox-game-health",
+          "path": "skills/roblox-game-health"
+        }
+      ],
+      "pin": "cf6891a952c9dff7c6d102fc4fcedac8947bb90c",
+      "decision": "saved (2026-12-19): strong post-launch stats check (Analytics Query API, Wilson ranges, ad cost per play, Kids and Select slope) but still says 250 highly engaged players (100 since 2026-10-12) and its saves reader assumes the roblox-liveops save contract; revisit a few days after launch for the analytics part only.",
+      "use_when": "After a Roblox game is live: rate D1/D7, session, play-through and ad cost per play against benchmarks with sample-size honesty."
+    },
+    {
+      "name": "rodesignerai/roblox-skills (roblox-launch-benchmarks)",
+      "repo": "rodesignerai/roblox-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "saved",
+      "skills": [
+        {
+          "name": "roblox-launch-benchmarks",
+          "path": "skills/roblox-launch-benchmarks"
+        }
+      ],
+      "pin": "ee51aa990261303eb75bdf67eebba380a7f18c10",
+      "decision": "saved (2026-12-19): useful chart-game medians (3+ thumbnails at launch, 250-900 char description, like ratio) measured 2026-11-01, but the skill funnels into the vendor's paid RoDesigner MCP and its sample skews to simulators; numbers noted, not installed.",
+      "use_when": "Setting store-page and shop values (thumbnail count, description length, pass prices) from live top-chart games."
+    },
+    {
+      "name": "ashexplained/roblox-skills",
+      "repo": "ashexplained/roblox-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "declined",
+      "pin": "a3a7b940f0899d4a69c1a7df625996bdfc917388",
+      "decision": "declined (2026-12-19): roblox-growth-marketing and roblox-publishing-discovery last changed 2026-07-01, before the Kids and Select, Roblox Plus and ad-goal changes; roblox-growth from tabooharmony covers the same ground and is current.",
+      "use_when": "Not needed; superseded by tabooharmony/roblox-brain roblox-growth."
+    },
+    {
+      "name": "flatbedj/roblox-skills",
+      "repo": "flatbedj/roblox-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "declined",
+      "pin": "2472fb1d8aae72630a6a03ddfe1882ff4fb97790",
+      "decision": "declined (2026-12-19): roblox-game-marketing-art is 58 lines of generic art advice, 3 stars; Intelfy roblox-thumbnails has data behind the same advice.",
+      "use_when": "Not needed; superseded by Intelfy-Co/virality-skills roblox-thumbnails."
+    },
+    {
+      "name": "janestreet/agent_skills (socratic-tutor)",
+      "repo": "janestreet/agent_skills",
+      "kind": "skills",
+      "projects": [
+        "oodp-redo-plan"
+      ],
+      "skills": [
+        {
+          "name": "socratic-tutor",
+          "path": "socratic-tutor",
+          "tree": "13f2666c7b404ce5a0a4b93a3613b99e415a48bc",
+          "installed": [
+            "~/Documents/c# new/oodp-redo-plan/.claude/skills/socratic-tutor"
+          ]
+        }
+      ],
+      "pin": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
+      "update": "cd \"~/Documents/c# new/oodp-redo-plan\" && DISABLE_TELEMETRY=1 npx skills@1.10.1 add janestreet/agent_skills#<SHA> --skill socratic-tutor -a claude-code -y",
+      "decision": "installed (2026-12-19), project scope: MIT, one Markdown SKILL.md, no scripts or hooks. Socratic diagnostic, 0-5 skill map, spaced review and save/resume state; fits exam drilling where the tutor must not write the solution. Folder unchanged between 7c6715c2 and the pin.",
+      "use_when": "Drilling a student to mastery on a topic by questions (teach me / quiz me / drill me), with a skill map and spaced review."
     }
   ],
   "docs": [
