@@ -118,6 +118,8 @@ function consoleGrants(org, entry, now) {
     return {
       key: `${id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}${seen[id] > 1 ? `-${seen[id]}` : ''}`, name: titled(entry, id),
       left: g.left / 100, limit: g.granted / 100, unit: g.currency, resetsAt: isoMs(g.expiresAt), prepaid: !g.expiresAt,
+      // The plan's own grant comes back every month; a programme's or a bought one is gone after its date.
+      oneTime: Boolean(kind && g.expiresAt),
     };
   });
 }
@@ -335,10 +337,10 @@ function pct(share) {
   return share >= 1 ? 100 : Math.min(99, Math.round(share * 100));
 }
 
-function resetText(rule, resetsAt, now, prepaid = rule?.type === 'none') {
+function resetText(rule, resetsAt, now, { prepaid = rule?.type === 'none', oneTime = false } = {}) {
   if (resetsAt) {
     const ms = Math.max(0, resetsAt - now);
-    return `${rule?.estimated ? '~' : ''}${isoDay(resetsAt)} (${ms < DAY ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / DAY)}d`})`;
+    return `${oneTime ? 'expires ' : ''}${rule?.estimated ? '~' : ''}${isoDay(resetsAt)} (${ms < DAY ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / DAY)}d`})`;
   }
   if (prepaid) return 'never (prepaid)';
   if (rule?.type === 'rolling') return `rolling ${rule.hours}h`;
@@ -389,7 +391,7 @@ function rowFrom(entry, live, now) {
       status: live.recorded ? 'recorded' : live.cached ? 'cached' : 'ok',
       share, checkedAt: d.checkedAt ?? live.at, resetsAt,
       resetEstimated: d.resetsAt == null && guessed(resetsAt),
-      resetText: resetText(entry.reset, resetsAt, now, d.prepaid),
+      resetText: resetText(entry.reset, resetsAt, now, { prepaid: d.prepaid, oneTime: d.oneTime }),
     };
   });
 }

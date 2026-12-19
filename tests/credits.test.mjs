@@ -303,6 +303,7 @@ test('each Console grant is its own pool, with its own expiry, and a spent one s
     ['claude-api-credit:team-bought', 'Claude API · Team bought', 5, 10, 0.5, null],
   ]);
   assert.equal(rows.at(-1).resetText, 'never (prepaid)');
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.resetText.startsWith('expires ')), [false, false, true], 'only the programme credit is gone for good');
 });
 
 test('Mistral, Runway, Suno, Railway and Parallel answers become pools with the right amount left', () => {
