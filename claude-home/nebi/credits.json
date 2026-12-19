@@ -159,7 +159,7 @@
     {
       "id": "firecrawl",
       "tier": "main",
-      "name": "Firecrawl Cloud",
+      "name": "Firecrawl",
       "use": "the firecrawl cloud CLI (firecrawl-local is free and not counted)",
       "allowance": "plan credits per billing period (live check shows the plan size)",
       "reset": { "type": "billing-cycle", "note": "the live check returns the period end" },
