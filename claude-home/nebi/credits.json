@@ -1,5 +1,5 @@
 {
-  "_about": "Every paid tool and allowance credits.mjs reports. Data only: plan names, public allowances, reset rules and how to check them. No account ids, emails, keys or order numbers (this repo is public). Each entry may carry tier (\"main\" = a pool worth watching, shown as a tile in Headroom; default minor) and pool (its size in a few characters). Account-specific facts go in ~/.agents/nebi/credits/local.json, which overrides an entry by id. reset.type: monthly (day, time HH:MM, tz), billing-cycle (monthly on the account's own day: the live check or local.json gives it), rolling (hours), none (prepaid, never resets) or unknown. check.kind: rest (keyEnv from tools.env), cli (local command printing JSON), local (a JSON file another tool keeps fresh), mcp (an in-session tool) or manual (a URL).",
+  "_about": "Every paid tool and allowance credits.mjs reports. Data only: plan names, public allowances, reset rules and how to check them. No account ids, emails, keys or order numbers (this repo is public). Each entry may carry tier (\"main\" = a pool worth watching, shown as a tile in Headroom; default minor) and pool (its size in a few characters). Account-specific facts go in ~/.agents/nebi/credits/local.json, which overrides an entry by id. \"nudge\": false keeps the spend-it mark off a pool nobody wants to burn. A check that needs a key outside tools.env names its file in keyFile. reset.type: monthly (day, time HH:MM, tz), billing-cycle (monthly on the account's own day: the live check or local.json gives it), rolling (hours), none (prepaid, never resets) or unknown. check.kind: rest (keyEnv from tools.env), cli (local command printing JSON, or text with \"format\": \"text\"), local (a JSON file another tool keeps fresh), browser (a signed-in dashboard read through the agent Chrome, scripts in credits-browser.mjs), mcp (an in-session tool) or manual (a URL).",
   "services": [
     {
       "id": "claude-plans",
@@ -18,16 +18,16 @@
     {
       "id": "claude-api-credit",
       "tier": "main",
-      "pool": "$200 / month",
-      "name": "Claude API credit",
+      "name": "Claude API",
       "use": "Claude API, Batch API, Agent SDK, Managed Agents, Playground; not Claude Code sessions",
       "allowance": "$200/month per Ultra plan; Team pooled, $100 per premium + $20 per standard seat, cap $500; no rollover",
-      "reset": { "type": "billing-cycle", "note": "arrives each billing cycle of the plan and expires at its end; set the day in local.json" },
-      "check": { "kind": "manual", "url": "https://platform.claude.com/spending/billing" },
+      "reset": { "type": "billing-cycle", "note": "the live check returns each grant's own expiry" },
+      "check": { "kind": "browser", "page": "claude-console", "url": "https://platform.claude.com/spending/billing", "parser": "claude-console", "timeoutMs": 12000, "note": "one row per grant in every Console organisation the agent Chrome can read; local.json maps organisation names to short labels (\"labels\")" },
       "sources": [
         { "fact": "amounts, refresh each billing cycle, expiry with no rollover", "source": "https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers", "checked": "2026-12-18" },
-        { "fact": "no balance endpoint for these credits", "source": "not checked" }
-      ]
+        { "fact": "the Console billing page reads grants, remaining amounts and expiry from /api/organizations/<org>/prepaid/credits; not a documented API, so it can change", "source": "real calls in the signed-in agent Chrome", "checked": "2026-12-19" }
+      ],
+      "programs": { "subscription_api_credit": "", "credit_program_v2": "startup" }
     },
     {
       "id": "elevenlabs",
@@ -46,14 +46,15 @@
     },
     {
       "id": "elevenlabs-payg",
-      "name": "ElevenLabs (PAYG key)",
+      "name": "ElevenLabs · pay as you go",
       "use": "pay-as-you-go ElevenLabs account",
       "allowance": "plan credits per month (live check shows tier and limit)",
       "reset": { "type": "billing-cycle", "note": "the live check returns the exact time" },
       "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY_PAYG", "auth": "xi-api-key", "parser": "elevenlabs" },
       "sources": [
         { "fact": "same endpoint as the main key", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" }
-      ]
+      ],
+      "tier": "main"
     },
     {
       "id": "fal",
@@ -73,7 +74,7 @@
       "id": "gemini",
       "tier": "main",
       "pool": "$10 / month",
-      "name": "Gemini API (Google AI Pro)",
+      "name": "Gemini API",
       "use": "Gemini, Nano Banana, Veo, Lyria through GEMINI_API_KEY",
       "allowance": "$10 credit a month with Google AI Pro; each grant lasts 12 months; used only while the prepay balance is above 0",
       "reset": { "type": "none", "note": "a new $10 credit arrives each month with Google AI Pro and stays for 12 months, so nothing lapses at month end" },
@@ -85,30 +86,16 @@
       ]
     },
     {
-      "id": "mistral-api",
-      "pool": "about €13 / month",
-      "name": "Mistral API pool",
-      "use": "our own scripts (mistral.py, MISTRAL_API_KEY)",
-      "allowance": "about EUR 12.75/month; pay-as-you-go off, so HTTP 402 when spent",
+      "id": "mistral",
+      "tier": "main",
+      "name": "Mistral",
+      "use": "Vibe pool: the vibe CLI (any key) and Le Chat/Studio. API pool: our own scripts (mistral.py, MISTRAL_API_KEY)",
+      "allowance": "two separate monthly pools, Vibe (EUR 127.50) and API (EUR 12.74); pay-as-you-go off, so HTTP 402 when one is spent",
       "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "the 1st at 01:00 CET" },
-      "check": { "kind": "manual", "url": "https://admin.mistral.ai/subscription", "note": "no balance API for this plan" },
+      "check": { "kind": "browser", "page": "mistral", "url": "https://admin.mistral.ai/subscription", "parser": "mistral", "timeoutMs": 12000, "note": "no balance API for this plan; the subscription page carries both budgets" },
       "sources": [
         { "fact": "Pro and Team plans carry two separate monthly allowances, Vibe and API", "source": "https://docs.mistral.ai/admin/billing-usage/subscriptions", "checked": "2026-12-18" },
-        { "fact": "pool amounts and the 01:00 CET reset", "source": "owner's admin.mistral.ai view, 2026-11-30; not checked at source today" }
-      ]
-    },
-    {
-      "id": "mistral-vibe",
-      "tier": "main",
-      "pool": "about €128 / month",
-      "name": "Mistral",
-      "use": "the vibe CLI (any key) and Le Chat/Studio",
-      "allowance": "about EUR 127.50/month; pay-as-you-go off",
-      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "the 1st at 01:00 CET" },
-      "check": { "kind": "manual", "url": "https://admin.mistral.ai/subscription" },
-      "sources": [
-        { "fact": "separate Vibe allowance", "source": "https://docs.mistral.ai/admin/billing-usage/subscriptions", "checked": "2026-12-18" },
-        { "fact": "pool amount and reset time", "source": "owner's admin.mistral.ai view, 2026-11-30; not checked at source today" }
+        { "fact": "both budgets, used percentage and reset time", "source": "real read of admin.mistral.ai/subscription in the agent Chrome", "checked": "2026-12-19" }
       ]
     },
     {
@@ -127,27 +114,29 @@
     },
     {
       "id": "parallel",
-      "pool": "$5 / month",
       "name": "Parallel",
       "use": "web search, extract, deep research (PARALLEL_API_KEY)",
-      "allowance": "$5 free credit a month for an org with a card; unused credit expires at month end",
-      "reset": { "type": "monthly", "day": 1, "time": "00:00", "tz": "UTC", "note": "time zone of the reset not stated" },
-      "check": { "kind": "manual", "url": "https://platform.parallel.ai", "note": "GET https://api.parallel.ai/account/service/v1/balance needs an account token from the OAuth device flow; PARALLEL_API_KEY gets 401" },
+      "allowance": "prepaid credit balance; $5 free credit a month for an org with a card, which expires at month end",
+      "reset": { "type": "none", "note": "the balance is mostly bought credit; whether it still holds this month's free $5 is not shown" },
+      "check": { "kind": "cli", "command": ["parallel-cli", "balance", "get"], "format": "text", "parser": "parallel", "timeoutMs": 10000, "note": "needs the CLI's own login (parallel-cli login); PARALLEL_API_KEY gets 401" },
       "sources": [
         { "fact": "$5 monthly credit, expires at month end", "source": "https://parallel.ai/blog/free-tier-parallel", "checked": "2026-12-18" },
-        { "fact": "balance endpoint needs an account token", "source": "https://docs.parallel.ai/service-api/balance/get-balance and a real call (401)", "checked": "2026-12-18" }
-      ]
+        { "fact": "balance endpoint needs an account token", "source": "https://docs.parallel.ai/service-api/balance/get-balance and a real call (401)", "checked": "2026-12-18" },
+        { "fact": "`parallel-cli balance get` prints the balance in dollars and cents", "source": "real call", "checked": "2026-12-19" }
+      ],
+      "tier": "main"
     },
     {
       "id": "tikhub",
       "name": "TikHub",
       "use": "social media data: X, Reddit, TikTok, Instagram (tikhub skill)",
       "allowance": "prepaid balance (USD) plus free credit",
-      "reset": { "type": "unknown", "note": "whether the free credit refreshes is not checked" },
+      "reset": { "type": "none", "note": "prepaid; whether the free credit refreshes is not checked" },
       "check": { "kind": "rest", "url": "https://api.tikhub.io/api/v1/tikhub/user/get_user_info", "keyEnv": "TIKHUB_API_KEY", "auth": "bearer", "parser": "tikhub", "note": "free: the balance did not move over three calls; quick repeats get refused" },
       "sources": [
         { "fact": "GET /api/v1/tikhub/user/get_user_info returns user_data.balance and free_credit", "source": "https://api.tikhub.io/openapi.json", "checked": "2026-12-18" }
-      ]
+      ],
+      "tier": "main"
     },
     {
       "id": "firecrawl",
@@ -180,13 +169,26 @@
       "tier": "main",
       "name": "Runway",
       "use": "video generation; Unlimited plan runs only on the website",
-      "allowance": "plan credits per month plus any purchased credits (the connected tool shows both)",
-      "reset": { "type": "unknown", "note": "monthly on the plan's billing day, shown only on the billing page behind a sign-in (Settings > Billing); set it in local.json. Plan credits below the Max plan do not roll over" },
-      "check": { "kind": "mcp", "tool": "mcp__runway__show_plans_and_credits" },
+      "allowance": "plan credits per month, plus bought credits that never expire",
+      "reset": { "type": "billing-cycle", "note": "the live check returns the exact time. Plan credits below the Max plan do not roll over" },
+      "check": { "kind": "browser", "page": "runway", "url": "https://app.runwayml.com (Settings > Billing)", "parser": "runway", "timeoutMs": 12000 },
       "sources": [
-        { "fact": "the tool returns planName and credits { plan, purchased, total }, no renewal date", "source": "real call", "checked": "2026-12-18" },
         { "fact": "the plans card lists 'Unused credits roll over for 1 month' only under Max", "source": "real call: mcp__runway__show_plans_and_credits", "checked": "2026-12-18" },
-        { "fact": "renewal day", "source": "not checked: billing page needs a sign-in" }
+        { "fact": "plan size, plan credits used, reset time and bought credits; they match the connected tool (1,778 + 78)", "source": "real read in the agent Chrome: api.runwayml.com teams and profile/features", "checked": "2026-12-19" }
+      ],
+      "also": "mcp__runway__show_plans_and_credits"
+    },
+    {
+      "id": "suno",
+      "tier": "main",
+      "name": "Suno",
+      "use": "songs and stems (the music project); downloads are a pool of their own",
+      "allowance": "Pro: 2,500 credits and 20 downloads a month",
+      "reset": { "type": "billing-cycle", "day": 30, "time": "15:47", "estimated": true, "note": "the plan is yearly and started 30 Nov 2026 15:47 UTC; the monthly refill is assumed to land on the same day, Suno only reports the yearly renewal" },
+      "check": { "kind": "cli", "command": ["uv", "run", "--quiet", "--project", "~/Documents/GitHub/music/tools", "python", "~/Documents/GitHub/music/tools/suno_login.py", "--check"], "parser": "suno", "timeoutMs": 15000 },
+      "sources": [
+        { "fact": "credits, monthly limit, downloads and visuals left", "source": "real call to Suno's MCP tool account-usage", "checked": "2026-12-19" },
+        { "fact": "20 downloads a month on Pro", "source": "music/config/pipeline.yaml; not checked at Suno" }
       ]
     },
     {
@@ -196,7 +198,9 @@
       "allowance": "monthly credits (lapse at the refresh) + permanent credits",
       "reset": { "type": "billing-cycle", "note": "get_balance returns monthly_resets_at" },
       "check": { "kind": "mcp", "tool": "mcp__meshy__get_balance", "note": "REST GET https://api.meshy.ai/openapi/v1/balance exists, but there is no Meshy key in tools.env" },
-      "sources": [ { "fact": "balance, monthly_credits, permanent_credits, monthly_resets_at", "source": "https://docs.meshy.ai/en/api/balance", "checked": "2026-12-18" } ]
+      "sources": [
+        { "fact": "balance, monthly_credits, permanent_credits, monthly_resets_at", "source": "https://docs.meshy.ai/en/api/balance", "checked": "2026-12-18" }
+      ]
     },
     {
       "id": "forgegui",
@@ -205,16 +209,41 @@
       "allowance": "account credits",
       "reset": { "type": "unknown", "note": "not checked" },
       "check": { "kind": "manual", "url": "https://forgegui.com/plans", "note": "no public balance endpoint found; insufficient_credits from the MCP means it ran out" },
-      "sources": [ { "fact": "balance endpoint and reset rule", "source": "not checked (no public docs found)", "checked": "2026-12-18" } ]
+      "sources": [
+        { "fact": "balance endpoint and reset rule", "source": "not checked (no public docs found)", "checked": "2026-12-18" }
+      ]
     },
     {
       "id": "railway",
-      "name": "Railway",
-      "use": "hosting; two Pro workspaces, each its own budget",
+      "tier": "main",
+      "nudge": false,
+      "name": "Railway · business",
+      "use": "hosting for the live business services",
       "allowance": "Pro: $20 of resource usage included per workspace per month, no rollover",
-      "reset": { "type": "billing-cycle", "note": "included usage resets at the end of each billing cycle" },
-      "check": { "kind": "mcp", "tool": "mcp__railway__get-usage" },
-      "sources": [ { "fact": "$20 included on Pro, reset each billing cycle, no accumulation", "source": "https://docs.railway.com/pricing/plans", "checked": "2026-12-18" } ]
+      "limit": 20,
+      "reset": { "type": "billing-cycle", "note": "the live check returns the end of the billing period" },
+      "check": { "kind": "rest", "url": "https://backboard.railway.com/graphql/v2", "keyEnv": "RAILWAY_WS1_TOKEN", "keyFile": "railway.env", "auth": "bearer", "body": {"query": "query($w:String!){workspace(workspaceId:$w){customer{currentUsage billingPeriod{end}}}}", "variables": {"w": "$RAILWAY_WS1_ID"}}, "parser": "railway", "timeoutMs": 10000 },
+      "also": "mcp__railway__get-bill",
+      "sources": [
+        { "fact": "$20 included on Pro, reset each billing cycle, no accumulation", "source": "https://docs.railway.com/pricing/plans", "checked": "2026-12-18" },
+        { "fact": "customer.currentUsage and billingPeriod.end in the public GraphQL API", "source": "real calls on both workspaces", "checked": "2026-12-19" }
+      ]
+    },
+    {
+      "id": "railway-sites",
+      "tier": "main",
+      "nudge": false,
+      "name": "Railway · sites",
+      "use": "hosting for websites, demos, games and experiments",
+      "allowance": "Pro: $20 of resource usage included per workspace per month, no rollover",
+      "limit": 20,
+      "reset": { "type": "billing-cycle", "note": "the live check returns the end of the billing period" },
+      "check": { "kind": "rest", "url": "https://backboard.railway.com/graphql/v2", "keyEnv": "RAILWAY_WS2_TOKEN", "keyFile": "railway.env", "auth": "bearer", "body": {"query": "query($w:String!){workspace(workspaceId:$w){customer{currentUsage billingPeriod{end}}}}", "variables": {"w": "$RAILWAY_WS2_ID"}}, "parser": "railway", "timeoutMs": 10000 },
+      "also": "mcp__railway__get-bill",
+      "sources": [
+        { "fact": "$20 included on Pro, reset each billing cycle, no accumulation", "source": "https://docs.railway.com/pricing/plans", "checked": "2026-12-18" },
+        { "fact": "customer.currentUsage and billingPeriod.end in the public GraphQL API", "source": "real calls on both workspaces", "checked": "2026-12-19" }
+      ]
     },
     {
       "id": "github-actions",
@@ -226,6 +255,18 @@
       "check": { "kind": "cli", "command": ["node", "~/.claude/nebi/actions-budget.mjs", "--json"], "parser": "actions-budget", "timeoutMs": 20000 },
       "sources": [
         { "fact": "Pro includes $18/month of compute, $0.006 per Linux minute, resets each billing cycle", "source": "https://docs.github.com/en/billing/concepts/product-billing/github-actions", "checked": "2026-12-18" }
+      ]
+    },
+    {
+      "id": "tilion",
+      "name": "Tilion",
+      "use": "cloud browser for blocked sites (tilion MCP)",
+      "allowance": "free plan: $5 one-time credit (2,500 credits)",
+      "limit": 2500,
+      "reset": { "type": "none" },
+      "check": { "kind": "mcp", "tool": "mcp__tilion__account_status" },
+      "sources": [
+        { "fact": "credit balance and the $5 sign-up credit", "source": "real call", "checked": "2026-12-19" }
       ]
     }
   ]

@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   CACHE_MS, PARSERS, buildRows, gather, loadEntries, main, nextReset, readCache, readKeys, readRecorded, record, renderTable, runCheck, shouldMark, toJson, withRecorded, writeCache, zonedTime,
 } from '../claude-home/nebi/credits.mjs';
+import { PAGES, browserPort, readPage } from '../claude-home/nebi/credits-browser.mjs';
 
 const DAY = 86_400_000;
 const at = (iso) => Date.parse(iso);
@@ -90,7 +91,7 @@ test('keys come from the env file, the environment wins, and a key never reaches
   assert.equal(rows[0].resetsAt, 1799219266000);
 });
 
-test('the cache serves a second run instantly, expires after an hour, skips failures and yields to --refresh', async () => {
+test('the cache serves a second run instantly, expires on time, skips failures and yields to --refresh', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'credits-'));
   const file = path.join(dir, 'cache.json');
   let calls = 0;
@@ -104,7 +105,7 @@ test('the cache serves a second run instantly, expires after an hour, skips fail
   assert.equal(second.results.el.cached, true);
   assert.equal(second.results.el.at, now);
   await gather([restEntry], { now: now + CACHE_MS, cache: readCache(file), ctx });
-  assert.equal(calls, 2, 'an hour-old result is checked again');
+  assert.equal(calls, 2, 'a result as old as the cache allows is checked again');
   await gather([restEntry], { now: now + 1, refresh: true, cache: readCache(file), ctx });
   assert.equal(calls, 3, '--refresh ignores a fresh cache');
   const failed = await gather([restEntry], { now, cache: {}, ctx: { keys: {}, fetch: ctx.fetch } });
@@ -156,7 +157,7 @@ test('--json is the schema-1 contract Headroom decodes: every field present, ISO
   const json = JSON.parse(JSON.stringify(toJson(buildRows(entries, results, now), now)));
   assert.equal(json.schema, 1);
   assert.equal(json.generatedAt, '2026-12-18T10:00:00.000Z');
-  const keys = ['allowance', 'also', 'check', 'checkedAt', 'group', 'id', 'left', 'name', 'pool', 'resetEstimated', 'resetText', 'resetsAt', 'spendSoon', 'status', 'tier', 'use'];
+  const keys = ['allowance', 'also', 'check', 'checkedAt', 'group', 'id', 'left', 'name', 'pool', 'problem', 'resetEstimated', 'resetText', 'resetsAt', 'spendSoon', 'status', 'tier', 'use'];
   for (const row of json.rows) {
     assert.deepEqual(Object.keys(row).sort(), keys, `${row.id} carries every field`);
     assert.deepEqual(Object.keys(row.left).sort(), ['limit', 'share', 'text', 'unit', 'value']);
@@ -221,7 +222,7 @@ test('an estimated reset rule is marked as a guess in the row and the text', () 
 });
 
 test('the seed is data only: every entry is complete, sourced and free of account identifiers', () => {
-  const kinds = new Set(['rest', 'cli', 'local', 'mcp', 'manual']);
+  const kinds = new Set(['rest', 'cli', 'local', 'browser', 'mcp', 'manual']);
   const ids = new Set();
   for (const s of seed.services) {
     assert.ok(!ids.has(s.id), `duplicate id ${s.id}`);
@@ -231,6 +232,7 @@ test('the seed is data only: every entry is complete, sourced and free of accoun
     assert.ok(kinds.has(s.check?.kind), `${s.id}: check.kind`);
     assert.ok([undefined, 'main', 'minor'].includes(s.tier), `${s.id}: tier`);
     if (s.check.parser) assert.ok(PARSERS[s.check.parser], `${s.id}: parser ${s.check.parser}`);
+    if (s.check.kind === 'browser') assert.ok(PAGES[s.check.page], `${s.id}: page script ${s.check.page}`);
     assert.ok(s.sources?.length, `${s.id}: sources`);
     for (const src of s.sources) assert.ok(src.checked || /not checked/.test(src.source), `${s.id}: each source carries a date or says not checked`);
   }
@@ -279,4 +281,114 @@ test('a plan that renews every N days counts from the last renewal seen, and a b
   const [bare] = buildRows([{ ...entry, limit: undefined, reset: { type: 'interval', days: 30 } }], { hf: { ok: true, at: now, data: PARSERS.higgsfield({ credits: 450 }) } }, now);
   assert.equal(bare.share, null);
   assert.equal(bare.resetText, 'every 30 days, last renewal unset');
+});
+
+// Shapes of the real answers on 2026-12-19, with made-up names and amounts.
+const grant = (over) => ({ program: 'subscription_api_credit', currency: 'USD', status: null, left: 15000, granted: 20000, expiresAt: '2027-01-03T20:26:41Z', ...over });
+const consoleEntry = { id: 'claude-api-credit', tier: 'main', name: 'Claude API', allowance: 'x', reset: { type: 'billing-cycle' },
+  labels: { 'Long Org Name': 'Ann' }, programs: { subscription_api_credit: '', credit_program_v2: 'startup' }, check: { kind: 'browser', page: 'claude-console', url: 'https://example.com', parser: 'claude-console' } };
+
+test('each Console grant is its own pool, with its own expiry, and a spent one shows 0 until that day', async () => {
+  const now = at('2026-12-19T12:00:00Z');
+  const answer = { orgs: [
+    { org: 'Long Org Name', promo: [grant(), grant({ program: 'credit_program_v2', left: 100000, granted: 100000, expiresAt: '2027-04-09T00:00:00Z' })], bought: [], past: [grant({ status: 'expired', left: 20000, expiresAt: '2026-12-06T00:00:00Z' })] },
+    { org: 'Team', promo: [], bought: [grant({ left: 500, granted: 1000, expiresAt: null })], past: [grant({ status: 'used_up', expiresAt: '2027-01-06T00:00:00Z' })] },
+  ] };
+  const { results } = await gather([consoleEntry], { now, ctx: { keys: {}, readPage: async () => answer } });
+  const rows = buildRows([consoleEntry], results, now);
+  assert.deepEqual(rows.map((r) => [r.id, r.name, r.value, r.limit, r.share, r.resetsAt]), [
+    ['claude-api-credit:ann', 'Claude API · Ann', 150, 200, 0.75, at('2027-01-03T20:26:41Z')],
+    ['claude-api-credit:team', 'Claude API · Team', 0, 200, 0, at('2027-01-06T00:00:00Z')],
+    ['claude-api-credit:ann-startup', 'Claude API · Ann startup', 1000, 1000, 1, at('2027-04-09T00:00:00Z')],
+    ['claude-api-credit:team-bought', 'Claude API · Team bought', 5, 10, 0.5, null],
+  ]);
+  assert.equal(rows.at(-1).resetText, 'never (prepaid)');
+});
+
+test('Mistral, Runway, Suno, Railway and Parallel answers become pools with the right amount left', () => {
+  const shares = (data) => [data].flat().map((d) => [d.name, d.left ?? d.used, d.limit]);
+  assert.deepEqual(shares(PARSERS.mistral({ api: { usage_percentage: 25, initial_budget: 12, currency: 'EUR', reset_at: '2027-01-01T00:00:00Z' }, vibe: { usage_percentage: 110, initial_budget: 100, currency: 'EUR', reset_at: null } }, { name: 'Mistral' })),
+    [['Mistral · Vibe', 0, 100], ['Mistral · API', 9, 12]], 'a budget past its limit is empty, not negative');
+  assert.deepEqual(shares(PARSERS.runway({ limit: 2250, used: 472, resetsAt: '2027-01-07T11:05:00.000Z', bought: 78 }, { name: 'Runway' })), [['Runway', 472, 2250], ['Runway · bought', 78, undefined]]);
+  assert.equal(PARSERS.runway({ limit: 2250, used: 0, resetsAt: null, bought: 0 }, { name: 'Runway' }).length, 1, 'no bought credits, no second pool');
+  const suno = PARSERS.suno({ suno_account: { credits_remaining: 2400, monthly_limit: 2500, download_credits_remaining: 24 } }, { name: 'Suno' });
+  assert.deepEqual(shares(suno), [['Suno', 2400, 2500], ['Suno · downloads', 24, undefined]]);
+  assert.equal(PARSERS.parallel('Organization: x\nCredit balance: $1,078.68 (107868¢)\n').left, 1078.68);
+  assert.throws(() => PARSERS.parallel('please log in'), /no balance/);
+  const now = at('2026-12-19T12:00:00Z');
+  const railway = { id: 'railway', name: 'Railway', allowance: 'x', limit: 20, nudge: false, reset: { type: 'billing-cycle' }, check: { kind: 'rest', url: 'https://example.com', parser: 'railway' } };
+  const usage = (currentUsage) => ({ ok: true, at: now, data: PARSERS.railway({ data: { workspace: { customer: { currentUsage, billingPeriod: { end: '2026-12-21T12:00:00Z' } } } } }) });
+  const [row] = buildRows([railway], { railway: usage(5) }, now);
+  assert.equal(row.share, 0.75);
+  assert.equal(row.mark, false, 'nobody wants a nudge to burn hosting');
+  assert.equal(buildRows([railway], { railway: usage(26) }, now)[0].value, 0, 'usage past the included amount leaves 0');
+  assert.throws(() => PARSERS.railway({ errors: [{ message: 'Not Authorized' }] }), /no usage/);
+});
+
+test('a POST check fills ids into its body from the key files and sends the key only in the header', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'credits-'));
+  fs.writeFileSync(path.join(dir, 'a.env'), 'A=1\n');
+  fs.writeFileSync(path.join(dir, 'b.env'), 'WS_TOKEN=secret\nWS_ID=abc\n');
+  const keys = readKeys([path.join(dir, 'a.env'), path.join(dir, 'b.env'), path.join(dir, 'missing.env')], {});
+  assert.deepEqual(keys, { A: '1', WS_TOKEN: 'secret', WS_ID: 'abc' });
+  let sent;
+  const entry = { id: 'r', check: { kind: 'rest', url: 'https://example.com', keyEnv: 'WS_TOKEN', auth: 'bearer', body: { query: 'query($w:String!){x}', variables: { w: '$WS_ID' } }, parser: 'railway' } };
+  await runCheck(entry, { keys, fetch: async (_url, init) => { sent = init; return { ok: false, status: 500 }; } });
+  assert.equal(sent.method, 'POST');
+  assert.deepEqual(JSON.parse(sent.body).variables, { w: 'abc' });
+  assert.equal(sent.headers.Authorization, 'Bearer secret');
+  assert.doesNotMatch(sent.body, /secret/);
+});
+
+test('when a check breaks, its last good number stays with its date and the reason, but not past the reset', async () => {
+  const read = at('2026-12-19T12:00:00Z');
+  const cache = { el: { at: read, result: { ok: true, data: PARSERS.elevenlabs(ELEVEN) } } };
+  const broken = { keys: { EL_KEY: 'k' }, fetch: async () => ({ ok: false, status: 401 }) };
+  const day = read + DAY;
+  const next = await gather([restEntry], { now: day, cache, ctx: broken });
+  const [row] = buildRows([restEntry], next.results, day);
+  assert.equal(row.status, 'recorded');
+  assert.equal(row.value, 367699);
+  assert.equal(row.checkedAt, read);
+  assert.equal(toJson([row], day).rows[0].problem, 'HTTP 401');
+  assert.match(row.left, /\(check failed: HTTP 401\)$/);
+  assert.deepEqual(next.cache, cache, 'the good result is kept for the next failure too');
+
+  const afterReset = 1799219266000 + DAY;
+  const [gone] = buildRows([restEntry], (await gather([restEntry], { now: afterReset, cache, ctx: broken })).results, afterReset);
+  assert.equal(gone.value, null, 'last month\'s balance is not this month\'s');
+  assert.equal(gone.share, null);
+  assert.equal(gone.resetsAt, null);
+
+  // The same holds for a balance somebody noted by hand before a reset.
+  const noted = { id: 'n', name: 'Noted', allowance: 'x', reset: { type: 'monthly', day: 1 }, check: { kind: 'mcp', tool: 't' } };
+  const note = { n: { at: at('2026-12-20T00:00:00Z'), left: 5, limit: 10 } };
+  const rowAt = (now) => buildRows([noted], withRecorded([noted], {}, note), now)[0];
+  assert.equal(rowAt(at('2026-12-31T00:00:00Z')).value, 5);
+  assert.equal(rowAt(at('2027-01-02T00:00:00Z')).value, null);
+  assert.equal(rowAt(at('2027-01-02T00:00:00Z')).resetsAt, at('2027-02-01T00:00:00Z'));
+});
+
+test('rows run soonest reset first, then unknown dates, then prepaid', () => {
+  const now = at('2026-12-19T12:00:00Z');
+  const entry = (id, reset) => ({ id, name: id, allowance: 'x', reset, check: { kind: 'manual', url: 'https://example.com' } });
+  const rows = buildRows([entry('a-prepaid', { type: 'none' }), entry('b-unknown', { type: 'unknown' }), entry('c-late', { type: 'monthly', day: 18 }), entry('d-soon', { type: 'monthly', day: 20 })], {}, now);
+  assert.deepEqual(rows.map((r) => r.id), ['d-soon', 'c-late', 'b-unknown', 'a-prepaid']);
+});
+
+test('a missing or stopped agent Chrome is a plain reason, not a crash or a hang', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'credits-'));
+  const file = path.join(dir, 'agents.json');
+  assert.throws(() => browserPort(undefined, file), /no agent Chrome is set up/);
+  fs.writeFileSync(file, JSON.stringify({ default: 'main', browsers: { main: { port: 1 } } }));
+  assert.equal(browserPort(undefined, file), 1);
+  assert.throws(() => browserPort('other', file), /no agent Chrome named other/);
+  const before = process.env.NEBI_AGENT_CHROME_HOME;
+  process.env.NEBI_AGENT_CHROME_HOME = dir;
+  try {
+    await assert.rejects(readPage('mistral'), /the agent Chrome is not running/);
+    await assert.rejects(readPage('nope'), /no page script/);
+  } finally {
+    if (before === undefined) delete process.env.NEBI_AGENT_CHROME_HOME; else process.env.NEBI_AGENT_CHROME_HOME = before;
+  }
 });

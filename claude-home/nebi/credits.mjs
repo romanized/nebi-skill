@@ -10,9 +10,11 @@
 //              account, "tools" = everything else), name, use, allowance, status (ok | cached | not-live |
 //              no-key | failed | recorded), tier ("main" = a pool worth watching | "minor"), pool (its size
 //              in a few characters, or null), left: { text, value, limit, unit, share }, resetsAt,
-//              resetEstimated, resetText, checkedAt, spendSoon, check, also }] }. Times are ISO 8601 UTC or
-//              null; no field is ever left out.
-//   --refresh  run every live check now instead of reusing results under an hour old
+//              resetEstimated, resetText, checkedAt, spendSoon, check, also, problem (why the last check
+//              failed while an older number still shows, or null) }] }. Times are ISO 8601 UTC or null; no
+//              field is ever left out. One row is one pool, so a provider can have several ("Runway",
+//              "Runway · bought"); undated rows come last, prepaid ones at the very end.
+//   --refresh  run every live check now instead of reusing results under 15 minutes old
 //   --record <id> --left <n> [--limit <n>] [--unit credits] [--note text] [--resets <ISO date>]
 //              note a balance read from a connected tool (a row whose check says "MCP …"), so the next
 //              reader and Headroom see it with its date instead of "ask the MCP tool"
@@ -26,13 +28,16 @@
 // Live results are cached in ~/.agents/nebi/credits/cache.json, noted balances in recorded.json beside it. Keys come from the environment, then
 // ~/.agents/nebi/secrets/tools.env, and are only ever sent to their own endpoint, never printed.
 // Live checks are read-only balance calls, run in parallel with a short timeout, so the table always prints.
+// A dashboard with no API for a key is read through the signed-in agent Chrome (check kind "browser",
+// credits-browser.mjs). When a check breaks, the last number it gave stays, dated, until its pool resets.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPage } from './credits-browser.mjs';
 
-export const CACHE_MS = 60 * 60 * 1000;
+export const CACHE_MS = 15 * 60 * 1000;
 export const SOON_MS = 3 * 86_400_000;
 export const UNUSED_SHARE = 0.5;
 export const TIMEOUT_MS = 5000;
@@ -93,11 +98,55 @@ export function nextReset(rule, now) {
   return null;
 }
 
-// ---------------------------------------------------------------- parsers (real responses, checked 2026-12-18)
+// ---------------------------------------------------------------- parsers (real responses, checked 2026-12-18 and 19)
+// parser(response, entry, now) gives one pool, or a list of them. A pool in a list has a `key` and a `name`.
 
 const nextMonthUtc = (month) => { const [y, m] = month.split('-').map(Number); return Date.UTC(y, m, 1); };
 
+const isoMs = (s) => (s ? Date.parse(s) : null);
+const titled = (entry, detail) => (detail ? `${entry.name} · ${detail}` : entry.name);
+
+/** One Console organisation's grants. A spent grant stays, at 0, until the day it would have expired. */
+function consoleGrants(org, entry, now) {
+  const label = entry.labels?.[org.org] ?? org.org;
+  const spent = org.past.filter((g) => g.status !== 'expired' && isoMs(g.expiresAt) > now).map((g) => ({ ...g, left: 0 }));
+  const seen = {};
+  return [...org.promo, ...org.bought.map((g) => ({ ...g, program: 'bought' })), ...spent].map((g) => {
+    const kind = entry.programs?.[g.program] ?? (g.program === 'bought' ? 'bought' : '');
+    const id = [label, kind].filter(Boolean).join(' ');
+    seen[id] = (seen[id] ?? 0) + 1;
+    return {
+      key: `${id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}${seen[id] > 1 ? `-${seen[id]}` : ''}`, name: titled(entry, id),
+      left: g.left / 100, limit: g.granted / 100, unit: g.currency, resetsAt: isoMs(g.expiresAt), prepaid: !g.expiresAt,
+    };
+  });
+}
+
 export const PARSERS = {
+  'claude-console': (j, entry, now) => j.orgs.flatMap((org) => consoleGrants(org, entry, now)),
+  mistral: (j, entry) => [['vibe', 'Vibe'], ['api', 'API']].filter(([id]) => j[id]).map(([id, label]) => {
+    const { usage_percentage: used, initial_budget: limit, currency, reset_at: resetsAt } = j[id];
+    return { key: id, name: titled(entry, label), left: Math.max(0, limit * (1 - used / 100)), limit, unit: currency, resetsAt: isoMs(resetsAt) };
+  }),
+  runway: (j, entry) => [
+    { key: 'plan', name: entry.name, used: j.used, limit: j.limit, unit: 'credits', resetsAt: isoMs(j.resetsAt) },
+    ...(j.bought ? [{ key: 'bought', name: titled(entry, 'bought'), left: j.bought, unit: 'credits', prepaid: true }] : []),
+  ],
+  railway: (j) => {
+    const customer = j.data?.workspace?.customer;
+    if (!customer) throw new Error('no usage in the answer');
+    return { used: customer.currentUsage, unit: 'USD', resetsAt: isoMs(customer.billingPeriod?.end) };
+  },
+  suno: ({ suno_account: a }, entry) => [
+    { key: 'credits', name: entry.name, left: a.credits_remaining, limit: a.monthly_limit, unit: 'credits' },
+    { key: 'downloads', name: titled(entry, 'downloads'), left: a.download_credits_remaining, unit: 'downloads' },
+    { key: 'visuals', name: titled(entry, 'visuals'), left: a.visuals_credits_remaining, unit: 'credits', tier: 'minor' },
+  ].filter((pool) => typeof pool.left === 'number'),
+  parallel: (text) => {
+    const cents = text.match(/\((\d+)¢\)/);
+    if (!cents) throw new Error('no balance in the answer');
+    return { left: Number(cents[1]) / 100, unit: 'USD' };
+  },
   elevenlabs: (j) => ({ used: j.character_count, limit: j.character_limit, unit: 'credits', plan: j.tier,
     resetsAt: j.next_character_count_reset_unix ? j.next_character_count_reset_unix * 1000 : null }),
   fal: (j) => ({ left: j.credits?.current_balance, unit: j.credits?.currency || 'USD' }),
@@ -130,45 +179,62 @@ export const PARSERS = {
 
 // ---------------------------------------------------------------- live checks
 
-/** NAME=value pairs from an env file; the process environment wins. Values are never logged. */
-export function readKeys(file = secretsFile(), env = process.env) {
+/** NAME=value pairs from env files; the process environment wins. Values are never logged. */
+export function readKeys(files = secretsFile(), env = process.env) {
   const keys = {};
-  try {
-    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-      const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)=(.*)$/);
-      if (m) keys[m[1]] = m[2].trim().replace(/^(['"])(.*)\1$/, '$2');
-    }
-  } catch { /* no secrets file: every rest check reports a missing key */ }
+  for (const file of [files].flat()) {
+    try {
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)=(.*)$/);
+        if (m) keys[m[1]] = m[2].trim().replace(/^(['"])(.*)\1$/, '$2');
+      }
+    } catch { /* no such file: its checks report a missing key */ }
+  }
   for (const [k, v] of Object.entries(env)) if (v && /^[A-Z0-9_]+$/.test(k)) keys[k] = v;
   return keys;
 }
 
 const AUTH = { 'xi-api-key': (k) => ({ 'xi-api-key': k }), bearer: (k) => ({ Authorization: `Bearer ${k}` }), key: (k) => ({ Authorization: `Key ${k}` }) };
 
+/** tools.env, plus the files beside it that some entries keep their key in (`check.keyFile`). */
+export const keyFiles = (entries) => [...new Set([secretsFile(), ...entries.filter((e) => e.check?.keyFile).map((e) => path.join(path.dirname(secretsFile()), e.check.keyFile))])];
+
+// An app started from Finder has a bare PATH, so the usual tool folders are always added.
+const toolPath = () => [process.env.PATH, path.join(home(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(':');
+
 const defaultExec = (cmd, args, timeoutMs) => new Promise((resolve, reject) => {
-  execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 4 << 20, env: process.env }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+  execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 4 << 20, env: { ...process.env, PATH: toolPath() } }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
 });
+
+/** A request body with every "$NAME" value filled in from the keys, so ids stay out of the service list. */
+const fillBody = (body, keys) => JSON.stringify(body, (_, v) => (typeof v === 'string' && /^\$[A-Z0-9_]+$/.test(v) ? keys[v.slice(1)] : v));
 
 /** One live check. Returns { ok: true, data } or { ok: false, status, error }; never throws. */
 export async function runCheck(entry, ctx) {
   const check = entry.check || {};
-  const parser = PARSERS[check.parser];
+  const parse = (response) => PARSERS[check.parser](response, entry, ctx.now ?? Date.now());
   const timeoutMs = check.timeoutMs || ctx.timeoutMs || TIMEOUT_MS;
   try {
     if (check.kind === 'rest') {
       const key = ctx.keys[check.keyEnv];
       if (!key) return { ok: false, status: 'no-key', error: `${check.keyEnv} is not in tools.env` };
-      const res = await ctx.fetch(check.url, { headers: { Accept: 'application/json', ...AUTH[check.auth](key) }, signal: AbortSignal.timeout(timeoutMs) });
+      const post = check.body ? { method: 'POST', body: fillBody(check.body, ctx.keys) } : {};
+      const headers = { Accept: 'application/json', ...(check.body ? { 'Content-Type': 'application/json' } : {}), ...AUTH[check.auth](key) };
+      const res = await ctx.fetch(check.url, { ...post, headers, signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) return { ok: false, status: 'failed', error: `HTTP ${res.status}` };
-      return { ok: true, data: parser(await res.json()) };
+      return { ok: true, data: parse(await res.json()) };
     }
     if (check.kind === 'cli') {
       const [cmd, ...args] = check.command.map(expand);
       const out = await ctx.exec(cmd, args, timeoutMs);
-      return { ok: true, data: parser(JSON.parse(out.slice(out.indexOf('{')))) };
+      // Some commands print words around their JSON.
+      return { ok: true, data: parse(check.format === 'text' ? out : JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1))) };
     }
     if (check.kind === 'local') {
-      return { ok: true, data: parser(JSON.parse(ctx.readFile(expand(check.file)))) };
+      return { ok: true, data: parse(JSON.parse(ctx.readFile(expand(check.file)))) };
+    }
+    if (check.kind === 'browser') {
+      return { ok: true, data: parse(await ctx.readPage(check.page, { browser: check.browser, timeoutMs })) };
     }
   } catch (err) {
     const why = err?.name === 'TimeoutError' || err?.killed ? `timed out after ${timeoutMs / 1000}s` : String(err?.message || err).split('\n')[0].slice(0, 80);
@@ -177,7 +243,7 @@ export async function runCheck(entry, ctx) {
   return { ok: false, status: 'not-live' };
 }
 
-export const isLive = (entry) => ['rest', 'cli', 'local'].includes(entry.check?.kind);
+export const isLive = (entry) => ['rest', 'cli', 'local', 'browser'].includes(entry.check?.kind);
 
 export function readCache(file = path.join(stateDir(), 'cache.json')) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).entries || {}; } catch { return {}; }
@@ -226,7 +292,10 @@ export function withRecorded(entries, results, recorded) {
   return out;
 }
 
-/** Live results for every live entry: fresh cache hits reused unless refresh; only successful network and command checks are cached. */
+/**
+ * Live results for every live entry: fresh cache hits reused unless refresh; only successful network and
+ * command checks are cached. A check that fails gives way to its own last good result, dated and with the reason.
+ */
 export async function gather(entries, { now, refresh = false, cache = {}, ctx }) {
   const results = {};
   const next = { ...cache };
@@ -236,7 +305,8 @@ export async function gather(entries, { now, refresh = false, cache = {}, ctx })
     if (!cacheable) delete next[entry.id];
     const hit = cacheable ? cache[entry.id] : null;
     if (!refresh && hit && now - hit.at < CACHE_MS) { results[entry.id] = { ...hit.result, at: hit.at, cached: true }; return; }
-    const result = await runCheck(entry, ctx);
+    const result = await runCheck(entry, { ...ctx, now });
+    if (!result.ok && hit) { results[entry.id] = { ...hit.result, at: hit.at, recorded: true, problem: result.error }; return; }
     results[entry.id] = { ...result, at: now };
     if (result.ok && cacheable) next[entry.id] = { at: now, result };
   }));
@@ -255,6 +325,7 @@ export function howToCheck(entry) {
   if (c.kind === 'rest') return `auto: GET ${new URL(c.url).host} (${c.keyEnv})`;
   if (c.kind === 'cli') return `auto: ${c.command.join(' ')}`;
   if (c.kind === 'local') return 'auto: Headroom snapshot';
+  if (c.kind === 'browser') return `auto: ${c.url} (agent Chrome)`;
   if (c.kind === 'mcp') return `MCP ${c.tool}`;
   return c.url || 'unknown';
 }
@@ -264,12 +335,12 @@ function pct(share) {
   return share >= 1 ? 100 : Math.min(99, Math.round(share * 100));
 }
 
-function resetText(rule, resetsAt, now) {
+function resetText(rule, resetsAt, now, prepaid = rule?.type === 'none') {
   if (resetsAt) {
     const ms = Math.max(0, resetsAt - now);
     return `${rule?.estimated ? '~' : ''}${isoDay(resetsAt)} (${ms < DAY ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / DAY)}d`})`;
   }
-  if (rule?.type === 'none') return 'never (prepaid)';
+  if (prepaid) return 'never (prepaid)';
   if (rule?.type === 'rolling') return `rolling ${rule.hours}h`;
   if (rule?.type === 'billing-cycle') return 'billing day unset';
   if (rule?.type === 'interval') return `every ${rule.days} days, last renewal unset`;
@@ -281,7 +352,7 @@ export const shouldMark = (share, resetsAt, now) => share != null && share >= UN
 
 function rowFrom(entry, live, now) {
   const base = { id: entry.id, group: entry.group ?? 'tools', tier: entry.tier ?? 'minor', pool: entry.pool ?? null, resetEstimated: false, name: entry.name, allowance: entry.allowance, how: howToCheck(entry), use: entry.use, reset: entry.reset, check: entry.check, also: entry.also, sources: entry.sources,
-    value: null, limit: null, unit: null };
+    nudge: entry.nudge ?? true, problem: null, value: null, limit: null, unit: null };
   let resetsAt = nextReset(entry.reset, now);
   // A date worked out from a rule somebody guessed (reset.estimated) is shown as a guess.
   const guessed = (at) => Boolean(entry.reset?.estimated) && at != null;
@@ -293,33 +364,42 @@ function rowFrom(entry, live, now) {
   }
   const rows = Array.isArray(live.data) ? live.data : [live.data];
   return rows.map((d) => {
-    resetsAt = d.resetsAt ?? nextReset(entry.reset, now);
+    resetsAt = d.prepaid ? null : d.resetsAt ?? nextReset(entry.reset, now);
+    const named = { ...base, id: d.key ? `${entry.id}:${d.key}` : entry.id, name: d.name ?? entry.name, tier: d.tier ?? base.tier, problem: live.problem ?? null };
+    // An old number says nothing once its pool has reset, so it goes instead of passing for today's balance.
+    const readUntil = d.prepaid ? null : d.resetsAt ?? nextReset(entry.reset, live.at);
+    if (live.recorded && readUntil != null && readUntil <= now) {
+      resetsAt = nextReset(entry.reset, now);
+      const text = `not read since the last reset${live.problem ? `: ${live.problem}` : ''}`;
+      return { ...named, left: text, leftText: text, status: 'not-live', share: null, checkedAt: live.at, resetsAt, resetEstimated: guessed(resetsAt), resetText: resetText(entry.reset, resetsAt, now) };
+    }
     // A check that reports a balance but not the plan's size takes the size from the entry (`limit`).
     const limit = d.limit ?? entry.limit ?? null;
-    const left = d.left ?? (limit != null && d.used != null ? limit - d.used : undefined);
+    const left = d.left ?? (limit != null && d.used != null ? Math.max(0, limit - d.used) : undefined);
     const share = d.share ?? (limit ? left / limit : null);
     const text = d.text ?? [
       limit != null ? `${fmtNum(left)} of ${fmtNum(limit)} ${d.unit} (${pct(share)}%)` : `${fmtNum(left)} ${d.unit}`,
       d.extra,
     ].filter(Boolean).join(' ');
     return {
-      ...base,
-      id: d.key ? `${entry.id}:${d.key}` : entry.id,
-      name: d.name ?? entry.name,
+      ...named,
       allowance: d.allowance ?? (d.plan ? `${d.plan}: ${entry.allowance}` : entry.allowance),
-      left: `${text} @${stamp(d.checkedAt ?? live.at, now)}`,
+      left: `${text} @${stamp(d.checkedAt ?? live.at, now)}${live.problem ? ` (check failed: ${live.problem})` : ''}`,
       leftText: text, value: typeof left === 'number' ? left : null, limit, unit: d.unit ?? null,
       status: live.recorded ? 'recorded' : live.cached ? 'cached' : 'ok',
       share, checkedAt: d.checkedAt ?? live.at, resetsAt,
       resetEstimated: d.resetsAt == null && guessed(resetsAt),
-      resetText: resetText(entry.reset, resetsAt, now),
+      resetText: resetText(entry.reset, resetsAt, now, d.prepaid),
     };
   });
 }
 
 export function buildRows(entries, results, now) {
-  const rows = entries.flatMap((e) => rowFrom(e, results[e.id], now)).map((r) => ({ ...r, mark: shouldMark(r.share, r.resetsAt, now) }));
-  return rows.sort((a, b) => (a.resetsAt ?? Infinity) - (b.resetsAt ?? Infinity) || a.name.localeCompare(b.name));
+  // "nudge": false keeps the spend-it mark off a pool nobody wants to burn, such as hosting.
+  const rows = entries.flatMap((e) => rowFrom(e, results[e.id], now)).map((r) => ({ ...r, mark: r.nudge && shouldMark(r.share, r.resetsAt, now) }));
+  // Soonest reset first, then rows without a known date, then prepaid balances.
+  const order = (r) => r.resetsAt ?? (r.resetText.startsWith('never') ? Number.MAX_VALUE : Number.MAX_SAFE_INTEGER);
+  return rows.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
 }
 
 /**
@@ -335,7 +415,7 @@ export function toJson(rows, now) {
       id: r.id, group: r.group, tier: r.tier, name: r.name, use: r.use ?? null, allowance: r.allowance, pool: r.pool, status: r.status,
       left: { text: r.leftText, value: r.value, limit: r.limit, unit: r.unit, share: r.share ?? null },
       resetsAt: iso(r.resetsAt), resetEstimated: r.resetEstimated, resetText: r.resetText, checkedAt: iso(r.checkedAt),
-      spendSoon: r.mark, check: r.how, also: r.also ?? null,
+      spendSoon: r.mark, check: r.how, also: r.also ?? null, problem: r.problem,
     })),
   };
 }
@@ -350,7 +430,7 @@ export function renderTable(rows, now) {
   const out = [line(head), widths.map((w) => '-'.repeat(w)).join('-+-'), ...body.map(line)];
   if (rows.some((r) => r.mark)) out.push('', '* over half unused and resets within 3 days: spend it before the reset.');
   if (rows.some((r) => r.check?.kind === 'mcp')) out.push('A row checked through an MCP tool: after you read its balance, note it with credits.mjs --record <id> --left <n> [--limit <n>].');
-  out.push(`(${new Date(now).toISOString().slice(0, 16)}Z; live rows cached 1 h, --refresh to recheck; credits.mjs <service> for notes and sources)`);
+  out.push(`(${new Date(now).toISOString().slice(0, 16)}Z; live rows cached 15 min, --refresh to recheck; credits.mjs <service> for notes and sources)`);
   return out.join('\n');
 }
 
@@ -401,7 +481,7 @@ export async function main(argv = process.argv.slice(2), { now = Date.now(), ctx
   const filter = argv.find((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]))?.toLowerCase();
   const entries = filter ? all.filter((e) => e.id.includes(filter) || e.name.toLowerCase().includes(filter)) : all;
   if (!entries.length) { out(`No service matches "${filter}". Ids: ${all.map((e) => e.id).join(', ')}`); return 1; }
-  const ctx = { keys: readKeys(), fetch: globalThis.fetch, exec: defaultExec, readFile: (f) => fs.readFileSync(f, 'utf8'), timeoutMs: TIMEOUT_MS, ...given };
+  const ctx = { keys: readKeys(keyFiles(entries)), fetch: globalThis.fetch, exec: defaultExec, readPage, readFile: (f) => fs.readFileSync(f, 'utf8'), timeoutMs: TIMEOUT_MS, ...given };
   const { results, cache } = await gather(entries, { now, refresh: argv.includes('--refresh'), cache: readCache(), ctx });
   try { writeCache(cache); } catch { /* a read-only state folder still prints the table */ }
   const rows = buildRows(entries, withRecorded(entries, results, readRecorded()), now);

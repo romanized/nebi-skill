@@ -158,6 +158,7 @@ const NON_SKILL_FILES = [
   // credits: what is left on every paid tool, when it resets and how to check it. Its service list
   // (credits.json) is overwritten on deploy; cache and account-specific overrides live in ~/.agents/nebi/credits.
   'nebi/credits.mjs',
+  'nebi/credits-browser.mjs',
   'nebi/credits.json',
   // claude-accounts: every Claude account side by side, MCP drift repair (private registry in ~/.agents/nebi).
   'nebi/accounts.mjs',
