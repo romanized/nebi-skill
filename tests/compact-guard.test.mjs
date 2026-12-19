@@ -208,7 +208,7 @@ test('after a compaction, workflow runs not seen finishing, the workflow habit a
   writeFileSync(file, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`);
   const out = runGuard({ hook_event_name: 'SessionStart', source: 'compact', transcript_path: file, cwd, session_id: 's-wf' }, home);
   const text = JSON.parse(out).hookSpecificOutput.additionalContext;
-  const open = text.match(/Workflow runs not seen finishing[^\n]*\n((?:- [^\n]*\n)*)/)[1];
+  const open = text.match(/Workflow runs not seen finishing[^\n]*\n((?:- [^\n]*\n)*)/)[1].replaceAll('\\', '/');
   assert.match(open, /^- wrun00002: workflow slices-2-3: Build slices 2 and 3, each checked fresh \| stage transcripts: ~\/\.claude\/projects\/p\/s-wf\/subagents\/workflows\/wf_bbb$/m);
   assert.doesNotMatch(text, /Background jobs and sub-agents not seen finishing/, 'workflows stay out of the jobs section');
   assert.match(open, /^- wtext0003: workflow: Review the diff \| stage transcripts: ~\/[^\n]*wf_ccc$/m);

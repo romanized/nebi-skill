@@ -425,7 +425,8 @@ function liveSession(home, folder, file, record) {
   writeFileSync(path.join(sessions, `${file}.json`), JSON.stringify({ pid: 1, messagingSocketPath: socket, ...record }));
 }
 
-test('another live session in the same checkout gets one line; worktrees, other repos and this session do not', () => {
+// Windows has no pid 1, so the records above would all read as dead there.
+test('another live session in the same checkout gets one line; worktrees, other repos and this session do not', { skip: process.platform === 'win32' }, () => {
   const home = bareHome('shared-checkout');
   const repo = makeRepo('shared-checkout-repo');
   const nested = path.join(repo, '.claude', 'worktrees', 'lane');

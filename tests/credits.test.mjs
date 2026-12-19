@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   CACHE_MS, PARSERS, buildRows, gather, loadEntries, main, nextReset, readCache, readKeys, readRecorded, record, renderTable, runCheck, shouldMark, toJson, withRecorded, writeCache, zonedTime,
 } from '../claude-home/nebi/credits.mjs';
@@ -256,7 +257,7 @@ test('local.json adds an entry the seed lacks and hides one it has', () => {
 test('local.json overrides a seed entry by id', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'credits-'));
   fs.writeFileSync(path.join(dir, 'local.json'), JSON.stringify({ 'claude-api-credit': { reset: { type: 'billing-cycle', day: 6 } } }));
-  const entries = loadEntries(new URL('../claude-home/nebi/credits.json', import.meta.url).pathname, path.join(dir, 'local.json'));
+  const entries = loadEntries(fileURLToPath(new URL('../claude-home/nebi/credits.json', import.meta.url)), path.join(dir, 'local.json'));
   const credit = entries.find((e) => e.id === 'claude-api-credit');
   assert.equal(credit.reset.day, 6);
   assert.equal(nextReset(credit.reset, at('2026-12-18T00:00:00Z')), at('2027-01-06T00:00:00Z'));

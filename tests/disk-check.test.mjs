@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import test from 'node:test';
 import { plan, renderPlist, report, run } from '../claude-home/nebi/disk-check.mjs';
 
@@ -38,13 +39,13 @@ test('a run never deletes: it writes only its state and report, and sends one ba
   };
   const result = run(sys, { scan: false, days: 14, lowGb: 50 });
   assert.equal(result.warn, true);
-  assert.deepEqual(writes, ['/h/.agents/nebi/disk/report.md', '/h/.agents/nebi/disk/state.json']);
+  assert.deepEqual(writes, ['report.md', 'state.json'].map((name) => path.join('/h/.agents/nebi/disk', name)));
   assert.equal(banners.length, 1);
   assert.match(banners[0][1], /5 GB free\. Old agent leftovers: up to \d+ GB/);
 });
 
 test('the plist template fills every placeholder and escapes XML', () => {
   const out = renderPlist('{{NODE}} {{SCRIPT}} {{HOME}} {{PATH}} {{LOG}}', { node: '/n', script: '/s&', home: '/h', path: '/p' });
-  assert.equal(out, '/n /s&amp; /h /p /h/.agents/nebi/disk/launchd.log');
+  assert.equal(out, `/n /s&amp; /h /p ${path.join('/h/.agents/nebi/disk/launchd.log')}`);
   assert.throws(() => renderPlist('{{NOPE}}', { node: '', script: '', home: '', path: '' }), /unknown placeholder/);
 });
