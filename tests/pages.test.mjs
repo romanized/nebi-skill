@@ -38,23 +38,15 @@ const ask = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((r
   req.end(body);
 });
 
-/** Opens a page's event stream; `next` resolves with the next event. */
-function tab(page) {
-  const events = [];
-  const waiting = [];
-  const req = http.get({ host: '127.0.0.1', port, path: `/_/events?page=${encodeURIComponent(page)}`, headers: { host: `localhost:${port}` } }, (res) => {
-    res.on('data', (chunk) => {
-      for (const [, event, data] of String(chunk).matchAll(/event: (\w+)\ndata: (.*)\n\n/g)) (waiting.shift() ?? ((e) => events.push(e)))({ event, data });
-    });
-  });
-  const opened = new Promise((resolve) => { req.on('response', resolve); });
-  return { opened, close: () => req.destroy(), next: () => (events.length ? Promise.resolve(events.shift()) : new Promise((resolve) => { waiting.push(resolve); })), events };
-}
+/** One poll as a page's tab makes it. */
+const poll = async (page, since = -1) => JSON.parse((await ask(`/_/poll?page=${encodeURIComponent(page)}&since=${since}`)).text);
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 test('serves a page with live updates added, and its other files untouched', async () => {
   const page = await ask('/plan.html');
   assert.equal(page.status, 200);
-  assert.match(page.text, /plan<script>.*EventSource.*<\/script><\/body>$/s);
+  assert.match(page.text, /plan<script>.*\/_\/poll.*<\/script><\/body>$/s);
+  assert.doesNotMatch(page.text, /EventSource/, 'no tab holds a connection open (Chrome allows six per host)');
   const part = await ask('/trip/clip.mp4', { headers: { range: 'bytes=2-4' } });
   assert.deepEqual([part.status, part.text, part.headers['content-range']], [206, '234', 'bytes 2-4/10']);
   assert.equal((await ask('/trip')).headers.location, '/trip/index.html', 'a folder goes to its index, so relative links work');
@@ -73,28 +65,30 @@ test('another site cannot use the server: foreign Host and header-less posts are
 });
 
 test('a changed file reloads the pages it belongs to, and only those', { timeout: 10_000 }, async () => {
-  const [plan, trip] = [tab('/plan.html'), tab('/trip/index.html')];
-  await Promise.all([plan.opened, trip.opened]);
+  const [plan, trip] = [await poll('/plan.html'), await poll('/trip/index.html')];
+  assert.equal(plan.reload || trip.reload, false, 'a first poll only learns where things stand');
   write('trip/clip.mp4', 'new clip');
-  assert.equal((await trip.next()).event, 'reload');
-  assert.deepEqual(plan.events, []);
-  plan.close(); trip.close();
+  let tripNow = trip;
+  for (let i = 0; i < 40 && !tripNow.reload; i++) { await sleep(100); tripNow = await poll('/trip/index.html', trip.now); }
+  assert.equal(tripNow.reload, true);
+  assert.equal((await poll('/plan.html', plan.now)).reload, false);
   assert.equal(affects(path.join(root, 'plan.html'), '/plan.html', root), true);
   assert.equal(affects(path.join(root, 'trip/clip.mp4'), '/plan.html', root), false);
 });
 
 test('"show" knows whether the page is on screen', { timeout: 10_000 }, async () => {
   const post = (url, body) => ask(url, { method: 'POST', headers: { 'x-nebi-pages': '1' }, body });
-  assert.deepEqual(JSON.parse((await post('/_/show', '/plan.html')).text), { visible: false }, 'no tab');
-  const plan = tab('/plan.html');
-  await plan.opened;
+  assert.deepEqual(JSON.parse((await post('/_/show', '/trip/index.html')).text), { visible: false }, 'no tab polls it');
+  await poll('/plan.html');
   const asked = post('/_/show', '/plan.html');
-  const { event, data } = await plan.next();
-  assert.equal(event, 'show');
-  await post('/_/seen', data);
+  let question = null;
+  for (let i = 0; i < 20 && !question; i++) { await sleep(50); question = (await poll('/plan.html')).show; }
+  assert.ok(question, 'the open tab sees the question on its next poll');
+  await post('/_/seen', question);
   assert.deepEqual(JSON.parse((await asked).text), { visible: true });
+  await sleep(1500);
+  assert.equal((await poll('/plan.html')).show, null, 'the question closes after its time');
   assert.deepEqual(JSON.parse((await post('/_/show', '/plan.html')).text), { visible: false }, 'a buried tab does not answer');
-  plan.close();
 });
 
 test('the gallery lists pages newest first, by title', () => {

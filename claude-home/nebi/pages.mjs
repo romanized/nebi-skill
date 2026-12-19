@@ -36,13 +36,18 @@ const TYPES = {
   mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', woff: 'font/woff', woff2: 'font/woff2', pdf: 'application/pdf', wasm: 'application/wasm', glb: 'model/gltf-binary',
 };
 const SETTLE_MS = 250;
-const ANSWER_MS = 400;
+const POLL_MS = 800;
+const ANSWER_MS = 1400; // longer than one poll, shorter than the CLI's 2 s wait
+const KEPT_CHANGES = 200;
 
-// Runs in every page. `show` asks "is this page on screen?": a visible tab says so, a buried one closes itself
-// (Chrome allows that for a tab with no history) because a fresh one is about to open in front.
-const LIVE = `<script>(()=>{if(top!==self)return;const e=new EventSource('/_/events?page='+encodeURIComponent(location.pathname));
-e.addEventListener('reload',()=>location.reload());
-e.addEventListener('show',m=>document.visibilityState==='visible'?fetch('/_/seen',{method:'POST',headers:{'x-nebi-pages':'1'},body:m.data}):window.close())})()</script>`;
+// Runs in every page. It polls instead of holding an event stream: Chrome allows six open connections to one
+// host, so six open tabs with a stream each left every newer page waiting forever for its images (19 Dec 2026).
+// `show` asks "is this page on screen?": a visible tab says so, a buried one closes itself (Chrome allows that
+// for a tab with no history) because a fresh one is about to open in front. A tab acts on each question once.
+const LIVE = `<script>(()=>{if(top!==self)return;let s=-1,a='';const p=encodeURIComponent(location.pathname);
+const t=()=>fetch('/_/poll?page='+p+'&since='+s,{cache:'no-store'}).then(r=>r.json()).then(r=>{if(r.reload)return location.reload();s=r.now;
+if(r.show&&r.show!==a){a=r.show;document.visibilityState==='visible'?fetch('/_/seen',{method:'POST',headers:{'x-nebi-pages':'1'},body:r.show}):window.close()}})
+.catch(()=>{}).finally(()=>setTimeout(t,${POLL_MS}));t()})()</script>`;
 
 /** The page's address path for a file under the root ("/a/index.html"), or null when it is outside it or missing. */
 export function pagePath(file, root = ROOT) {
@@ -124,23 +129,27 @@ function sendFile(req, res, file) {
   return fs.createReadStream(file, { start, end }).pipe(res);
 }
 
-/** The server: pages, the gallery, one event stream per open tab, and "show this page" for the CLI. */
+/** The server: pages, the gallery, a poll per open tab, and "show this page" for the CLI. */
 export function createServer({ root = ROOT, port = PORT } = {}) {
-  const viewers = new Set(); // { page, res }
-  const asked = new Map(); // show id → resolve
-  const send = (viewer, event, data = '') => viewer.res.write(`event: ${event}\ndata: ${data}\n\n`);
+  const polled = new Map(); // page → when a tab last polled it
+  const pending = new Map(); // page → the open "show" question
+  const asked = new Map(); // show id → answer
+  const changes = []; // { seq, files }, the last KEPT_CHANGES
+  let seq = 0;
   const started = build();
   const own = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
 
+  // A visible tab polls every POLL_MS; no recent poll means no tab can answer. The question stays up for the
+  // whole ANSWER_MS, so buried copies that poll in that time close themselves even after a visible one answered.
   const show = (page) => new Promise((resolve) => {
-    const open = [...viewers].filter((v) => v.page === page);
-    if (!open.length) return resolve(false);
+    if (Date.now() - (polled.get(page) ?? 0) > POLL_MS * 3) return resolve(false);
     const id = createHash('sha1').update(`${page}${process.hrtime.bigint()}`).digest('hex');
-    const done = (seen) => { clearTimeout(timer); asked.delete(id); resolve(seen); };
-    const timer = setTimeout(done, ANSWER_MS, false);
-    asked.set(id, () => done(true));
-    for (const viewer of open) send(viewer, 'show', id);
+    pending.set(page, id);
+    asked.set(id, () => resolve(true));
+    setTimeout(() => { asked.delete(id); if (pending.get(page) === id) pending.delete(page); resolve(false); }, ANSWER_MS).unref();
   });
+  const changedSince = (since, page) => since >= 0 && (since < seq - changes.length
+    || changes.some((c) => c.seq > since && (page === '/' || c.files.some((f) => affects(f, page, root)))));
 
   const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, BASE);
@@ -159,11 +168,10 @@ export function createServer({ root = ROOT, port = PORT } = {}) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     if (pathname === '/_/health') return json({ name: 'nebi-pages', build: started });
     if (pathname === '/_/list') return json(listPages(root));
-    if (pathname === '/_/events') {
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(':\n\n');
-      const viewer = { page: searchParams.get('page'), res };
-      viewers.add(viewer);
-      return req.on('close', () => viewers.delete(viewer));
+    if (pathname === '/_/poll') {
+      const page = searchParams.get('page') ?? '';
+      polled.set(page, Date.now());
+      return json({ now: seq, reload: changedSince(Number(searchParams.get('since') ?? -1), page), show: pending.get(page) ?? null });
     }
     if (pathname === '/') return sendFile(req, res, GALLERY);
     const file = fileFor(pathname, root);
@@ -183,9 +191,9 @@ export function createServer({ root = ROOT, port = PORT } = {}) {
     changed.add(path.join(base, name));
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const files = [...changed];
+      changes.push({ seq: ++seq, files: [...changed] });
       changed.clear();
-      for (const viewer of viewers) if (viewer.page === '/' || files.some((f) => affects(f, viewer.page, root))) send(viewer, 'reload');
+      if (changes.length > KEPT_CHANGES) changes.shift();
     }, SETTLE_MS);
   });
   server.on('close', () => { watcher.close(); clearTimeout(timer); });
