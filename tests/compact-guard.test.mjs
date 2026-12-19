@@ -217,7 +217,9 @@ test('after a compaction, workflow runs not seen finishing, the workflow habit a
   assert.doesNotMatch(text, /Unexpected token/, 'a launch that failed is no run');
   assert.ok(text.includes('Fleets: this session started 3 Workflow runs. Keep dispatching fleets with the Workflow tool, not plain Agent calls'));
   const identity = text.split('\n').find((line) => line.startsWith('Identity:'));
-  assert.equal(identity, 'Identity: this session is "shop-lead"; other live sessions in this project: "cart-fix" (busy), "lane-checkout" (idle). Their SendMessage addresses: node ~/.claude/nebi/peers.mjs.');
+  // Windows has no pid 1, so the peers written above read as dead there.
+  const peers = process.platform === 'win32' ? 'no other live session in this project' : 'other live sessions in this project: "cart-fix" (busy), "lane-checkout" (idle)';
+  assert.equal(identity, `Identity: this session is "shop-lead"; ${peers}. Their SendMessage addresses: node ~/.claude/nebi/peers.mjs.`);
   assert.ok(identity.length + text.split('\n').find((line) => line.startsWith('Fleets:')).length < 600, 'the two added lines stay small');
 });
 
