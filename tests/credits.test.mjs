@@ -161,15 +161,15 @@ test('--json is the schema-1 contract Headroom decodes: every field present, ISO
   const keys = ['allowance', 'also', 'atReset', 'check', 'checkedAt', 'group', 'id', 'label', 'left', 'name', 'pool', 'problem', 'resetEstimated', 'resetText', 'resetsAt', 'service', 'spendSoon', 'status', 'tier', 'use'];
   for (const row of json.rows) {
     assert.deepEqual(Object.keys(row).sort(), keys, `${row.id} carries every field`);
-    assert.deepEqual(Object.keys(row.left).sort(), ['limit', 'share', 'text', 'unit', 'value']);
+    assert.deepEqual(Object.keys(row.left).sort(), ['lapsing', 'limit', 'share', 'text', 'unit', 'value']);
   }
   const byId = Object.fromEntries(json.rows.map((row) => [row.id, row]));
-  assert.deepEqual(byId.el.left, { text: '367,699 of 396,000 credits (93%)', value: 367699, limit: 396000, unit: 'credits', share: 367699 / 396000 });
+  assert.deepEqual(byId.el.left, { text: '367,699 of 396,000 credits (93%)', value: 367699, limit: 396000, unit: 'credits', share: 367699 / 396000, lapsing: null });
   assert.equal(byId.el.resetsAt, new Date(1799219266 * 1000).toISOString());
   assert.equal(byId.el.group, 'tools');
   assert.equal(byId['claude-plans:c'].group, 'plans');
   assert.equal(byId['claude-plans:c'].spendSoon, true);
-  assert.deepEqual(byId.runway.left, { text: 'ask the MCP tool', value: null, limit: null, unit: null, share: null });
+  assert.deepEqual(byId.runway.left, { text: 'ask the MCP tool', value: null, limit: null, unit: null, share: null, lapsing: null });
   assert.equal(byId.runway.status, 'not-live');
   assert.equal(byId.runway.resetsAt, null);
 });
@@ -389,6 +389,7 @@ test('Google credits are one pool: what every open grant has left, until the fir
   const [row] = buildRows([entry], results, now);
   assert.equal(asked, 'me@example.com');
   assert.deepEqual([row.value.toFixed(2), row.limit.toFixed(2), row.unit, row.resetText], ['12.91', '18.22', 'EUR', 'expires 2027-03-11 (81d)']);
+  assert.equal(toJson([row], now).rows[0].left.lapsing.toFixed(2), '3.80', 'only the first grant ends on that date');
 });
 
 test('Antigravity has one pool per model group: the weekly limit, with the 5-hour one beside it', async () => {

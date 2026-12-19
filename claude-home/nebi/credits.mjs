@@ -10,7 +10,8 @@
 //              account, "tools" = everything else), name ("service · pool"), service, label (the pool, or
 //              null), use, allowance, status (ok | cached | not-live |
 //              no-key | failed | recorded), tier ("main" = shown in Headroom | "minor" = for agents), pool (its size
-//              in a few characters, or null), left: { text, value, limit, unit, share }, resetsAt,
+//              in a few characters, or null), left: { text, value, limit, unit, share, lapsing (the part of value
+//              the date takes, when it is not all) }, resetsAt,
 //              resetEstimated, resetText, atReset (what the date does to what is left: "lapses" = lost and
 //              refilled, "expires" = lost for good, "adds" = a top-up comes on top; null = no date), checkedAt, spendSoon, check, also, problem (why the last check
 //              failed while an older number still shows, or null) }] }. Times are ISO 8601 UTC or null; no
@@ -140,7 +141,10 @@ export const PARSERS = {
     const money = ([, units = 0, nanos = 0]) => Number(units) + nanos / 1e9;
     const open = (grants ?? []).map((g) => ({ unit: g[2][0], limit: money(g[2]), left: money(g[4]), until: Number(g[8][0]) * 1000 })).filter((g) => g.left > 0);
     const total = (field) => open.reduce((sum, g) => sum + g[field], 0);
-    return { left: total('left'), limit: total('limit'), unit: open[0]?.unit ?? 'USD', resetsAt: open.length ? Math.min(...open.map((g) => g.until)) : null, oneTime: true };
+    const until = open.length ? Math.min(...open.map((g) => g.until)) : null;
+    const first = open.filter((g) => g.until === until).reduce((sum, g) => sum + g.left, 0);
+    // Grants stack and end one by one, so the next date takes only the first of them.
+    return { left: total('left'), limit: total('limit'), unit: open[0]?.unit ?? 'USD', resetsAt: until, oneTime: true, lapsing: open.some((g) => g.until !== until) ? first : null };
   },
   // Each model group has a weekly and a 5-hour limit; the weekly one is the pool.
   antigravity: (j, entry) => j.command.data.groups.flatMap(({ name, buckets }) => {
@@ -413,7 +417,7 @@ function rowFrom(entry, live, now) {
       share, checkedAt: d.checkedAt ?? live.at, resetsAt,
       resetEstimated: d.resetsAt == null && guessed(resetsAt),
       resetText: resetText(entry.reset, resetsAt, now, { prepaid: d.prepaid, oneTime: d.oneTime }),
-      oneTime: Boolean(d.oneTime),
+      oneTime: Boolean(d.oneTime), lapsing: d.lapsing ?? null,
     };
   });
 }
@@ -440,7 +444,7 @@ export function toJson(rows, now) {
     generatedAt: iso(now),
     rows: rows.map((r) => ({
       id: r.id, group: r.group, tier: r.tier, name: r.name, service: serviceOf(r.name), label: labelOf(r.name), use: r.use ?? null, allowance: r.allowance, pool: r.pool, status: r.status,
-      left: { text: r.leftText, value: r.value, limit: r.limit, unit: r.unit, share: r.share ?? null },
+      left: { text: r.leftText, value: r.value, limit: r.limit, unit: r.unit, share: r.share ?? null, lapsing: r.lapsing ?? null },
       resetsAt: iso(r.resetsAt), resetEstimated: r.resetEstimated, resetText: r.resetText, atReset: atReset(r), checkedAt: iso(r.checkedAt),
       spendSoon: r.mark, check: r.how, also: r.also ?? null, problem: r.problem,
     })),
