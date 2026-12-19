@@ -158,7 +158,7 @@ test('--json is the schema-1 contract Headroom decodes: every field present, ISO
   const json = JSON.parse(JSON.stringify(toJson(buildRows(entries, results, now), now)));
   assert.equal(json.schema, 1);
   assert.equal(json.generatedAt, '2026-12-18T10:00:00.000Z');
-  const keys = ['allowance', 'also', 'check', 'checkedAt', 'group', 'id', 'left', 'name', 'pool', 'problem', 'resetEstimated', 'resetText', 'resetsAt', 'spendSoon', 'status', 'tier', 'use'];
+  const keys = ['allowance', 'also', 'atReset', 'check', 'checkedAt', 'group', 'id', 'label', 'left', 'name', 'pool', 'problem', 'resetEstimated', 'resetText', 'resetsAt', 'service', 'spendSoon', 'status', 'tier', 'use'];
   for (const row of json.rows) {
     assert.deepEqual(Object.keys(row).sort(), keys, `${row.id} carries every field`);
     assert.deepEqual(Object.keys(row.left).sort(), ['limit', 'share', 'text', 'unit', 'value']);
@@ -376,6 +376,47 @@ test('rows run soonest reset first, then unknown dates, then prepaid', () => {
   const entry = (id, reset) => ({ id, name: id, allowance: 'x', reset, check: { kind: 'manual', url: 'https://example.com' } });
   const rows = buildRows([entry('a-prepaid', { type: 'none' }), entry('b-unknown', { type: 'unknown' }), entry('c-late', { type: 'monthly', day: 18 }), entry('d-soon', { type: 'monthly', day: 20 })], {}, now);
   assert.deepEqual(rows.map((r) => r.id), ['d-soon', 'c-late', 'b-unknown', 'a-prepaid']);
+});
+
+test('Google credits are one pool: what every open grant has left, until the first one lapses', async () => {
+  const day = (iso) => [String(at(iso) / 1000)];
+  const g = (left, until) => ['grant', 'account', ['EUR', '9', 110000000], ['EUR'], left, 'id', [1], ['1796889600'], day(until)];
+  const entry = { id: 'gemini', name: 'Gemini API', allowance: 'x', reset: { type: 'none' }, check: { kind: 'browser', page: 'google-credits', parser: 'google-credits', authuser: 'me@example.com' } };
+  let asked;
+  const readPage = async (page, options) => { asked = options.authuser; return [[g(['EUR', '9', 110000000], '2027-06-30T00:00:00Z'), g(['EUR', '3', 804000000], '2027-03-11T00:00:00Z'), g(['EUR'], '2027-01-11T00:00:00Z')]]; };
+  const now = at('2026-12-19T12:00:00Z');
+  const { results } = await gather([entry], { now, ctx: { keys: {}, readPage } });
+  const [row] = buildRows([entry], results, now);
+  assert.equal(asked, 'me@example.com');
+  assert.deepEqual([row.value.toFixed(2), row.limit.toFixed(2), row.unit, row.resetText], ['12.91', '18.22', 'EUR', 'expires 2027-03-11 (81d)']);
+});
+
+test('Antigravity has one pool per model group: the weekly limit, with the 5-hour one beside it', async () => {
+  const bucket = (window, remaining_fraction, rest = {}) => ({ window, remaining_fraction, ...rest });
+  const answer = { command: { data: { groups: [
+    { name: 'Gemini Models', buckets: [bucket('weekly', 0, { reset_time: '2026-12-19T15:43:04Z' }), bucket('5h', 1, { disabled: true })] },
+    { name: 'Claude and GPT models', buckets: [bucket('weekly', 0.2457, { reset_time: '2026-12-19T16:35:24Z' }), bucket('5h', 0.9)] },
+  ] } } };
+  const entry = { id: 'antigravity', name: 'Antigravity', allowance: 'x', reset: { type: 'rolling' }, check: { kind: 'cli', command: ['agy'], parser: 'antigravity' } };
+  const now = at('2026-12-19T12:00:00Z');
+  const { results } = await gather([entry], { now, ctx: { keys: {}, exec: async () => JSON.stringify(answer) } });
+  assert.deepEqual(buildRows([entry], results, now).map((r) => [r.name, r.leftText, r.share, r.resetsAt]), [
+    ['Antigravity · Gemini', 'week 0% left', 0, at('2026-12-19T15:43:04Z')],
+    ['Antigravity · Claude', 'week 25% left · 5h 90% left', 0.25, at('2026-12-19T16:35:24Z')],
+  ]);
+});
+
+test('a row says which service it belongs to and what its date does to what is left', async () => {
+  const now = at('2026-12-19T12:00:00Z');
+  const entry = (id, over) => ({ id, name: id, allowance: 'x', tier: 'main', reset: { type: 'billing-cycle' }, check: { kind: 'browser', page: id, parser: 'runway' }, ...over });
+  const entries = [entry('Runway'), entry('Voices', { stacks: true })];
+  const readPage = async () => ({ used: 100, limit: 1000, resetsAt: '2026-12-21T00:00:00Z', bought: 78 });
+  const { results } = await gather(entries, { now, ctx: { keys: {}, readPage } });
+  const { rows } = toJson(buildRows(entries, results, now), now);
+  const seen = Object.fromEntries(rows.map((r) => [r.name, [r.service, r.label, r.atReset, r.spendSoon, r.tier]]));
+  assert.deepEqual(seen.Runway, ['Runway', null, 'lapses', true, 'main']);
+  assert.deepEqual(seen['Runway · bought'], ['Runway', 'bought', null, false, 'minor']);
+  assert.deepEqual(seen.Voices, ['Voices', null, 'adds', false, 'main'], 'stacking credits are never urgent');
 });
 
 test('a missing or stopped agent Chrome is a plain reason, not a crash or a hang', async () => {

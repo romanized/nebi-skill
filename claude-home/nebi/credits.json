@@ -1,5 +1,5 @@
 {
-  "_about": "Every paid tool and allowance credits.mjs reports. Data only: plan names, public allowances, reset rules and how to check them. No account ids, emails, keys or order numbers (this repo is public). Each entry may carry tier (\"main\" = a pool worth watching, shown as a tile in Headroom; default minor) and pool (its size in a few characters). Account-specific facts go in ~/.agents/nebi/credits/local.json, which overrides an entry by id. \"nudge\": false keeps the spend-it mark off a pool nobody wants to burn. A check that needs a key outside tools.env names its file in keyFile. reset.type: monthly (day, time HH:MM, tz), billing-cycle (monthly on the account's own day: the live check or local.json gives it), rolling (hours), none (prepaid, never resets) or unknown. check.kind: rest (keyEnv from tools.env), cli (local command printing JSON, or text with \"format\": \"text\"), local (a JSON file another tool keeps fresh), browser (a signed-in dashboard read through the agent Chrome, scripts in credits-browser.mjs), mcp (an in-session tool) or manual (a URL).",
+  "_about": "Every paid tool and allowance credits.mjs reports. Data only: plan names, public allowances, reset rules and how to check them. No account ids, emails, keys or order numbers (this repo is public). Each entry may carry tier (\"main\" = shown in Headroom, which Nebi picks; default minor, for agents only), stacks (unused credits stay and the next cycle adds to them) and pool (its size in a few characters). Account-specific facts go in ~/.agents/nebi/credits/local.json, which overrides an entry by id. \"nudge\": false keeps the spend-it mark off a pool nobody wants to burn. A check that needs a key outside tools.env names its file in keyFile. reset.type: monthly (day, time HH:MM, tz), billing-cycle (monthly on the account's own day: the live check or local.json gives it), rolling (hours), none (prepaid, never resets) or unknown. check.kind: rest (keyEnv from tools.env), cli (local command printing JSON, or text with \"format\": \"text\"), local (a JSON file another tool keeps fresh), browser (a signed-in dashboard read through the agent Chrome, scripts in credits-browser.mjs), mcp (an in-session tool) or manual (a URL).",
   "services": [
     {
       "id": "claude-plans",
@@ -32,14 +32,16 @@
     {
       "id": "elevenlabs",
       "tier": "main",
+      "stacks": true,
       "name": "ElevenLabs",
       "use": "speech, voices, music, sound effects, dubbing",
-      "allowance": "plan credits per month (live check shows tier and limit)",
+      "allowance": "plan credits per month; unused ones stack, up to three months' worth in all",
       "reset": { "type": "billing-cycle", "note": "monthly on the subscription day; the live check returns the exact time" },
       "check": { "kind": "rest", "url": "https://api.elevenlabs.io/v1/user/subscription", "keyEnv": "ELEVENLABS_API_KEY", "auth": "xi-api-key", "parser": "elevenlabs" },
       "also": "mcp__elevenlabs__account_get_usage",
       "sources": [
         { "fact": "GET /v1/user/subscription returns tier, character_count, character_limit, next_character_count_reset_unix", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" },
+        { "fact": "unused credits roll over up to twice the monthly quota, so the balance tops out at three times it; cancelling or downgrading loses them", "source": "https://elevenlabs.io/docs/help-center/account/general/how-does-credit-rollover-work", "checked": "2026-12-19" },
         { "fact": "xi-api-key header works (docs page shows none)", "source": "real call, HTTP 200", "checked": "2026-12-18" },
         { "fact": "this key is allowed on the music endpoint (an empty request answers 422, not 401), so music needs no key of its own", "source": "real call: POST /v1/music with an empty body", "checked": "2026-12-18" }
       ]
@@ -54,7 +56,7 @@
       "sources": [
         { "fact": "same endpoint as the main key", "source": "https://elevenlabs.io/docs/api-reference/user/subscription/get", "checked": "2026-12-18" }
       ],
-      "tier": "main"
+      "tier": "minor"
     },
     {
       "id": "fal",
@@ -71,14 +73,30 @@
       ]
     },
     {
+      "id": "antigravity",
+      "tier": "main",
+      "pool": "weekly limit",
+      "name": "Antigravity",
+      "use": "Antigravity app and agy CLI: Gemini 4 models, and Claude Opus 5.5 and Sonnet 5.5 from a separate limit",
+      "allowance": "Google AI Pro: a weekly limit and a 5-hour limit for each of two model groups; AI credits only when overages are switched on",
+      "reset": { "type": "rolling", "note": "each group's weekly limit has its own reset time, which the live check returns" },
+      "check": { "kind": "cli", "command": ["agy", "usage", "--json"], "parser": "antigravity", "timeoutMs": 10000, "note": "Google's documented command (agy 1.5.22+), signed in through the Antigravity app; its terms allow the CLI and forbid using the app's own login outside it" },
+      "sources": [
+        { "fact": "agy usage --json, and the two limits per model group", "source": "https://antigravity.google/docs/cli/commands/usage/", "checked": "2026-12-19" },
+        { "fact": "plan limits and AI credit overages", "source": "https://antigravity.google/docs/plans", "checked": "2026-12-19" },
+        { "fact": "the CLI in headless mode is a permitted interface; the service's login in other tools is not", "source": "https://antigravity.google/terms", "checked": "2026-12-19" }
+      ]
+    },
+    {
       "id": "gemini",
       "tier": "main",
       "pool": "$10 / month",
       "name": "Gemini API",
       "use": "Gemini, Nano Banana, Veo, Lyria through GEMINI_API_KEY",
-      "allowance": "$10 credit a month with Google AI Pro; each grant lasts 12 months; used only while the prepay balance is above 0",
+      "allowance": "$10 credit a month with Google AI Pro; the grants stack and each lasts about a year; used only while the prepay balance is above 0",
       "reset": { "type": "none", "note": "a new $10 credit arrives each month with Google AI Pro and stays for 12 months, so nothing lapses at month end" },
-      "check": { "kind": "manual", "url": "https://aistudio.google.com/billing", "note": "no balance endpoint for an API key found; a 402 means the prepay balance is at 0 and only Nebi can top up" },
+      "check": { "kind": "browser", "page": "google-credits", "url": "https://aistudio.google.com/billing", "parser": "google-credits", "timeoutMs": 15000, "note": "authuser in local.json names the Google login that owns the credit" },
+      "nudge": false,
       "sources": [
         { "fact": "Google AI Pro includes $10/month of GenAI and Cloud credit; Cloud credits expire a year after grant", "source": "https://blog.google/innovation-and-ai/technology/developers-tools/gdp-premium-ai-pro-ultra/ (search excerpt; developers.google.com/program/plans-and-pricing did not render)", "checked": "2026-12-18" },
         { "fact": "Gemini API through Cloud billing needs a $5 minimum prepay balance to draw credits", "source": "https://blog.google/innovation-and-ai/technology/developers-tools/google-cloud-credits-gdp-ai-studio/ (search excerpt)", "checked": "2026-12-18" },
@@ -124,7 +142,7 @@
         { "fact": "balance endpoint needs an account token", "source": "https://docs.parallel.ai/service-api/balance/get-balance and a real call (401)", "checked": "2026-12-18" },
         { "fact": "`parallel-cli balance get` prints the balance in dollars and cents", "source": "real call", "checked": "2026-12-19" }
       ],
-      "tier": "main"
+      "tier": "minor"
     },
     {
       "id": "tikhub",
@@ -215,7 +233,7 @@
     },
     {
       "id": "railway",
-      "tier": "main",
+      "tier": "minor",
       "nudge": false,
       "name": "Railway · business",
       "use": "hosting for the live business services",
@@ -231,7 +249,7 @@
     },
     {
       "id": "railway-sites",
-      "tier": "main",
+      "tier": "minor",
       "nudge": false,
       "name": "Railway · sites",
       "use": "hosting for websites, demos, games and experiments",

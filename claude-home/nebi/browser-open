@@ -3,12 +3,17 @@
 // for artifact opens and clicked links, in the session's folder, and waits for it to exit: a non-zero exit counts as
 // a failed open. So this opens web links in the Chrome profile the folder routes to (route.mjs beside this file:
 // <git root>/.claude/browser.json, else the account default) and exits 0 at once. Anything that is not an http(s)
-// link, or a folder with no route, goes to plain `open`. A missing route.mjs or a bad route file never throws.
+// link goes to plain `open`. A missing route.mjs or a bad route file never throws.
+// A folder with no route uses the profile Nebi used last in his own Chrome. Plain `open` would hand the link to any
+// running Chrome, the hidden agent ones included, which is where the team accounts' links went until 19 Dec 2026.
 //
 // Usage: browser-open [--dry-run] <url>    --dry-run prints the command instead of running it.
 // Spec: mods/CONTRACT.md "Route"; research/2026-10-03-mods-rework/spec-draft.md section 7 "Router".
 // `open -na "Google Chrome" --args --profile-directory=…` because `open -a` drops --args when Chrome already runs.
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
 
 // `open` fails within ~20 ms when it cannot find Chrome. Past this, assume it worked and leave it running detached.
 const FAIL_WINDOW_MS = 50;
@@ -17,10 +22,19 @@ const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const url = args.find((arg) => !arg.startsWith('-'));
 
-async function chromeProfile() {
+async function routedProfile() {
   try {
     const { resolveRoute } = await import(new URL('./route.mjs', import.meta.url));
     return resolveRoute({ cwd: process.cwd() })?.chromeProfile ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function lastUsedProfile() {
+  try {
+    const state = path.join(homedir(), 'Library/Application Support/Google/Chrome/Local State');
+    return JSON.parse(readFileSync(state, 'utf8')).profile?.last_used || null;
   } catch {
     return null;
   }
@@ -55,7 +69,7 @@ async function main() {
     console.error('Usage: browser-open [--dry-run] <url>');
     return 2;
   }
-  const command = commandFor(await chromeProfile());
+  const command = commandFor(await routedProfile() ?? lastUsedProfile());
   if (dryRun) {
     console.log(command.map(shellQuote).join(' '));
     return 0;

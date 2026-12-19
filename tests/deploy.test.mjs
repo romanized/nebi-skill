@@ -395,6 +395,7 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     CLAUDE_CODE_IDLE_THRESHOLD_MINUTES: '100000000',
     CLAUDE_CODE_IDLE_TOKEN_THRESHOLD: '1000000000000',
     CLAUDE_CODE_SUBAGENT_MODEL: 'opus',
+    CLAUDE_CODE_ARTIFACT_AUTO_OPEN: '0',
   });
   const mods = ['nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
     'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-wispr', 'nebi-keepwarm'];

@@ -139,6 +139,7 @@ const NON_SKILL_FILES = [
   'hooks/model-receipt.mjs',
   // Names the claude.ai login that owns a just-published artifact (Claude only).
   'hooks/artifact-account.mjs',
+  'hooks/pages-open.mjs',
   // hookc gate triggers: each entry is a superset of its hook's own first test (hookc, pinned in upstreams.json).
   'hookc.toml',
   // Agent Chrome: an always-on Chrome per project browser, its chrome-devtools MCP entry, and the login vault.
@@ -160,6 +161,11 @@ const NON_SKILL_FILES = [
   'nebi/credits.mjs',
   'nebi/credits-browser.mjs',
   'nebi/credits.json',
+  // Local pages that open by themselves and update in place (hooks/pages-open.mjs, hooks/artifact-account.mjs),
+  // and the one-page window for a sign-in Nebi has to do himself.
+  'nebi/pages.mjs',
+  'nebi/pages-gallery.html',
+  'nebi/show.mjs',
   // claude-accounts: every Claude account side by side, MCP drift repair (private registry in ~/.agents/nebi).
   'nebi/accounts.mjs',
   // Lists and tidies git worktrees under ~/Documents/GitHub (nebi-orchestration).
@@ -799,7 +805,7 @@ function mergeHooks(existingHooks) {
     'hooks/model-receipt.mjs',
     buildNodeHookGroup('hooks/model-receipt.mjs', 10, 'Agent|Task|Workflow'),
   );
-  // Artifact account: a new artifact opens only for the login that published it; name that login.
+  // A new artifact opens only for the login that published it: keep a local copy, open that, name the login.
   hooks.PostToolUse = mergeHookEvent(
     hooks.PostToolUse,
     'hooks/artifact-account.mjs',
@@ -828,6 +834,12 @@ function mergeHooks(existingHooks) {
     hooks.Stop,
     'hooks/verify-before-stop.mjs',
     buildNodeHookGroup('hooks/verify-before-stop.mjs', 10),
+  );
+  // A local page or artifact the reply names opens by itself in Nebi's Chrome.
+  hooks.Stop = mergeHookEvent(
+    hooks.Stop,
+    'hooks/pages-open.mjs',
+    buildNodeHookGroup('hooks/pages-open.mjs', 10),
   );
   hooks.Stop = mergeHookEvent(
     hooks.Stop,
@@ -879,6 +891,8 @@ const DOCTRINE_ENV = {
   // Sub-agents and workflow agents with no model of their own run the default-builder binding
   // (CLAUDE.md §1) instead of inheriting the session's model. A dispatch `model` still wins.
   CLAUDE_CODE_SUBAGENT_MODEL: 'opus',
+  // An artifact opens only for the account that published it; hooks/artifact-account.mjs opens a local copy instead.
+  CLAUDE_CODE_ARTIFACT_AUTO_OPEN: '0',
 };
 const NEBI_MODS = [
   'nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
@@ -1550,6 +1564,7 @@ function main() {
   console.log('  hooks.PostToolUse -> node tool-ledger.mjs (evidence ledger: Bash|Edit|Write|MultiEdit, timeout 10)');
   console.log('  hooks.PostToolUseFailure -> node tool-ledger.mjs (failed tool results, timeout 10)');
   console.log('  hooks.Stop        -> node verify-before-stop.mjs (soft §6 nudge, ledger-backed, timeout 10)');
+  console.log('  hooks.Stop        -> node pages-open.mjs (opens the local pages a reply names, timeout 10)');
   console.log('  hooks.SessionEnd  -> node session-end-state.mjs (session facts + ledger prune, timeout 15)');
   console.log(`  ${Object.entries(DOCTRINE_SETTINGS).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ')}`);
   console.log(`  env: ${Object.keys(DOCTRINE_ENV).join(', ')} (other env keys untouched)`);

@@ -82,6 +82,16 @@ test('no route falls back to plain open', () => {
   assert.equal(dryRun(URL_A, { cwd: other.repo, home: other.home, env }), `open '${URL_A}'`, 'unknown account');
 });
 
+test('an account without a route uses the profile Nebi used last, never whichever Chrome is running', () => {
+  const { home, repo } = world();
+  const state = path.join(home, 'Library/Application Support/Google/Chrome/Local State');
+  fs.mkdirSync(path.dirname(state), { recursive: true });
+  fs.writeFileSync(state, JSON.stringify({ profile: { last_used: 'Profile 1' } }));
+  const env = { CLAUDE_CONFIG_DIR: path.join(home, '.claude-team3') };
+  assert.equal(dryRun(URL_A, { cwd: repo, home, env }), chrome('Profile 1'));
+  assert.equal(dryRun(URL_A, { cwd: repo, home }), chrome('Default'), 'a route still wins');
+});
+
 test('only http(s) links go to Chrome', () => {
   const { home, repo } = world({ project: PROJECT_B });
   assert.equal(dryRun('file:///tmp/report.html', { cwd: repo, home }), 'open file:///tmp/report.html');

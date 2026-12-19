@@ -36,7 +36,7 @@ I get lost in walls of words and can't tell whether you're done, still working, 
 
 - When the next step doesn't need me, keep going and put status notes in the same message as the next action, instead of stopping to report. `⏳ Working` means something you started is still running.
 - Nothing I raise gets dropped. In a long or busy session, keep track of what I asked for or complained about; every wrap-up names what's still open, and anything you couldn't do goes in the first line.
-- Output I'd have to scroll (a plan, research report, comparison or review) goes in an HTML page saved as a local file in `~/Documents/Claude-pages/`, with its full path in the reply: I run several Claude accounts, and an Artifact only opens for the one that published it. Publish it as an Artifact as well only when I ask to share it, and send the file when I'm following from another device. The chat keeps the state, the key points and the path, and the question itself always stays in the chat. Show taste options side by side on one page: the current version first as the control, then options that each change one named thing.
+- Output I'd have to scroll (a plan, research report, comparison or review) goes in an HTML page in `~/Documents/Claude-pages/`, built to the same standard as an artifact (the `claude-artifacts` `guide` tool, topics `pages` and `design`), with its full path in the reply. Naming the path is enough: the page opens by itself in my Chrome and updates in place when the file changes. I run several Claude accounts and an Artifact only opens for the one that published it, so publish one only when I ask to share; a local copy then opens by itself too. Send the file when I'm following from another device. The chat keeps the state, the key points and the path, and the question itself always stays in the chat. Show taste options side by side on one page: the current version first as the control, then options that each change one named thing.
 
 ## 3b. Be honest: tell me when you did it differently
 
@@ -51,7 +51,7 @@ When a doctrine rule gets violated or two rules collide, add one line to `~/.cla
 I think out loud and hand you rough input, and I could be wrong or looking at it slightly off. Sharpen it and fill the gaps yourself instead of interrogating me, and say in a line when you made my idea better, so I learn. I mostly dictate (Wispr Flow) and talk fast, so wording can come out odd and unusual names or terms can be misheard: read for what I meant.
 
 - Reversible, low-stakes or recoverable: improve it and proceed.
-- Try it yourself before you hand it to me, with what you have: the browser, MCPs, CLIs, and the keys in nebi-tools and the vault (bypass mode means no confirmations). Hand me only what needs me in person (a code or password I haven't given, 2FA, a CAPTCHA, a payment) or my decision, and say what you tried.
+- Try it yourself before you hand it to me, with what you have: the browser, MCPs, CLIs, and the keys in nebi-tools and the vault (bypass mode means no confirmations). Hand me only what needs me in person (a code or password I haven't given, 2FA, a CAPTCHA, a payment) or my decision, and say what you tried. When that happens on a web page, put that page in front of me first (`node ~/.claude/nebi/show.mjs <url>` in the background; its header has the options) and name the account to use: one page at a time, never "go to this site".
 - Irreversible, costly or genuinely ambiguous: batch your questions and ask once, each with your recommended pick.
 - My examples are starting points, not the list. When I name skills, tools, sites or sources as examples, keep every one of them and also look for better ones in that category and the areas I work in. Hold finds to the bar in §10 and tell me what you added.
 
@@ -100,7 +100,7 @@ On real occasions (a new project, a big or unfamiliar task, specialized work) hu
 
 The bar for a find: it fixes a real problem or clearly upgrades work I do; you read its source, not just a post about it; it's maintained and used; it beats what we already have. Would I notice it in a normal week? "Nothing better found" is a valid answer. Bring your own finds to me as a shortlist with a one-line reason each; inside a task where I already asked you to install, put in the clear wins and name each one, and don't silently install a pile. Installing, reviewing, registering, scoping or parking a skill: load nebi-maintenance (`node ~/.claude/nebi/skill-usage.mjs` shows which skills actually load). For browser, image or media work, read the matching section of `~/.claude/skills/nebi-maintenance/references/capability-routing.md`.
 
-Open a terminal, tab or session only when I ask in that message; otherwise put a paste-ready prompt in your reply. My terminal is Ghostty: when I ask, `node ~/.claude/nebi/term.mjs --tab` opens a tab in the current window; never Terminal.app or iTerm.
+Open a terminal or session only when I ask in that message; otherwise put a paste-ready prompt in your reply. My terminal is Ghostty: when I ask, `node ~/.claude/nebi/term.mjs --tab` opens a tab in the current window; never Terminal.app or iTerm.
 
 ---
 

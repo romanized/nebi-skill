@@ -48,7 +48,8 @@ export const PAGES = {
   },
   // Mistral renders both monthly budgets into the subscription page's own data.
   mistral: {
-    page: 'https://admin.mistral.ai/robots.txt',
+    // (robots.txt sends a visitor to the login host since 19 Dec 2026, signed in or not.)
+    page: 'https://admin.mistral.ai/favicon.ico',
     run: async () => {
       const html = (await (await fetch('/subscription', { headers: { accept: 'text/html' } })).text()).replaceAll('\\"', '"');
       const budgets = {};
@@ -75,10 +76,15 @@ export const PAGES = {
   },
 };
 
+// Google signs each call AI Studio makes, so this reads the answer the billing page itself asks for. One row per
+// monthly grant: name, account, granted, used, left, id, kind, from, until; money is [currency, units, nanos].
+// The Google login that owns the credit is private, so it comes from local.json (`check.authuser`).
+PAGES['google-credits'] = { page: 'https://aistudio.google.com/billing', answer: 'MakerSuiteService/BatchGetCredits' };
+
 const LOAD_POLL_MS = 100;
 
-/** Runs one PAGES script in a hidden tab and returns its value. Throws with a short reason. */
-export async function readPage(name, { browser, timeoutMs = 12_000 } = {}) {
+/** Reads one PAGES entry in a hidden tab and returns its value. Throws with a short reason. */
+export async function readPage(name, { browser, authuser, timeoutMs = 12_000 } = {}) {
   const spec = PAGES[name];
   if (!spec) throw new Error(`no page script named ${name}`);
   const port = browserPort(browser);
@@ -86,11 +92,28 @@ export async function readPage(name, { browser, timeoutMs = 12_000 } = {}) {
   try {
     version = await (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
   } catch { throw new Error('the agent Chrome is not running'); }
-  return withBrowser(version.webSocketDebuggerUrl, timeoutMs, async (send) => {
+  return withBrowser(version.webSocketDebuggerUrl, timeoutMs, async (send, once) => {
     // Hidden tabs never show in the tab strip and die with this connection, so a crash leaves nothing open.
-    const { targetId } = await send('Target.createTarget', { url: spec.page, hidden: true });
+    const { targetId } = await send('Target.createTarget', { url: spec.answer ? 'about:blank' : spec.page, hidden: true });
     try {
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      if (spec.answer) {
+        const { host } = new URL(spec.page);
+        await Promise.all([send('Network.enable', {}, sessionId), send('Page.enable', {}, sessionId)]);
+        // Whichever comes first: the answer, or the page a login without this account lands on.
+        const answered = once((m) => m.method === 'Network.responseReceived' && m.params.type !== 'Preflight' && m.params.response.url.includes(spec.answer));
+        // (A tab's main frame carries the tab's own id; Google embeds sign-in frames in pages that are signed in.)
+        const signedOut = once(({ method, params: { frame, frameId = frame?.id, url = frame?.url } }) => method.startsWith('Page.') && frameId === targetId && /\/(signin|onboarding)\b/.test(url));
+        const finished = [];
+        once((m) => { if (m.method === 'Network.loadingFinished') finished.push(m.params.requestId); return false; });
+        await send('Page.navigate', { url: spec.page + (authuser ? `?authuser=${encodeURIComponent(authuser)}` : '') }, sessionId);
+        const first = await Promise.race([answered, signedOut]);
+        if (first.method.startsWith('Page.')) throw new Error(`signed out of ${host}`);
+        const { requestId } = first.params;
+        if (!finished.includes(requestId)) await once((m) => m.method === 'Network.loadingFinished' && m.params.requestId === requestId);
+        const { body, base64Encoded } = await send('Network.getResponseBody', { requestId }, sessionId);
+        return JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body);
+      }
       const evaluate = async (expression) => {
         const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
         if (exceptionDetails) throw new Error((exceptionDetails.exception?.description || exceptionDetails.text || 'page script failed').split('\n')[0].replace(/^Error: /, ''));
@@ -112,15 +135,21 @@ export async function readPage(name, { browser, timeoutMs = 12_000 } = {}) {
   });
 }
 
-/** One DevTools connection to the whole browser; `work` gets a send(method, params, sessionId). */
+/** One DevTools connection to the whole browser; `work` gets send(method, params, sessionId) and once(test) for the next matching event. */
 async function withBrowser(url, timeoutMs, work) {
   const socket = new WebSocket(url);
   const pending = new Map();
+  const listeners = new Set();
+  const once = (test) => new Promise((resolve) => { listeners.add({ test, resolve }); });
   let next = 0;
   let timer;
   const fail = (reason) => { for (const p of pending.values()) p.reject(new Error(reason)); pending.clear(); };
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
+    if (message.method) {
+      for (const listener of listeners) if (listener.test(message)) { listeners.delete(listener); listener.resolve(message); }
+      return;
+    }
     const waiter = pending.get(message.id);
     if (!waiter) return;
     pending.delete(message.id);
@@ -140,7 +169,7 @@ async function withBrowser(url, timeoutMs, work) {
   });
   const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs / 1000}s`)), timeoutMs); });
   try {
-    return await Promise.race([opened.then(() => work(send)), deadline]);
+    return await Promise.race([opened.then(() => work(send, once)), deadline]);
   } finally {
     clearTimeout(timer);
     socket.close();

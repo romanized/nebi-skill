@@ -7,10 +7,12 @@
 //   (none)     one table, soonest reset first; `*` marks an allowance mostly unused that resets within 3 days
 //   <service>  only rows whose id or name contains it, plus each one's notes and sources
 //   --json     the same rows as JSON, schema 1: { schema, generatedAt, rows: [{ id, group ("plans" = a Claude
-//              account, "tools" = everything else), name, use, allowance, status (ok | cached | not-live |
-//              no-key | failed | recorded), tier ("main" = a pool worth watching | "minor"), pool (its size
+//              account, "tools" = everything else), name ("service · pool"), service, label (the pool, or
+//              null), use, allowance, status (ok | cached | not-live |
+//              no-key | failed | recorded), tier ("main" = shown in Headroom | "minor" = for agents), pool (its size
 //              in a few characters, or null), left: { text, value, limit, unit, share }, resetsAt,
-//              resetEstimated, resetText, checkedAt, spendSoon, check, also, problem (why the last check
+//              resetEstimated, resetText, atReset (what the date does to what is left: "lapses" = lost and
+//              refilled, "expires" = lost for good, "adds" = a top-up comes on top; null = no date), checkedAt, spendSoon, check, also, problem (why the last check
 //              failed while an older number still shows, or null) }] }. Times are ISO 8601 UTC or null; no
 //              field is ever left out. One row is one pool, so a provider can have several ("Runway",
 //              "Runway · bought"); undated rows come last, prepaid ones at the very end.
@@ -105,6 +107,9 @@ const nextMonthUtc = (month) => { const [y, m] = month.split('-').map(Number); r
 
 const isoMs = (s) => (s ? Date.parse(s) : null);
 const titled = (entry, detail) => (detail ? `${entry.name} · ${detail}` : entry.name);
+/** A row's name is "service · pool"; several pools of one service share the first part. */
+const serviceOf = (name) => name.split(' · ')[0];
+const labelOf = (name) => name.split(' · ').slice(1).join(' · ') || null;
 
 /** One Console organisation's grants. A spent grant stays, at 0, until the day it would have expired. */
 function consoleGrants(org, entry, now) {
@@ -130,9 +135,25 @@ export const PARSERS = {
     const { usage_percentage: used, initial_budget: limit, currency, reset_at: resetsAt } = j[id];
     return { key: id, name: titled(entry, label), left: Math.max(0, limit * (1 - used / 100)), limit, unit: currency, resetsAt: isoMs(resetsAt) };
   }),
+  // Monthly grants stack and each lasts a year; Google spends the one that lapses first.
+  'google-credits': ([grants]) => {
+    const money = ([, units = 0, nanos = 0]) => Number(units) + nanos / 1e9;
+    const open = (grants ?? []).map((g) => ({ unit: g[2][0], limit: money(g[2]), left: money(g[4]), until: Number(g[8][0]) * 1000 })).filter((g) => g.left > 0);
+    const total = (field) => open.reduce((sum, g) => sum + g[field], 0);
+    return { left: total('left'), limit: total('limit'), unit: open[0]?.unit ?? 'USD', resetsAt: open.length ? Math.min(...open.map((g) => g.until)) : null, oneTime: true };
+  },
+  // Each model group has a weekly and a 5-hour limit; the weekly one is the pool.
+  antigravity: (j, entry) => j.command.data.groups.flatMap(({ name, buckets }) => {
+    const window = (id) => buckets.find((b) => b.window === id && !b.disabled);
+    const [weekly, short] = [window('weekly'), window('5h')];
+    const label = name.split(' ')[0];
+    const percent = (b) => Math.round(b.remaining_fraction * 100);
+    return weekly ? [{ key: label.toLowerCase(), name: titled(entry, label), left: percent(weekly), limit: 100, unit: '%', resetsAt: isoMs(weekly.reset_time),
+      text: `week ${percent(weekly)}% left${short ? ` · 5h ${percent(short)}% left` : ''}` }] : [];
+  }),
   runway: (j, entry) => [
     { key: 'plan', name: entry.name, used: j.used, limit: j.limit, unit: 'credits', resetsAt: isoMs(j.resetsAt) },
-    ...(j.bought ? [{ key: 'bought', name: titled(entry, 'bought'), left: j.bought, unit: 'credits', prepaid: true }] : []),
+    ...(j.bought ? [{ key: 'bought', name: titled(entry, 'bought'), left: j.bought, unit: 'credits', prepaid: true, tier: 'minor' }] : []),
   ],
   railway: (j) => {
     const customer = j.data?.workspace?.customer;
@@ -236,7 +257,7 @@ export async function runCheck(entry, ctx) {
       return { ok: true, data: parse(JSON.parse(ctx.readFile(expand(check.file)))) };
     }
     if (check.kind === 'browser') {
-      return { ok: true, data: parse(await ctx.readPage(check.page, { browser: check.browser, timeoutMs })) };
+      return { ok: true, data: parse(await ctx.readPage(check.page, { browser: check.browser, authuser: check.authuser, timeoutMs })) };
     }
   } catch (err) {
     const why = err?.name === 'TimeoutError' || err?.killed ? `timed out after ${timeoutMs / 1000}s` : String(err?.message || err).split('\n')[0].slice(0, 80);
@@ -354,7 +375,7 @@ export const shouldMark = (share, resetsAt, now) => share != null && share >= UN
 
 function rowFrom(entry, live, now) {
   const base = { id: entry.id, group: entry.group ?? 'tools', tier: entry.tier ?? 'minor', pool: entry.pool ?? null, resetEstimated: false, name: entry.name, allowance: entry.allowance, how: howToCheck(entry), use: entry.use, reset: entry.reset, check: entry.check, also: entry.also, sources: entry.sources,
-    nudge: entry.nudge ?? true, problem: null, value: null, limit: null, unit: null };
+    stacks: entry.stacks === true, nudge: entry.nudge ?? true, problem: null, value: null, limit: null, unit: null };
   let resetsAt = nextReset(entry.reset, now);
   // A date worked out from a rule somebody guessed (reset.estimated) is shown as a guess.
   const guessed = (at) => Boolean(entry.reset?.estimated) && at != null;
@@ -392,13 +413,17 @@ function rowFrom(entry, live, now) {
       share, checkedAt: d.checkedAt ?? live.at, resetsAt,
       resetEstimated: d.resetsAt == null && guessed(resetsAt),
       resetText: resetText(entry.reset, resetsAt, now, { prepaid: d.prepaid, oneTime: d.oneTime }),
+      oneTime: Boolean(d.oneTime),
     };
   });
 }
 
+/** What a pool's date does to what is left: "lapses" (lost, then refilled), "expires" (lost for good), "adds" (a top-up comes on top), or null without a date. */
+const atReset = (r) => (r.resetsAt == null ? null : r.oneTime ? 'expires' : r.stacks ? 'adds' : 'lapses');
+
 export function buildRows(entries, results, now) {
   // "nudge": false keeps the spend-it mark off a pool nobody wants to burn, such as hosting.
-  const rows = entries.flatMap((e) => rowFrom(e, results[e.id], now)).map((r) => ({ ...r, mark: r.nudge && shouldMark(r.share, r.resetsAt, now) }));
+  const rows = entries.flatMap((e) => rowFrom(e, results[e.id], now)).map((r) => ({ ...r, mark: r.nudge && !r.stacks && shouldMark(r.share, r.resetsAt, now) }));
   // Soonest reset first, then rows without a known date, then prepaid balances.
   const order = (r) => r.resetsAt ?? (r.resetText.startsWith('never') ? Number.MAX_VALUE : Number.MAX_SAFE_INTEGER);
   return rows.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
@@ -414,9 +439,9 @@ export function toJson(rows, now) {
     schema: 1,
     generatedAt: iso(now),
     rows: rows.map((r) => ({
-      id: r.id, group: r.group, tier: r.tier, name: r.name, use: r.use ?? null, allowance: r.allowance, pool: r.pool, status: r.status,
+      id: r.id, group: r.group, tier: r.tier, name: r.name, service: serviceOf(r.name), label: labelOf(r.name), use: r.use ?? null, allowance: r.allowance, pool: r.pool, status: r.status,
       left: { text: r.leftText, value: r.value, limit: r.limit, unit: r.unit, share: r.share ?? null },
-      resetsAt: iso(r.resetsAt), resetEstimated: r.resetEstimated, resetText: r.resetText, checkedAt: iso(r.checkedAt),
+      resetsAt: iso(r.resetsAt), resetEstimated: r.resetEstimated, resetText: r.resetText, atReset: atReset(r), checkedAt: iso(r.checkedAt),
       spendSoon: r.mark, check: r.how, also: r.also ?? null, problem: r.problem,
     })),
   };
