@@ -3912,7 +3912,7 @@
         "MeiMei-Roblox",
         "personal-zombies-game"
       ],
-      "pin": "4dd6424c22129b6b498e3e4b679b589187e9528d",
+      "pin": "3f7cfbac23b89c9475bbbeeae71428d32cb00e30",
       "status": "installed",
       "skills": [
         {
@@ -3927,7 +3927,7 @@
       "use_when": "Writing a behaviour spec (GAME.md: constants, step order, formulas, quirks) for a mechanic, and proving a rebuild matches recorded traces.",
       "decision": "2026-11-28 owner named it: installed plugin 1.1.0 (user scope), marketplace pinned by git ref. MIT. Read: plugin.json, marketplace.json, the one SKILL.md, package.json (no dependencies, no install scripts; bin/rea-games.mjs is Node stdlib). No hooks or MCP. Startup cost: a single name in the listing (<20 tokens). 2026-11-30 updated to 1.2.0 (0131fac, Nebi yes): 37 commits of CLI error messages, a reference Unity port and the matching SKILL.md line; no new network or shell calls. 2026-12-14 update sweep: reviewed and updated 1.2.0 -> 1.2.1 in user and project scope, same re-pin steps as roblox-skills.",
       "why": "Clean-room behaviour-spec method with trace verification.",
-      "notes": "Its record/verify loop needs a deterministic, scriptable original (browser games). For Deadlock it can only supply the GAME.md spec format from footage and public data; the frame-by-frame verify step cannot run against Deadlock itself. Our content stays original. 2026-11-30 RE-kit review: rea-games is at upstream HEAD 0131fac (1.2.0), checked 2026-11-30 18:00: GAME.md is now a fixed-heading spec (docs/game-md.md) every shipped game follows; SKILL.md only gains the reference Unity port line (games/2048/ports/unity, dotnet runner). Visible to every account through the shared plugins dir and settings.json. Kit: nebi-tools references/reverse-engineering.md. 2026-12-20: HEAD 3f7cfbac is 23 commits ahead, all CLI, recorder, demo-script and dependency fixes; no SKILL.md or plugin manifest change (plugin already reports 1.2.1). Not updated."
+      "notes": "Its record/verify loop needs a deterministic, scriptable original (browser games). For Deadlock it can only supply the GAME.md spec format from footage and public data; the frame-by-frame verify step cannot run against Deadlock itself. Our content stays original. 2026-11-30 RE-kit review: rea-games is at upstream HEAD 0131fac (1.2.0), checked 2026-11-30 18:00: GAME.md is now a fixed-heading spec (docs/game-md.md) every shipped game follows; SKILL.md only gains the reference Unity port line (games/2048/ports/unity, dotnet runner). Visible to every account through the shared plugins dir and settings.json. Kit: nebi-tools references/reverse-engineering.md. 2026-12-20: HEAD 3f7cfbac is 23 commits ahead, all CLI, recorder, demo-script and dependency fixes; no SKILL.md or plugin manifest change (plugin already reports 1.2.1). Not updated. 2026-12-20: re-pinned the marketplace to HEAD 3f7cfbac (CLI, recorder and demo fixes; plugin still 1.2.1); reinstalled in user and project scope."
     },
     {
       "name": "morluto/rea (plugin)",
@@ -3937,14 +3937,14 @@
         "MeiMei-Roblox",
         "personal-zombies-game"
       ],
-      "pin": "fc6867c5145d81031fe7637a56b75e4b720f20c9",
+      "pin": "57fb885602b99388366fd3a55d2c0dbf3ac12ac3",
       "status": "installed",
       "skills": [
         {
           "name": "rea@rea",
           "path": "plugin",
           "installed": [
-            "~/.claude/plugins/cache/rea/rea/7.0.0"
+            "~/.claude/plugins/cache/rea/rea/7.1.0"
           ]
         }
       ],
@@ -3952,7 +3952,7 @@
       "use_when": "Analysing our own shipped builds or public data dumps (packages, bundles, binaries); enable the plugin for that session only.",
       "decision": "2026-11-28 owner named it: installed plugin 6.10.1 (user scope) from its marketplace pinned by git ref; the plugin itself is the npm package rea-agents@6.10.1 (exact version, matches git tag rea-agents-6.10.1). MIT. Read: .claude-plugin plugin.json/marketplace.json, mcp.json, install.sh (in full; not used), scripts/plugin-mcp-launcher.mjs, package.json. No hooks or permission grants. Adds an stdio MCP server (263 tools) that starts in every session, plus skill reverse-engineer-anything. Measured with /context: +1.4k tokens per session (deferred tool names and server instructions; 130k of schemas stay deferred). Left DISABLED by default for that cost; enable per session. 2026-11-30 updated to rea-agents-7.0.0 (tag fc6867c, Nebi yes): plugin.json, marketplace.json and mcp.json only bump the version; launcher, install.sh and prepare.mjs unchanged; npm published by GitHub Actions with SLSA provenance, maintainer morluto, deps exact-pinned with npm-shrinkwrap; stays disabled. 2026-12-14 update sweep: held at rea-agents 7.0.0: 7.1.0 (tag commit 57fb885602b99388366fd3a55d2c0dbf3ac12ac3) changes the MCP server by about 136k lines, not reviewed.",
       "why": "Agent CLI+MCP for reverse engineering shipped artifacts (native, managed, Electron/JS, packages) with evidence.",
-      "notes": "Install footprint 190 MB with 152 node_modules; native deps: @lydell/node-pty, @napi-rs/lzma, optional frida (its install script fetches a prebuilt from GitHub). Full use needs external tools set up by `rea setup` (Hopper, Ghidra, IDA, Cutter, jadx, lldb, mitmproxy, adb as relevant); none installed. Outbound hosts seen in source: github.com, registry.npmjs.org, pypi.org, nodejs.org, hopperapp.com, localhost. Its own DISCLAIMER bans anti-cheat circumvention and cheats; our use is our own builds and public Deadlock data only, never Valve binaries (Steam terms). Enable: `claude plugin enable rea@rea`; disable after. 2026-11-30 RE-kit review: 7.0.0 shipped 30 Nov (major: compact answers with paged evidence, lighter startup, Hex-Rays IDA MCP headless, Kuna for x86-64 PE, release diffing, more offline formats; HEAD 617374203af1). Correction 2026-11-30 (REA docs, installation.md \"Limit REA to one project\"): `npx rea-agents setup` for Claude Code registers at user scope and copies its skill to ~/.claude/skills, so never run it. Per project: `claude plugin enable rea@rea --scope local` in the project root plus env GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec, JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home and MCP_TIMEOUT=120000 in its .claude/settings.local.json (startup can exceed the 30 s default). Engines installed 2026-11-30: brew ghidra 12.2 + openjdk@25 25.0.5.1 (Ghidra 12.2 needs JDK 25+, not 21); smoke test on our own cc-built binary: `rea decompile` returned score() pseudocode, `rea doctor --provider ghidra` healthy; .NET and JS offline parsers worked on our own fixtures. ilspycmd 11.2.0.10050 (MIT, icsharpcode) is optional for C# bodies, needs the .NET 11 SDK in /usr/local/share/dotnet; not installed (partial store left to clean). Upstream main is past the tag (a8fa921, docs/tests); no newer release on npm. Ranked best hub across native, JS/Electron, .NET, Android and websites. Kit: nebi-tools references/reverse-engineering.md. 2026-12-20: HEAD e059631d is about 6,400 commits ahead of the pin with a restructured skills tree; needs its own review before an update. Plugin stays disabled outside RE sessions."
+      "notes": "Install footprint 190 MB with 152 node_modules; native deps: @lydell/node-pty, @napi-rs/lzma, optional frida (its install script fetches a prebuilt from GitHub). Full use needs external tools set up by `rea setup` (Hopper, Ghidra, IDA, Cutter, jadx, lldb, mitmproxy, adb as relevant); none installed. Outbound hosts seen in source: github.com, registry.npmjs.org, pypi.org, nodejs.org, hopperapp.com, localhost. Its own DISCLAIMER bans anti-cheat circumvention and cheats; our use is our own builds and public Deadlock data only, never Valve binaries (Steam terms). Enable: `claude plugin enable rea@rea`; disable after. 2026-11-30 RE-kit review: 7.0.0 shipped 30 Nov (major: compact answers with paged evidence, lighter startup, Hex-Rays IDA MCP headless, Kuna for x86-64 PE, release diffing, more offline formats; HEAD 617374203af1). Correction 2026-11-30 (REA docs, installation.md \"Limit REA to one project\"): `npx rea-agents setup` for Claude Code registers at user scope and copies its skill to ~/.claude/skills, so never run it. Per project: `claude plugin enable rea@rea --scope local` in the project root plus env GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec, JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home and MCP_TIMEOUT=120000 in its .claude/settings.local.json (startup can exceed the 30 s default). Engines installed 2026-11-30: brew ghidra 12.2 + openjdk@25 25.0.5.1 (Ghidra 12.2 needs JDK 25+, not 21); smoke test on our own cc-built binary: `rea decompile` returned score() pseudocode, `rea doctor --provider ghidra` healthy; .NET and JS offline parsers worked on our own fixtures. ilspycmd 11.2.0.10050 (MIT, icsharpcode) is optional for C# bodies, needs the .NET 11 SDK in /usr/local/share/dotnet; not installed (partial store left to clean). Upstream main is past the tag (a8fa921, docs/tests); no newer release on npm. Ranked best hub across native, JS/Electron, .NET, Android and websites. Kit: nebi-tools references/reverse-engineering.md. 2026-12-20: HEAD e059631d is about 6,400 commits ahead of the pin with a restructured skills tree; needs its own review before an update. Plugin stays disabled outside RE sessions. 2026-12-20 (Nebi asked to update the reverse-engineering plugins): updated 7.0.0 -> rea-agents 7.1.0 at tag commit 57fb885 (2,850 commits). Reviewed the plugin wiring diff: plugin.json and marketplace.json bump the version; mcp.json and package.json mode-only changes (0 lines); launcher and install.sh unchanged; the skill tree gains rea-artifact-format and rea-bug-fix and a longer native-and-artifacts reference. npm 7.1.0 has SLSA v1 provenance, maintainer morluto. Stays disabled; enable per session. Main HEAD f5c2ec3f is past the tag with no newer npm release."
     },
     {
       "name": "bethington/ghidra-mcp",
@@ -5852,11 +5852,18 @@
             "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-growth"
           ],
           "tree": "acfb599acd1c1f9e91201ec7062efdb5eea65b1c"
+        },
+        {
+          "name": "roblox-animation-vfx",
+          "path": "skills/gameplay/roblox-animation-vfx",
+          "installed": [
+            "MeiMei-Roblox/.claude/skills/roblox-animation-vfx"
+          ]
         }
       ],
       "pin": "df19f2545ec5eae64022cf22754b0ee29d6b6aa9",
       "update": "cd ~/Documents/GitHub/MeiMei-Roblox && DISABLE_TELEMETRY=1 npx skills add tabooharmony/roblox-brain#<SHA> --skill roblox-growth -a claude-code -y",
-      "decision": "installed, project (2026-12-19, user asked for skills before the Roblox launch): one sourced SKILL.md, no scripts, MIT, 284 stars, last_reviewed 2026-11-28; the most current Roblox growth reference found (Kids and Select gate at 100, fee-refund conflict quoted, RFY signals, Home thumbnail pool, ad attribution, Server Fill trap). Beats the roblox-skills plugin, which has no discovery or Ads Manager section.",
+      "decision": "installed, project (2026-12-19, user asked for skills before the Roblox launch): one sourced SKILL.md, no scripts, MIT, 284 stars, last_reviewed 2026-11-28; the most current Roblox growth reference found (Kids and Select gate at 100, fee-refund conflict quoted, RFY signals, Home thumbnail pool, ad attribution, Server Fill trap). Beats the roblox-skills plugin, which has no discovery or Ads Manager section. 2026-12-20: added roblox-animation-vfx (project scope, same pin df19f254; SKILL.md only, no scripts) after Nebi asked for every Roblox animation skill: it covers Animation Graphs (SetParameter, OneShot blend modes, transitions), Animator replication, particle and Highlight limits, and checking motion with Studio video_capture, which our animation skills (el4cteo roblox-characters-animation, roblox-animation, roblox-animation-critic) don't cover. 6.4K installs on skills.sh.",
       "use_when": "Launching or growing a Roblox game: Home recommendations, Kids and Select gate, Ads Manager campaigns, thumbnail personalization, experiments, LiveOps.",
       "notes": "Ad goal names predate the 2026-12-16 rename (All plays, Only longer plays beta, Earnings, Roblox Kids and Select). Sibling roblox-publish-checklist in the same repo not reviewed yet."
     },
