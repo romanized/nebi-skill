@@ -1687,7 +1687,7 @@
         {
           "name": "create-game-assets",
           "path": "skills/disciplines/create-game-assets",
-          "tree": "57ca4500ae9bc4965e77aca7c31e4927ea32ae02",
+          "tree": "95f97da4f8d003b02a2b88de2c77b88fa65be5d9",
           "installed": [
             "~/.claude/skills/create-game-assets"
           ]
@@ -1695,7 +1695,7 @@
         {
           "name": "game-feel",
           "path": "skills/disciplines/game-feel",
-          "tree": "7fd64d09323a7d805693b603d0301d69dbdbffe4",
+          "tree": "d13821c17c80f3e0fb0332dab51617a2ce13a9b7",
           "installed": [
             "~/.claude/skills/game-feel"
           ]
@@ -1703,7 +1703,7 @@
         {
           "name": "shader-programming",
           "path": "skills/disciplines/shader-programming",
-          "tree": "9f2fdcd635bf85380259be8a201fd2b7fb3aac9e",
+          "tree": "27181f57a336f15b93a10d64c2142d1b656ba810",
           "installed": [
             "~/.claude/skills/shader-programming"
           ]
@@ -1712,7 +1712,7 @@
           "name": "game-ui-ux",
           "path": "skills/disciplines/game-ui-ux",
           "pin": "38c4a0267b7fc7e454a53186992ba30d209f04ac",
-          "tree": "daabbec7dc985f14442376e6ae4a59cc741684b5",
+          "tree": "8818639328814dffef49603843606121a4c22f18",
           "installed": [
             "~/.claude/skills/game-ui-ux"
           ]
@@ -1739,7 +1739,7 @@
           "name": "input-systems",
           "path": "skills/disciplines/input-systems",
           "pin": "c6ca6c41c839b68319ffc08430b99ab768debc32",
-          "tree": "347b02dd1047ddd06ee9b53e0e4c690eba9d7f9d",
+          "tree": "5fad5735127f9f60248a5abf9813c53db265757c",
           "installed": [
             "~/.claude/skills/input-systems"
           ]
@@ -1763,11 +1763,12 @@
           ]
         }
       ],
-      "pin": "38c4a0267b7fc7e454a53186992ba30d209f04ac",
-      "update": "DISABLE_TELEMETRY=1 npx skills@1.7.0 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill create-game-assets game-feel shader-programming game-ui-ux ai-behavior-trees-utility-ai game-ai input-systems fps-shooter tower-defense -g -a claude-code -y",
+      "pin": "4a1a306d4edd3b7668012d3f5a2849246ed5be10",
+      "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill create-game-assets game-feel shader-programming game-ui-ux ai-behavior-trees-utility-ai game-ai input-systems fps-shooter tower-defense -g -a claude-code -y",
       "decision": "2026-11-05 find for the strafe.games overhaul (owner asked for game art, feel and shader best practice): global, pin 19d93f9. Only 3 of 78 skills, engine-neutral. create-game-assets ships local QA scripts (Pillow), no network. 2026-11-18: game-ui-ux added global at its own pin 1f95dde (the latest commit touching that folder), approved by the lead after a source review. Apache-2.0; SKILL.md plus one reference, markdown only, no scripts, hooks, allowed-tools or network calls of its own. Its verify step names Godot `--resolution WxH`/`xvfb-run` launches, run only if an agent follows them; the patterns are Godot and Unity, so on web games use the layout, focus, screen-stack, event-driven HUD and accessibility rules. 2026-11-28 (MeiMei-Roblox skill hunt, trooper AI, settings menu): added ai-behavior-trees-utility-ai, game-ai, input-systems and fps-shooter global at pin c6ca6c4 with npx skills@1.7.0, each read in full at that pin (SKILL.md and references, markdown only, no scripts, hooks or network calls); diff against the clone is identical. Code samples are C#/GDScript, the method (lifecycle contract, reactive guards, compensated utility scores, perception cadence, priority-truncated steering, rebind conflict checks, horizontal FOV and ADS sensitivity math) carries to Luau. Not taken: its roblox-ui, roblox-luau, roblox-networking and roblox-characters, whose names collide with el4cteo/roblox-skills, installed the same day. 2026-11-30: tower-defense added global at pin 93d39af (outbreak game run, find-skills hunt for defence/strategy design): SKILL.md, one reference and a stdlib-only wave-curve checker (argparse/json/math, no network). 2026-12-10 (upstream refresh, lead brief): updated create-game-assets, game-feel and shader-programming to 38c4a02 (rewritten Markdown, two small Pillow-only scripts in create-game-assets), and game-ui-ux to 38c4a02 with its local LICENSE file put back.",
       "why": "Game art pipeline, juice and shader method. Beat cloudai-x/threejs-skills and pixijs/pixijs-skills for this job: the overhaul does not touch engine internals. game-ui-ux adds engine-neutral HUD and menu rules (safe areas, gamepad focus, screen stack, text size and contrast minimums). For MeiMei: the BT/utility and game-ai pair give the trooper AI a lifecycle contract and perceive-decide-path-steer layering; input-systems and fps-shooter cover the settings menu (rebinds, sensitivity, FOV).",
-      "localEdits": "game-ui-ux: added the upstream root LICENSE (Apache-2.0) byte for byte; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update. ai-behavior-trees-utility-ai, game-ai, input-systems, fps-shooter: same root LICENSE copy, no SKILL.md change."
+      "localEdits": "game-ui-ux: added the upstream root LICENSE (Apache-2.0) byte for byte; no SKILL.md change. The skills CLI does not copy it, so repeat the copy after an update. ai-behavior-trees-utility-ai, game-ai, input-systems, fps-shooter: same root LICENSE copy, no SKILL.md change.",
+      "notes": "2026-12-20 (MeiMei skills pass): updated to 4a1a306d (Awesome GameDev 3.0). Changed: create-game-assets, game-feel (hit-stop with one time-scale owner, multiplayer note, rollback duplicate cues), shader-programming, game-ui-ux, input-systems, level-design, dialogue-systems, camera-systems; no local SKILL.md edits existed. Backup of the old folders: ~/.agents/nebi/backups/skills-2026-12-20/. Root LICENSE copied again per localEdits."
     },
     {
       "name": "majidmanzarpour/threejs-game-skills",
@@ -3886,7 +3887,7 @@
       "projects": [
         "MeiMei-Roblox"
       ],
-      "pin": "726361be30971bc58076b9fc0d3b71b089c1e54c",
+      "pin": "fce4e12378af6f16b20857d058deb07cf436ec24",
       "status": "installed",
       "skills": [
         {
@@ -3897,11 +3898,11 @@
           ]
         }
       ],
-      "update": "claude plugin marketplace remove roblox-skills && claude plugin marketplace add 'https://github.com/el4cteo/roblox-skills.git#<SHA>' && claude plugin update roblox-skills@roblox-skills",
+      "update": "claude plugin marketplace remove roblox-skills && claude plugin marketplace add 'https://github.com/el4cteo/roblox-skills.git#<SHA>' && claude plugin install roblox-skills@roblox-skills",
       "use_when": "Writing or reviewing Roblox engine code (Luau, networking, security, physics, UI, data stores, Studio MCP): current APIs and deprecations.",
       "decision": "2026-11-28 owner named it: installed plugin 1.1.4 (user scope, all accounts via shared plugins dir), marketplace pinned by git ref. MIT. Read: plugin.json and marketplace.json (skills only; no hooks, MCP, commands or permissions), 23 SKILL.md files and references. scripts/install.sh and setup-tools.sh are not used by the plugin route. Startup cost measured ~100 tokens (names only: the skill listing is already over budget, so descriptions do not show). 2026-12-14 update sweep: reviewed and updated 1.1.4 -> 1.1.6 (SKILL.md text only) in user and project scope. Re-pinning a marketplace declared in extraKnownMarketplaces: change the ref in settings.json, then marketplace add <url>#<sha>, then plugin update per scope; marketplace update reports it not found in between.",
       "why": "23 code-correctness skills for Roblox engine APIs; complements our asset-pipeline roblox-* skills.",
-      "notes": "Overlaps: roblox-characters-animation vs roblox-animation (ours authors clips; theirs covers Animator/Humanoid API), roblox-audio vs roblox-sfx (ours sources assets; theirs the Audio API), roblox-world-building vs roblox-map (ours builds/proves map specs; theirs the Parts/Lighting/Terrain API), roblox-studio-mcp and roblox-testing vs the project's meimei-verify and Lune setup (project wins for runtime checks). MeiMei has no Humanoid at runtime, so Humanoid advice in roblox-characters-animation does not apply there."
+      "notes": "Overlaps: roblox-characters-animation vs roblox-animation (ours authors clips; theirs covers Animator/Humanoid API), roblox-audio vs roblox-sfx (ours sources assets; theirs the Audio API), roblox-world-building vs roblox-map (ours builds/proves map specs; theirs the Parts/Lighting/Terrain API), roblox-studio-mcp and roblox-testing vs the project's meimei-verify and Lune setup (project wins for runtime checks). MeiMei has no Humanoid at runtime, so Humanoid advice in roblox-characters-animation does not apply there. 2026-12-20: updated to 1.1.7 (Roblox releases to Studio 0.751: Single Collider, Avatar Joint Upgrade deadline 2026-02-18, Studio MCP place tools and permissions, UIBlur and ParticleEmitter2D, Game Server API). The old update command ended in 'plugin update', which fails because 'marketplace remove' uninstalls the plugin; it now ends in 'plugin install'."
     },
     {
       "name": "erkamyaman/rea-games (plugin)",
@@ -3926,7 +3927,7 @@
       "use_when": "Writing a behaviour spec (GAME.md: constants, step order, formulas, quirks) for a mechanic, and proving a rebuild matches recorded traces.",
       "decision": "2026-11-28 owner named it: installed plugin 1.1.0 (user scope), marketplace pinned by git ref. MIT. Read: plugin.json, marketplace.json, the one SKILL.md, package.json (no dependencies, no install scripts; bin/rea-games.mjs is Node stdlib). No hooks or MCP. Startup cost: a single name in the listing (<20 tokens). 2026-11-30 updated to 1.2.0 (0131fac, Nebi yes): 37 commits of CLI error messages, a reference Unity port and the matching SKILL.md line; no new network or shell calls. 2026-12-14 update sweep: reviewed and updated 1.2.0 -> 1.2.1 in user and project scope, same re-pin steps as roblox-skills.",
       "why": "Clean-room behaviour-spec method with trace verification.",
-      "notes": "Its record/verify loop needs a deterministic, scriptable original (browser games). For Deadlock it can only supply the GAME.md spec format from footage and public data; the frame-by-frame verify step cannot run against Deadlock itself. Our content stays original. 2026-11-30 RE-kit review: rea-games is at upstream HEAD 0131fac (1.2.0), checked 2026-11-30 18:00: GAME.md is now a fixed-heading spec (docs/game-md.md) every shipped game follows; SKILL.md only gains the reference Unity port line (games/2048/ports/unity, dotnet runner). Visible to every account through the shared plugins dir and settings.json. Kit: nebi-tools references/reverse-engineering.md."
+      "notes": "Its record/verify loop needs a deterministic, scriptable original (browser games). For Deadlock it can only supply the GAME.md spec format from footage and public data; the frame-by-frame verify step cannot run against Deadlock itself. Our content stays original. 2026-11-30 RE-kit review: rea-games is at upstream HEAD 0131fac (1.2.0), checked 2026-11-30 18:00: GAME.md is now a fixed-heading spec (docs/game-md.md) every shipped game follows; SKILL.md only gains the reference Unity port line (games/2048/ports/unity, dotnet runner). Visible to every account through the shared plugins dir and settings.json. Kit: nebi-tools references/reverse-engineering.md. 2026-12-20: HEAD 3f7cfbac is 23 commits ahead, all CLI, recorder, demo-script and dependency fixes; no SKILL.md or plugin manifest change (plugin already reports 1.2.1). Not updated."
     },
     {
       "name": "morluto/rea (plugin)",
@@ -3951,7 +3952,7 @@
       "use_when": "Analysing our own shipped builds or public data dumps (packages, bundles, binaries); enable the plugin for that session only.",
       "decision": "2026-11-28 owner named it: installed plugin 6.10.1 (user scope) from its marketplace pinned by git ref; the plugin itself is the npm package rea-agents@6.10.1 (exact version, matches git tag rea-agents-6.10.1). MIT. Read: .claude-plugin plugin.json/marketplace.json, mcp.json, install.sh (in full; not used), scripts/plugin-mcp-launcher.mjs, package.json. No hooks or permission grants. Adds an stdio MCP server (263 tools) that starts in every session, plus skill reverse-engineer-anything. Measured with /context: +1.4k tokens per session (deferred tool names and server instructions; 130k of schemas stay deferred). Left DISABLED by default for that cost; enable per session. 2026-11-30 updated to rea-agents-7.0.0 (tag fc6867c, Nebi yes): plugin.json, marketplace.json and mcp.json only bump the version; launcher, install.sh and prepare.mjs unchanged; npm published by GitHub Actions with SLSA provenance, maintainer morluto, deps exact-pinned with npm-shrinkwrap; stays disabled. 2026-12-14 update sweep: held at rea-agents 7.0.0: 7.1.0 (tag commit 57fb885602b99388366fd3a55d2c0dbf3ac12ac3) changes the MCP server by about 136k lines, not reviewed.",
       "why": "Agent CLI+MCP for reverse engineering shipped artifacts (native, managed, Electron/JS, packages) with evidence.",
-      "notes": "Install footprint 190 MB with 152 node_modules; native deps: @lydell/node-pty, @napi-rs/lzma, optional frida (its install script fetches a prebuilt from GitHub). Full use needs external tools set up by `rea setup` (Hopper, Ghidra, IDA, Cutter, jadx, lldb, mitmproxy, adb as relevant); none installed. Outbound hosts seen in source: github.com, registry.npmjs.org, pypi.org, nodejs.org, hopperapp.com, localhost. Its own DISCLAIMER bans anti-cheat circumvention and cheats; our use is our own builds and public Deadlock data only, never Valve binaries (Steam terms). Enable: `claude plugin enable rea@rea`; disable after. 2026-11-30 RE-kit review: 7.0.0 shipped 30 Nov (major: compact answers with paged evidence, lighter startup, Hex-Rays IDA MCP headless, Kuna for x86-64 PE, release diffing, more offline formats; HEAD 617374203af1). Correction 2026-11-30 (REA docs, installation.md \"Limit REA to one project\"): `npx rea-agents setup` for Claude Code registers at user scope and copies its skill to ~/.claude/skills, so never run it. Per project: `claude plugin enable rea@rea --scope local` in the project root plus env GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec, JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home and MCP_TIMEOUT=120000 in its .claude/settings.local.json (startup can exceed the 30 s default). Engines installed 2026-11-30: brew ghidra 12.2 + openjdk@25 25.0.5.1 (Ghidra 12.2 needs JDK 25+, not 21); smoke test on our own cc-built binary: `rea decompile` returned score() pseudocode, `rea doctor --provider ghidra` healthy; .NET and JS offline parsers worked on our own fixtures. ilspycmd 11.2.0.10050 (MIT, icsharpcode) is optional for C# bodies, needs the .NET 11 SDK in /usr/local/share/dotnet; not installed (partial store left to clean). Upstream main is past the tag (a8fa921, docs/tests); no newer release on npm. Ranked best hub across native, JS/Electron, .NET, Android and websites. Kit: nebi-tools references/reverse-engineering.md."
+      "notes": "Install footprint 190 MB with 152 node_modules; native deps: @lydell/node-pty, @napi-rs/lzma, optional frida (its install script fetches a prebuilt from GitHub). Full use needs external tools set up by `rea setup` (Hopper, Ghidra, IDA, Cutter, jadx, lldb, mitmproxy, adb as relevant); none installed. Outbound hosts seen in source: github.com, registry.npmjs.org, pypi.org, nodejs.org, hopperapp.com, localhost. Its own DISCLAIMER bans anti-cheat circumvention and cheats; our use is our own builds and public Deadlock data only, never Valve binaries (Steam terms). Enable: `claude plugin enable rea@rea`; disable after. 2026-11-30 RE-kit review: 7.0.0 shipped 30 Nov (major: compact answers with paged evidence, lighter startup, Hex-Rays IDA MCP headless, Kuna for x86-64 PE, release diffing, more offline formats; HEAD 617374203af1). Correction 2026-11-30 (REA docs, installation.md \"Limit REA to one project\"): `npx rea-agents setup` for Claude Code registers at user scope and copies its skill to ~/.claude/skills, so never run it. Per project: `claude plugin enable rea@rea --scope local` in the project root plus env GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec, JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home and MCP_TIMEOUT=120000 in its .claude/settings.local.json (startup can exceed the 30 s default). Engines installed 2026-11-30: brew ghidra 12.2 + openjdk@25 25.0.5.1 (Ghidra 12.2 needs JDK 25+, not 21); smoke test on our own cc-built binary: `rea decompile` returned score() pseudocode, `rea doctor --provider ghidra` healthy; .NET and JS offline parsers worked on our own fixtures. ilspycmd 11.2.0.10050 (MIT, icsharpcode) is optional for C# bodies, needs the .NET 11 SDK in /usr/local/share/dotnet; not installed (partial store left to clean). Upstream main is past the tag (a8fa921, docs/tests); no newer release on npm. Ranked best hub across native, JS/Electron, .NET, Android and websites. Kit: nebi-tools references/reverse-engineering.md. 2026-12-20: HEAD e059631d is about 6,400 commits ahead of the pin with a restructured skills tree; needs its own review before an update. Plugin stays disabled outside RE sessions."
     },
     {
       "name": "bethington/ghidra-mcp",
@@ -4872,7 +4873,7 @@
         {
           "name": "level-design",
           "path": "skills/disciplines/level-design",
-          "tree": "993ae4ca63639c208604679c6c51cefdbd823fe0",
+          "tree": "17d819e2f43e47fe8aa31abd3bf40d1cc278a8a7",
           "installed": [
             "~/.claude/skills/level-design"
           ]
@@ -4880,7 +4881,7 @@
         {
           "name": "dialogue-systems",
           "path": "skills/disciplines/dialogue-systems",
-          "tree": "8570777ebc2c7ddd5c4a785b0df5e1e1e5b29fc5",
+          "tree": "acfd5ca3093584e1d0a320f65d833904f3adc52d",
           "installed": [
             "~/.claude/skills/dialogue-systems"
           ]
@@ -4896,18 +4897,18 @@
         {
           "name": "camera-systems",
           "path": "skills/disciplines/camera-systems",
-          "tree": "2fa5e120594a3f8f3176c37068a9a87c2096780e",
+          "tree": "b2e002e3b1e15b07151e121b1bfddefa56bccb22",
           "installed": [
             "~/.claude/skills/camera-systems"
           ]
         }
       ],
-      "pin": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
+      "pin": "4a1a306d4edd3b7668012d3f5a2849246ed5be10",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add gamedev-skills/awesome-gamedev-agent-skills#<SHA> --skill level-design dialogue-systems puzzle camera-systems -g -a claude-code -y",
       "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Same upstream as the installed game-feel/game-ai set (Apache-2.0, 13.5k stars, pushed 2026-12-04). Read dialogue-systems in full and level-design's workflow: markdown plus references, no scripts or hooks. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits. 2026-12-16 (opengame-jam, lead brief): puzzle and camera-systems also INSTALLED global at the same pin 523eb36. Both read in full (SKILL.md plus one reference each): markdown only, no scripts, hooks or remote fetches. Installed as a git-archive copy of the pinned folder trees into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
       "why": "dialogue-systems: Ink vs Yarn vs a small JSON runner, a node contract, a variable store outside the UI and line IDs from day one, which map onto ElevenLabs clip files; names inkjs for the web. level-design: blockout from measured player metrics, a room/gate graph with a soft-lock check, pacing beats as data. puzzle: board model as pure apply(state, move), undo that snapshots RNG, a solver that validates every level, solvability and uniqueness checks. camera-systems: frame-rate-independent follow (1 - exp(-rate*dt)), deadzone and look-ahead, clamping the view not the centre, spring-arm collision, hard cut on teleport.",
       "use_when": "Building the voiced NPC dialogue runtime, or laying out the hub and realm levels and gating pre-quests. Also: a discrete board puzzle with solver-checked levels and exact undo (puzzle); a follow camera that lags, jitters, clips or changes with frame rate (camera-systems).",
-      "notes": "Check code is GDScript/Python for Godot: port validate_graph and the jump measurement to TypeScript. The folder name level-design is also used by a parked pluginagentmarketplace skill in ~/.agents/skills-project-packs; park this one before restoring that one. puzzle covers discrete board puzzles only (match-3, Sokoban, logic grids), not physics or two-player cooperative puzzles. Code samples in puzzle and camera-systems are GDScript, Python and Unity C#: port to TypeScript."
+      "notes": "Check code is GDScript/Python for Godot: port validate_graph and the jump measurement to TypeScript. The folder name level-design is also used by a parked pluginagentmarketplace skill in ~/.agents/skills-project-packs; park this one before restoring that one. puzzle covers discrete board puzzles only (match-3, Sokoban, logic grids), not physics or two-player cooperative puzzles. Code samples in puzzle and camera-systems are GDScript, Python and Unity C#: port to TypeScript. 2026-12-20 (MeiMei skills pass): updated to 4a1a306d (Awesome GameDev 3.0). Changed: create-game-assets, game-feel (hit-stop with one time-scale owner, multiplayer note, rollback duplicate cues), shader-programming, game-ui-ux, input-systems, level-design, dialogue-systems, camera-systems; no local SKILL.md edits existed. Backup of the old folders: ~/.agents/nebi/backups/skills-2026-12-20/. Root LICENSE copied again per localEdits."
     },
     {
       "name": "gamedev-skills/awesome-gamedev-agent-skills (save-systems, game-jam, web-game-playtest, audio-design)",
@@ -5030,12 +5031,12 @@
           ]
         }
       ],
-      "pin": "2a0bc1b03965fc70e6ae1990ccb877da4e2187fe",
+      "pin": "0b96c4747da23706eb3dcd1a305f3424417d3c10",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add elevenlabs/skills#<SHA> --skill text-to-speech -g -a claude-code -y",
       "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. Official vendor skill, MIT, 612 stars, pushed 2026-12-04; same upstream as the installed sound-effects, music and setup-api-key (those stay on 97478d1; music and sound-effects folder trees are unchanged at 2a0bc1b). Read SKILL.md: markdown plus three references, no scripts. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
       "why": "Current TTS method: eleven_v4 with inline audio tags, the model table, voice settings, request stitching, streaming and cost tracking.",
       "use_when": "Generating any voiced NPC or narrator line with ElevenLabs.",
-      "notes": "Caution: with no key set the skill tells the agent to run unpinned `npx -y @elevenlabs/cli@latest onboard init`; do not run it, the key lives in the shared tools env file. eleven_v4 has no style or speed setting and no SSML. No official voice-design or text-to-dialogue skill exists; that gap stays open. SAVED from the same repo: voice-changer (scratch performance to character voice) and voice-isolator."
+      "notes": "Caution: with no key set the skill tells the agent to run unpinned `npx -y @elevenlabs/cli@latest onboard init`; do not run it, the key lives in the shared tools env file. eleven_v4 has no style or speed setting and no SSML. No official voice-design or text-to-dialogue skill exists; that gap stays open. SAVED from the same repo: voice-changer (scratch performance to character voice) and voice-isolator. 2026-12-20: re-pinned; text-to-speech tree ad6562e4 unchanged at HEAD."
     },
     {
       "name": "meshy-dev/meshy-3d-agent (meshy-3d-generation)",
@@ -5086,12 +5087,12 @@
           ]
         }
       ],
-      "pin": "e3419a0ee8942cdd178dcb3aebee9b24e5f34a3f",
+      "pin": "d002845b98ab6c19757cab9d73f5865407baa940",
       "update": "DISABLE_TELEMETRY=1 npx skills@1.10.1 add fal-ai-community/skills#<SHA> --skill genmedia game-asset-production -g -a claude-code -y",
       "decision": "2026-12-06 (opengame-jam skills hunt, judge lane): INSTALLED global. MIT, 291 stars, pushed 2026-12-03; the same upstream is installed per-project elsewhere at ca79376. Read both SKILL.md files and genmedia/scripts/run_plan.py, which only shells out to the local `genmedia` CLI. Installed as a git-archive copy of the pinned folder tree into ~/.claude/skills (Claude Code only, Codex parked), no local edits.",
       "why": "genmedia: the operating rules for the fal CLI already on this Mac (never invent endpoint IDs, schema before custom params, pricing before a call, async and request recovery). game-asset-production: an engine-ready 2D sprite pack with measured frame geometry and acceptance checks.",
       "use_when": "Any fal call from a terminal, and the pixel realm's sprites, sheets and atlas.",
-      "notes": "genmedia/SKILL.md shows a `curl https://genmedia.sh/install | bash` line; the CLI is already installed, do not run it. game-asset-production points at fal-media (MCP) for model lookup; use genmedia instead. Nothing enforces the owner's fal budget: check `genmedia pricing` and log every call."
+      "notes": "genmedia/SKILL.md shows a `curl https://genmedia.sh/install | bash` line; the CLI is already installed, do not run it. game-asset-production points at fal-media (MCP) for model lookup; use genmedia instead. Nothing enforces the owner's fal budget: check `genmedia pricing` and log every call. 2026-12-20: re-pinned; genmedia and game-asset-production trees unchanged at HEAD (the new commit only adds distribution/hermes)."
     },
     {
       "name": "fal-ai-community/skills (jam review: 3D, video and character skills)",
@@ -5963,6 +5964,139 @@
       "update": "cd \"~/Documents/c# new/oodp-redo-plan\" && DISABLE_TELEMETRY=1 npx skills@1.10.1 add janestreet/agent_skills#<SHA> --skill socratic-tutor -a claude-code -y",
       "decision": "installed (2026-12-19), project scope: MIT, one Markdown SKILL.md, no scripts or hooks. Socratic diagnostic, 0-5 skill map, spaced review and save/resume state; fits exam drilling where the tutor must not write the solution. Folder unchanged between 7c6715c2 and the pin.",
       "use_when": "Drilling a student to mastery on a topic by questions (teach me / quiz me / drill me), with a skill map and spaced review."
+    },
+    {
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "1nird/rxz-animation-critic",
+      "repo": "1nird/rxz-animation-critic",
+      "skills": [
+        {
+          "name": "roblox-animation-critic",
+          "path": "skills/roblox-animation-critic",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-animation-critic"
+          ],
+          "tree": "6302614bc63d672e803ee5121e81e2c392acdc77"
+        }
+      ],
+      "pin": "6ba027c8bed300b12d7b079be4e148c6980e6cad",
+      "update": "cd ~/Documents/GitHub/MeiMei-Roblox && DISABLE_TELEMETRY=1 npx skills@1.10.1 add 1nird/rxz-animation-critic#<SHA> --skill roblox-animation-critic -a claude-code -y",
+      "decision": "installed, project (2026-12-20, Nebi asked for newer and better skills before the five MeiMei lanes): the review half of the installed 1nird animation pipeline. critic.py measures stiff core, foot slide, wrong-way knees, snap-back without follow-through, missing anticipation, loop seams and one-frame pops on Blender pose specs, R15 KeyframeSequence specs, .rbxmx clips, frame folders or video; exits 0 only on PASS; fix.py keeps the original if a fix scores worse. Scripts read: local only (Pillow, ffmpeg for video), no network. selftest.py: ALL CHECKS PASS on review. Custom free licence (use and modify, no resale). 2 stars, so adoption is thin; installed for the melee and hero-animation lane because nothing else gives an agent a runnable animation check.",
+      "use_when": "Checking or fixing a hero animation (melee swing, parry, dash, hit react, idle) before it goes into Studio, as a runnable pass or fail.",
+      "notes": "Works with the specs from roblox-animation (anim_render.py) and the animations-cutscenes skill. The rig here has no Humanoid; feed it KeyframeSequence or Blender specs, not Humanoid-based clips."
+    },
+    {
+      "kind": "plugin",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "Roblox/roblox-studio-agent-plugin",
+      "repo": "Roblox/roblox-studio-agent-plugin",
+      "status": "declined",
+      "pin": "57d72048b1d36da3621628dc280baa86e0c6b125",
+      "decision": "declined (2026-12-20): Roblox's official Claude Code plugin (MIT, 124 stars, pushed 2026-12-18) is one setup skill (roblox-get-started: install Studio, enable its MCP server, reconnect) plus an MCP entry that execs Studio's own StudioMCP binary. This Mac already runs the Studio MCP with its built-in skills (list_roblox_skills / get_roblox_skill), so the plugin would only add a duplicate server.",
+      "use_when": "Setting Studio up on a new machine or account where the Studio MCP is not connected yet."
+    },
+    {
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "Roblox/resources (boneheads cgs-claude-skills)",
+      "repo": "Roblox/resources",
+      "status": "saved",
+      "skills": [
+        {
+          "name": "cgs-review",
+          "path": "experiences/boneheads/cgs-claude-skills/.claude/skills/cgs-review"
+        },
+        {
+          "name": "cgs-style-pass",
+          "path": "experiences/boneheads/cgs-claude-skills/.claude/skills/cgs-style-pass"
+        },
+        {
+          "name": "cgs-structure-pass",
+          "path": "experiences/boneheads/cgs-claude-skills/.claude/skills/cgs-structure-pass"
+        }
+      ],
+      "pin": "c6a19bc11301dd3bff9727d9e7665e7112b9d5c6",
+      "decision": "saved (2026-12-20): Roblox's own Creator Game Solution pre-PR review skills (MIT, mirrored 2026-11-05) with a 625-line Luau style rulebook and a React-Lua rulebook (feature folders, render-only top component, hook naming, memoized hot paths, stories). The style and structure rules encode Roblox's house conventions, which differ from ours, so installing would push churn; the React rules are worth reading for the HUD lane, which uses React Lua 17.2.1.",
+      "use_when": "Reviewing React-Lua HUD code structure, or borrowing Roblox's own Luau review tiers (must-fix vs cleanup) for a pre-merge pass."
+    },
+    {
+      "kind": "tool",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "Roblox/roblox-api-lints",
+      "repo": "Roblox/roblox-api-lints",
+      "status": "saved",
+      "pin": "456484168ad03415ea335c1f5e3ed11c358488da",
+      "decision": "saved (2026-12-20): official lute lint rules (MIT, pushed 2026-12-12) that check Luau against the live engine API dump: unknown members and enums, deprecated APIs, wrong argument counts, read-only and NotScriptable assignments, yields where the engine forbids them, parallel-phase safety. Not a skill; adding it means adding Lute to rokit and a step to tools/dev/ci_local.sh, which belongs to a tooling session.",
+      "use_when": "Adding an engine-API check to the MeiMei CI so agent-written Luau that calls removed or misspelled engine members fails before Studio."
+    },
+    {
+      "kind": "tool",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "ValveResourceFormat (Source 2 Viewer CLI)",
+      "repo": "ValveResourceFormat/ValveResourceFormat",
+      "status": "saved",
+      "pin": "dd27253872098531831124fee9a13cf4e2396b65",
+      "decision": "saved (2026-12-20): the standard Source 2 decompiler (MIT, 2.6k stars, release 21.2 on 2026-11-26 with cli-macos-arm64.zip). Reads VPKs and decompiles vdata, models, particles, textures and sound events. No agent skill exists for it, and Deadlock's kit and item numbers already come as text from SteamDatabase/GameTracking-Deadlock, so it is only needed for models, particles or sounds.",
+      "use_when": "Extracting Deadlock models, particles (.vpcf), textures or sound events from game VPKs for reference."
+    },
+    {
+      "kind": "reference",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "SteamDatabase/GameTracking-Deadlock",
+      "repo": "SteamDatabase/GameTracking-Deadlock",
+      "status": "saved",
+      "pin": "25ad7bc303b2e3e4c617a6bb63629e1e8961d40a",
+      "decision": "saved (2026-12-20): the decompiled Deadlock game files tracked per build (94 stars, pushed 2026-12-20): abilities, heroes and items vdata as text. Already the game-file source in the MeiMei research; recorded so the kits and items lane starts here and diffs builds instead of re-mining VPKs. deadlock-api.com (api.deadlock-api.com/v1/assets/*) is the parsed JSON view of the same data.",
+      "use_when": "Reverse-engineering Deadlock kits, items or Street Brawl rules from game files, or diffing what a patch changed."
+    },
+    {
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "nonlooped/roblox-suite",
+      "repo": "nonlooped/roblox-suite",
+      "status": "declined",
+      "pin": "dd9a1daa24519385a028c28784d264f1e92bd10a",
+      "decision": "declined (2026-12-20): MIT, 51 stars, docs-grounded and current (last_reviewed 2026-12-10, Server Authority caveat to look tracks up with Animator:GetTrackByAnimationId per frame). It covers the same ground as el4cteo/roblox-skills 1.1.7, which is installed, newer and more used.",
+      "use_when": "Only if el4cteo/roblox-skills stops being maintained."
+    },
+    {
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "Billiz1122/real-world-map-builder",
+      "repo": "Billiz1122/real-world-map-builder",
+      "status": "declined",
+      "pin": "30719c5fe65fe35d8278a501b041c7440feb3979",
+      "decision": "declined (2026-12-20): MIT, 1 star, two days old. Rebuilds real places from OpenStreetMap, street photos and photogrammetry (COLMAP, OpenMVS) into Blender and FBX zones for Roblox. The MeiMei city is an original layout, so a real-place reconstruction is not what the map lane needs.",
+      "use_when": "A Roblox map that must copy a real neighbourhood from OSM and photos."
+    },
+    {
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "name": "jwd3t/Deadlock-Modding-Skill",
+      "repo": "jwd3t/Deadlock-Modding-Skill",
+      "status": "declined",
+      "pin": "4c143e1ffe3f3336713deddea30ee9cf8e6d1baa",
+      "decision": "declined (2026-12-20): MIT, 0 stars, last push 2026-10-02. A runbook for making Deadlock mods (repacking .vsnd_c, .vtex_c, VPKs); useful facts on the KV3 sound-event fields but aimed at modding the game, not extracting its rules.",
+      "use_when": "Reading Deadlock sound-event fields (volume offsets, vsnd_duration) when matching how Street Brawl mixes its sounds."
     }
   ],
   "docs": [
