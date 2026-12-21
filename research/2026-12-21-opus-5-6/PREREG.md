@@ -1,0 +1,28 @@
+# Pre-registration: Opus 5.6 and Sonnet 5.6 in this setup
+
+Written 2026-12-21, before any run below. Anthropic released both models that day and says to start at `medium` and retest effort, because a level does not mean the same amount of thinking as on 5.5.
+
+## Test 1: which effort should an Opus 5.6 lead run at?
+
+Same text in every arm (`claude-home/CLAUDE.md` at d962976), four arms: Opus 5.5 `high` (yesterday's default, the control), Opus 5.6 `medium`, `high`, `xhigh`.
+
+- Behaviour: `research/doctrine-eval`, 13 cases x 4 runs per arm, graded blind by Opus 5.6 at medium. Score: runs that pass every expectation, out of 52.
+- Real tasks: `research/prune-ablation`, 2 tasks x 3 runs per arm, probes plus blinded judge, 0 to 20.
+
+Rule. Going up from `medium`, a higher level is worth recommending only if it beats the level below by at least 5 of 52 on behaviour with p < 0.10 (one-sided permutation test, stratified by case), or by at least 2 points of median on a real task, and is not worse by those margins on the other measure. Otherwise the lower level is the recommendation. Nebi's own saved effort is his; the test only informs it.
+
+Regression watch: any case where Opus 5.6 passes at least 2 of 4 fewer runs than Opus 5.5 at the same `high` is read by hand; the wording gets fixed only if the transcripts show the doctrine's text causes it.
+
+## Test 2: which jobs can Sonnet 5.6 take?
+
+`single-loop/eval`, the ten single-agent tasks (four lookups, three reviews with a planted bug, three builds with hidden tests), 2 runs each, in the real live setup: Opus 5.6 `medium` against Sonnet 5.6 `medium`.
+
+Rule. For a job type (lookups, reviews, builds), Sonnet 5.6 becomes the default only if it passes every run Opus 5.6 passes in that type and costs at least 25% less. Otherwise the binding stays on Opus.
+
+## Test 3: does a shorter core hold on Opus 5.6?
+
+Only if the scan proposes real cuts. Current core (N) against the trimmed core (T) at the effort Test 1 picks: 13 cases x 6 runs, and the two real tasks x 3.
+
+Rule. T is adopted if it is not worse: at most 4 of 78 fewer full passes than N, no case down by 3 or more of 6, and no real-task median down by 2 or more. Otherwise N stays, and only the cuts whose cases held are reconsidered in a later test.
+
+Infrastructure failures (rate limit, crash) are rerun once and reported. Raw transcripts stay out of git.

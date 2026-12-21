@@ -13,6 +13,8 @@
 // - DOCTRINE_EVAL_DATA: where raw/, grades/, grader-cwd/, blind-key.json and report.md go
 //   (default ~/.agents/nebi/doctrine-eval). Raw transcripts never go into git.
 // - DOCTRINE_EVAL_STAGE: where each variant is staged (default <data>/stage; must not be under /tmp).
+// - EVAL_MODEL / EVAL_EFFORT: model id and effort of the run (default opus, xhigh). EVAL_STAGE_AS=<variant> reuses
+//   that variant's stage dir under another arm name, so one doctrine can run on several models or efforts.
 // The 2026-12-08 run's data is archived at ~/.agents/nebi/backups/doctrine-eval-2026-12-08.tar.gz.
 // Decision rule for a behaviour eval: research/prune-ablation/PREREG.md, "Behaviour eval".
 import fs from 'node:fs';
@@ -27,9 +29,11 @@ const REPO_MASTER = process.env.DOCTRINE_EVAL_REPO || path.resolve(CASES_DIR, '.
 const DATA = process.env.DOCTRINE_EVAL_DATA || path.join(os.homedir(), '.agents', 'nebi', 'doctrine-eval');
 const STAGE_ROOT = process.env.DOCTRINE_EVAL_STAGE || path.join(DATA, 'stage');
 const HOME = os.homedir();
+// Another account's config dir links to the same live files under its own path, so exclude both spellings.
+const CONFIG_DIRS = [...new Set([`${HOME}/.claude`, process.env.CLAUDE_CONFIG_DIR].filter(Boolean))];
 const SETTINGS = {
   disableAllHooks: true, autoMemoryEnabled: false, outputStyle: 'Nebi',
-  claudeMdExcludes: [`${HOME}/.claude/CLAUDE.md`, `${HOME}/.claude/rules/code-quality.md`, `${HOME}/.claude/rules/writing.md`],
+  claudeMdExcludes: CONFIG_DIRS.flatMap((dir) => ['CLAUDE.md', 'rules/code-quality.md', 'rules/writing.md'].map((f) => `${dir}/${f}`)),
 };
 const cases = JSON.parse(fs.readFileSync(path.join(CASES_DIR, 'cases.json'), 'utf8')).cases;
 const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
@@ -116,7 +120,7 @@ function digest(stdout) {
 }
 
 async function run(variant, reps, concurrency, only) {
-  const dir = path.join(STAGE_ROOT, variant);
+  const dir = path.join(STAGE_ROOT, process.env.EVAL_STAGE_AS || variant);
   const rawDir = path.join(DATA, 'raw', variant);
   fs.mkdirSync(rawDir, { recursive: true });
   const jobs = [];
@@ -126,7 +130,7 @@ async function run(variant, reps, concurrency, only) {
     if (fs.existsSync(file) && digest(fs.readFileSync(file, 'utf8')).subtype === 'success') return;
     const args = ['-p', c.prompt, '--output-format', 'stream-json', '--verbose', '--no-session-persistence',
       '--tools', 'Skill,Read,Glob,Grep', '--allowedTools', 'Skill,Read,Glob,Grep', '--strict-mcp-config', '--no-chrome',
-      '--setting-sources', 'project', '--settings', JSON.stringify(SETTINGS), '--model', 'opus', '--effort', process.env.EVAL_EFFORT || 'xhigh', '--max-budget-usd', '3'];
+      '--setting-sources', 'project', '--settings', JSON.stringify(SETTINGS), '--model', process.env.EVAL_MODEL || 'opus', '--effort', process.env.EVAL_EFFORT || 'xhigh', '--max-budget-usd', '3'];
     const t0 = Date.now();
     const res = await runClaude(args, dir, 420000);
     fs.writeFileSync(file, res.out);

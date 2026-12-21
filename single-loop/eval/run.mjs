@@ -3,7 +3,7 @@
 //
 //   node run.mjs --variant baseline --work <scratch dir> --earshot <clone> --te <clone>
 //                [--reps 2] [-j 3] [--deny nebi-scout,nebi-checker] [--only s1,c2]
-//                [--model claude-opus-5-5] [--timeout-min 25] [--out ../results]
+//                [--model claude-opus-5-6] [--effort <level>] [--timeout-min 25] [--out ../results]
 //   node run.mjs --regrade --variant <name> --work <scratch dir>   (re-grade stored runs)
 //
 // Each (task, rep) gets a fresh fixture (fixture.mjs) and one headless session:
@@ -39,7 +39,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PROJECTS = join(homedir(), '.claude', 'projects');
 
 function parseArgs(argv) {
-  const a = { reps: 2, j: 3, deny: [], only: null, model: 'claude-opus-5-5', timeoutMin: 25, out: resolve(HERE, '..', 'results') };
+  const a = { reps: 2, j: 3, deny: [], only: null, model: 'claude-opus-5-6', effort: null, timeoutMin: 25, out: resolve(HERE, '..', 'results') };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = () => argv[++i];
     if (k === '--variant') a.variant = v();
@@ -51,6 +51,7 @@ function parseArgs(argv) {
     else if (k === '--deny') a.deny = v().split(',').filter(Boolean);
     else if (k === '--only') a.only = new Set(v().split(','));
     else if (k === '--model') a.model = v();
+    else if (k === '--effort') a.effort = v();
     else if (k === '--timeout-min') a.timeoutMin = Number(v());
     else if (k === '--out') a.out = resolve(v());
     else throw new Error(`unknown argument ${k}`);
@@ -144,6 +145,7 @@ function runOne(a, task, rep) {
   buildFixture(cwd, task.id);
   const prompt = task.prompt.replaceAll('{EARSHOT}', a.earshot).replaceAll('{TE}', a.te);
   const args = ['-p', prompt, '--model', a.model, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'bypassPermissions'];
+  if (a.effort) args.push('--effort', a.effort);
   for (const d of a.deny) args.push('--disallowedTools', `Agent(${d})`);
   const rawPath = join(a.work, a.variant, `${name}.stream.jsonl`);
   const raw = createWriteStream(rawPath);
@@ -218,7 +220,7 @@ async function main() {
   mkdirSync(join(a.work, a.variant), { recursive: true });
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: HERE, encoding: 'utf8' }).trim();
   const version = execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim();
-  const meta = { variant: a.variant, model: a.model, deny: a.deny, reps: a.reps, tasks: tasks.map((t) => t.id), commit, claude: version, started: new Date().toISOString() };
+  const meta = { variant: a.variant, model: a.model, effort: a.effort, deny: a.deny, reps: a.reps, tasks: tasks.map((t) => t.id), commit, claude: version, started: new Date().toISOString() };
   const jobs = [];
   for (let rep = 1; rep <= a.reps; rep++) for (const t of tasks) jobs.push([t, rep]);
   let next = 0;

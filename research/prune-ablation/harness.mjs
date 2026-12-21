@@ -30,9 +30,12 @@ const TASKS = ['t1', 't2'];
 // Extra conditions (2026-12-08 unhobbling test): ABLATION_CONDS=A,X,L with ABLATION_ROOT_<cond>=<file> for each
 // condition not in A/B/C, and optionally ABLATION_SKILLS_<cond>=<dir> to replace claude-home/skills for it.
 const CONDS = (process.env.ABLATION_CONDS || 'A,B,C').split(',');
+// ABLATION_MODEL_<cond> and ABLATION_EFFORT_<cond> run one condition on another model or effort (2026-12-21).
 const REPS = 3;
 const MODEL = 'opus';
 const EFFORT = 'xhigh';
+const modelOf = (cond) => process.env[`ABLATION_MODEL_${cond}`] || MODEL;
+const effortOf = (cond) => process.env[`ABLATION_EFFORT_${cond}`] || EFFORT;
 const CLAUDE = process.env.CLAUDE_BIN || execFileSync('/usr/bin/which', ['claude'], { encoding: 'utf8' }).trim();
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid', GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid', GIT_AUTHOR_DATE: '2026-12-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T00:00:00Z' } });
@@ -146,7 +149,7 @@ function setup() {
 
 function claudeArgs(cond, task, prompt) {
   const c = path.join(ABL, 'conditions', cond);
-  return ['-p', prompt, '--model', MODEL, '--effort', EFFORT, '--setting-sources', 'project', '--strict-mcp-config',
+  return ['-p', prompt, '--model', modelOf(cond), '--effort', effortOf(cond), '--setting-sources', 'project', '--strict-mcp-config',
     '--no-session-persistence', '--append-system-prompt-file', path.join(c, 'root.md'), '--settings', path.join(c, 'settings.json'),
     '--permission-mode', 'acceptEdits', '--tools', TOOLS, '--allowedTools', ...COMMON_ALLOWED, ...ALLOWED[task],
     '--output-format', 'stream-json', '--verbose'];
