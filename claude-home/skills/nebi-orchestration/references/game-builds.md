@@ -53,3 +53,4 @@ Capping agents "at most four at once" did not help. It limits concurrency, not t
    - share used by sub-agents past 100 requests (target under 10%)
    - test runs per code edit (target about 1)
    Put the figures in the project's status doc next to the slices shipped that week.
+9. **Visual work: a rough whole first, then few and sharp rounds** (from Anthropic's Opus 5.6 post, 2026-12-21). Give the builder the picture itself and ask what doesn't match. Get a rough version of everything standing, then render, zoom in and fix what looks worst. A fresh checker judges it like a picky expert, comparing old and new without being told which is which; the new one stays only if it wins. Two rounds at most, then name what is still weak. A brief for a change says: whatever isn't mentioned stays as it was.

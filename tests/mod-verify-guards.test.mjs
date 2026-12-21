@@ -97,6 +97,26 @@ test('idle screen: no dialog, the echoed prompt and the input box are not option
   assert.equal(inputBoxText(AUTO_MODE), null, 'the dialog hides the input box');
 });
 
+// Claude Code 2.1.354 draws its buddy right of the input box: art on the rule and prompt rows, a shorter rule.
+const BUDDY = (input = '') => {
+  const rule = '─'.repeat(136);
+  return [...BANNER, '',
+    `${rule}    .----.`,
+    `${`❯ ${input}`.padEnd(138)} ( @  @ )`,
+    `${rule}   (      )`,
+    `${'  1 waiting · Nebi · ctx 21% · high · ⎇ main'.padEnd(141)}\`----´`,
+    '  ⏵⏵ bypass permissions on',
+  ].join('\n');
+};
+
+test('the buddy beside the input box is not read as text or as a missing box', () => {
+  assert.equal(inputBoxText(BUDDY()), '');
+  assert.equal(inputBoxText(BUDDY('count to 5 slowly')), 'count to 5 slowly');
+  assert.equal(readyToSubmit(BUDDY('count to 5 slowly'), 'count to 5 slowly'), true);
+  assert.equal(readyToSubmit(BUDDY(), 'count to 5 slowly'), false);
+  assert.equal(planDialog(BUDDY('count to 5 slowly')), null);
+});
+
 test('Enter is allowed only when the input box holds the typed text', () => {
   assert.equal(readyToSubmit(IDLE('count to 5 slowly'), 'count to 5 slowly'), true);
   assert.equal(readyToSubmit(IDLE(''), 'count to 5 slowly'), false);

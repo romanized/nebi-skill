@@ -50,7 +50,8 @@ export function outputDir({ out, label, runsRoot, home, cwd, repoRoots = [] }) {
 
 export const KEYS = { up: '\x1b[A', down: '\x1b[B', enter: '\r', esc: '\x1b' }
 
-const RULE = /^\s*─{10,}\s*$/
+// The buddy sprite sits right of the input box, on the rule and prompt rows too: a rule may be followed by a gap and art.
+const RULE = /^\s*─{10,}(\s{2,}\S.*|\s*)$/
 const CURSOR = /^(\s*)❯\s+(\S.*?)\s*$/
 const NUMBER = /^(?:\d+[.):]\s*)?/
 const CHOICE = new RegExp(`${NUMBER.source}(?:yes|no|not now|skip|keep|don'?t|do not|never|always|allow|deny|accept|decline|cancel|dismiss|later|remind me|continue|exit|enable|disable|set|use|switch|turn)\\b`, 'i')
@@ -135,7 +136,8 @@ export function inputBoxText(screen) {
     let end = i
     while (end + 1 < lines.length && !RULE.test(lines[end + 1])) end++
     if (end + 1 >= lines.length) continue
-    return [m[1], ...lines.slice(i + 1, end + 1)].map(l => l.trim()).join(' ').trim()
+    const width = lines[i - 1].match(/^\s*─+/)[0].length // the box ends where its rule does
+    return [m[1].slice(0, width - 2), ...lines.slice(i + 1, end + 1).map(l => l.slice(0, width))].map(l => l.trim()).join(' ').trim()
   }
   return null
 }

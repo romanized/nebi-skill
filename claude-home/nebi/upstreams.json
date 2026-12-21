@@ -6159,6 +6159,18 @@
       "decision": "installed, project (2026-12-21, Nebi named it): 67 skills, 5 installed after reading their text and scripts: Forma prop modelling, depth map from one picture, measured weapon match loop, layered effect flipbooks, Studio GUI lint and image diff. Forma (wrong-nebula/forma, GPL-3.0) built from source at 5cecae8 in ~/src/forma and linked as ~/.local/bin/forma; sample model built in 0.02 s. Depth venv in ~/.local/share/depth-method (numpy, Pillow, torch), which also runs the other scripts. Not installed: the 40 blender-* skills are an MIT adaptation of arjun988/blender-skills, mostly short checklists the EL4CTEO blender set already covers; runehide and the pet, stud and voxel skills are for a pixel or blocky look we don't use.",
       "use_when": "Building hard-surface Roblox props or guns from a reference, reading depth from one picture, drawing layered effect flipbooks, or checking Roblox UI against a reference image.",
       "notes": "Install on demand from the same pin: roblox-thumbnail-lab (Roblox Home simulator that swaps the current thumbnail for a new one in place; use at the next store icon round), roblox-cinematic-director (trailer or cutscene), blender-environment-modeling (modular kit method). Drawing new flipbooks needs PhotoCraft (brew cask photocraft, or photocraft-cli-0.24.6-macos-universal.zip from storytold/photocraft); previews and the bundled white layers work without it. Licence: free to use, no resale of the skill files."
+    },
+    {
+      "name": "wrong-nebula/sculta",
+      "repo": "wrong-nebula/sculta",
+      "kind": "tool",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "status": "saved",
+      "pin": "729f70ed2d481e4f271a4d2ef160ddcc878a7669",
+      "use_when": "Hard-surface parts that need exact sizes, holes and bevels (guns, brackets, machines, 3D prints), written as a short script instead of bpy.",
+      "decision": "saved, not installed globally (2026-12-21; named in the replies to a TikTok Nebi sent; also called Forma, npm forma-3d and sculta-3d). Rust modelling engine with a CLI, a 4-tool MCP server and its own small language. Read: README, licence, package files; the engine's source was not audited. GPL-3.0-or-later (the MIT claims online are wrong; it covers the tool, not the models it makes). First commit 2 December, one main author, 326 open issues. No sculpting, animation or look development, so it does not replace Blender. The 3.5x fewer tokens and 77x faster figures are its own; process start is not where our time goes (Blender ran 14 hours in 21 days over about 197 sessions). MeiMei already has the route through oddblock's forma-roblox-modeling skill (pinned to Forma 0.4.5): judge it there on a real gun before going wider."
     }
   ],
   "docs": [
@@ -6172,6 +6184,7 @@
       "posts": [
         "https://claude.dev/blog/building-effective-agent-automations/",
         "https://claude.dev/blog/chaos-loop-claude-docs-launch/",
+        "https://claude.dev/blog/getting-the-most-out-of-opus-5-6/",
         "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/",
         "https://claude.dev/blog/our-prs-doubled-every-45-days/",
         "https://claude.dev/blog/rethinking-claude-code-best-practices/",
