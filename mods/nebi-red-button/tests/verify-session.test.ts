@@ -20,11 +20,14 @@ describe('nebi-red-button in a verification session', () => {
         seen.writes.push(e.path)
         return { value: undefined }
       })
+      on('fs.remove', (_, e) => {
+        seen.removed.push(e.path)
+        return { value: undefined }
+      })
       on('ui.log', () => ({ value: undefined }))
       on('ui.toast', () => ({ value: undefined }))
       on('process.run', async (_, e) => {
         if (e.argv[0] === 'sleep') await clock.sleep(250)
-        if (e.argv[0] === 'rm') seen.removed.push(e.argv.join(' '))
         return { value: ok() }
       })
       on('tool.call', (_, e) => {

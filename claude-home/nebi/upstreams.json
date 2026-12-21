@@ -6104,6 +6104,61 @@
       "pin": "4c143e1ffe3f3336713deddea30ee9cf8e6d1baa",
       "decision": "declined (2026-12-20): MIT, 0 stars, last push 2026-10-02. A runbook for making Deadlock mods (repacking .vsnd_c, .vtex_c, VPKs); useful facts on the KV3 sound-event fields but aimed at modding the game, not extracting its rules.",
       "use_when": "Reading Deadlock sound-event fields (volume offsets, vsnd_duration) when matching how Street Brawl mixes its sounds."
+    },
+    {
+      "name": "ralstonraphael/oddblock-skills",
+      "repo": "ralstonraphael/oddblock-skills",
+      "kind": "skills",
+      "projects": [
+        "MeiMei-Roblox"
+      ],
+      "skills": [
+        {
+          "name": "depth-method",
+          "path": "skills/depth-method",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/depth-method"
+          ],
+          "tree": "c8468572930d2de81b7ec362398beca7bea15bc0"
+        },
+        {
+          "name": "forma-roblox-modeling",
+          "path": "skills/forma-roblox-modeling",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/forma-roblox-modeling"
+          ],
+          "tree": "852a0e031f345ab4e1956ed23f03457b373b0d92"
+        },
+        {
+          "name": "roblox-weapon-from-reference",
+          "path": "skills/roblox-weapon-from-reference",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-weapon-from-reference"
+          ],
+          "tree": "46dc67c54ef0e72dd2a940cc581194128db2ac80"
+        },
+        {
+          "name": "roblox-vfx-flipbook",
+          "path": "skills/roblox-vfx-flipbook",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-vfx-flipbook"
+          ],
+          "tree": "1e419d525bcdccfe8b71f374589dcd70261669cb"
+        },
+        {
+          "name": "roblox-studio-tools",
+          "path": "skills/roblox-studio-tools",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-studio-tools"
+          ],
+          "tree": "b4b209352760bcf4fdbcb345562bc4ac648e18e0"
+        }
+      ],
+      "pin": "1e7f3361396d77faf556c538e5a555c92401dce1",
+      "update": "cd ~/Documents/GitHub/MeiMei-Roblox && DISABLE_TELEMETRY=1 npx skills add ralstonraphael/oddblock-skills#<SHA> --skill <name> -a claude-code -y",
+      "decision": "installed, project (2026-12-21, Nebi named it): 67 skills, 5 installed after reading their text and scripts: Forma prop modelling, depth map from one picture, measured weapon match loop, layered effect flipbooks, Studio GUI lint and image diff. Forma (wrong-nebula/forma, GPL-3.0) built from source at 5cecae8 in ~/src/forma and linked as ~/.local/bin/forma; sample model built in 0.02 s. Depth venv in ~/.local/share/depth-method (numpy, Pillow, torch), which also runs the other scripts. Not installed: the 40 blender-* skills are an MIT adaptation of arjun988/blender-skills, mostly short checklists the EL4CTEO blender set already covers; runehide and the pet, stud and voxel skills are for a pixel or blocky look we don't use.",
+      "use_when": "Building hard-surface Roblox props or guns from a reference, reading depth from one picture, drawing layered effect flipbooks, or checking Roblox UI against a reference image.",
+      "notes": "Install on demand from the same pin: roblox-thumbnail-lab (Roblox Home simulator that swaps the current thumbnail for a new one in place; use at the next store icon round), roblox-cinematic-director (trailer or cutscene), blender-environment-modeling (modular kit method). Drawing new flipbooks needs PhotoCraft (brew cask photocraft, or photocraft-cli-0.24.6-macos-universal.zip from storytold/photocraft); previews and the bundled white layers work without it. Licence: free to use, no resale of the skill files."
     }
   ],
   "docs": [

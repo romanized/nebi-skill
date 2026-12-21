@@ -211,23 +211,34 @@ function engine(on: On, isPlaced = true, env: Record<string, string> = {}, files
     statuses: 0,
     writes: [] as { path: string; text: string }[],
     removed: [] as string[],
+    // Temporary files not yet renamed or removed; `isFull` breaks every write.
+    temps: new Map<string, string>(),
+    isFull: false,
   }
   on('session.start', (_, e) => ({ cwd: e.cwd }) as any)
   on('session.cwd', () => ({ value: CWD }))
   on('session.id', () => ({ value: 'sess-1' }))
   on('command.register', (_, e) => ({ value: { command: e.name } }) as any)
+  // `writes` holds what landed: a temporary file renamed into place.
   on('fs.write', (_, e) => {
-    seen.writes.push({ path: e.path, text: e.text })
+    seen.temps.set(e.path, e.text)
+    return seen.isFull ? { deny: 'ENOSPC' } : { value: undefined }
+  })
+  on('fs.rename', (_, e) => {
+    seen.writes.push({ path: e.to, text: seen.temps.get(e.from) ?? '' })
+    seen.temps.delete(e.from)
     return { value: undefined }
+  })
+  on('fs.remove', (_, e) => {
+    if (seen.temps.delete(e.path)) return { value: undefined }
+    seen.removed.push(e.path)
+    // The real call rejects on a missing file, as at a first session.start.
+    return seen.writes.length === 0 ? { deny: 'ENOENT' } : { value: undefined }
   })
   on('ui.log', () => ({ value: undefined }))
   on('process.run', async (_, e) => {
     if (e.argv[0] === 'sleep') {
       await clock.sleep(250)
-      return { value: ok() }
-    }
-    if (e.argv[0] === 'rm') {
-      seen.removed.push(e.argv.join(' '))
       return { value: ok() }
     }
     if (e.argv.join(' ') === 'git diff --stat HEAD') return { value: ok(' src/cart.ts | 12 ++++----\n 1 file changed, 8 insertions(+), 4 deletions(-)\n') }
@@ -270,7 +281,6 @@ function engine(on: On, isPlaced = true, env: Record<string, string> = {}, files
 }
 
 const bash = (command: string) => ({ tool: 'Bash', command }) as any
-const RM = `rm -f ${HOLD_FILE}`
 const FULLSCREEN = { columns: 160, rows: 48, isFullscreen: true }
 const MAIN_SCREEN = { columns: 160, rows: 48, isFullscreen: false }
 
@@ -684,12 +694,27 @@ describe('nebi-red-button', () => {
       expect(seen.opened).toBe(0)
       await band.unmount()
     })
+    test(`a hold file that cannot be written leaves nothing behind and the call still waits, on ${surface}`, async ($, on) => {
+      const { clock, seen } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+      const band = await mountBand($, MAIN_SCREEN)
+      seen.isFull = true
+      const held = $.tool.call(bash('git reset --hard HEAD~9'))
+      await clock.settle()
+      expect(seen.writes).toEqual([])
+      expect(seen.temps.size).toBe(0)
+      expect(seen.ran).toEqual([])
+      await band.press({ key: 'block' })
+      await clock.advance(250)
+      expect(await held).toMatchObject({ deny: expect.any(String) })
+      await band.unmount()
+    })
     test(`the hold file is written while it holds and removed after run, block and allow, on ${surface}`, async ($, on) => {
       const { clock, seen } = engine(on)
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, MAIN_SCREEN)
       // session.start clears a hold file a dead module left behind.
-      expect(seen.removed).toEqual([RM])
+      expect(seen.removed).toEqual([HOLD_FILE])
 
       for (const [i, key] of (['run', 'block', 'allow'] as const).entries()) {
         const held = $.tool.call(bash(`git reset --hard HEAD~${i + 1}`))
@@ -710,7 +735,7 @@ describe('nebi-red-button', () => {
         await clock.advance(250)
         expect(await held).toMatchObject(key === 'block' ? { deny: expect.any(String) } : { result: 'ran' })
         expect(seen.removed.length).toBe(i + 2)
-        expect(seen.removed[i + 1]).toBe(RM)
+        expect(seen.removed[i + 1]).toBe(HOLD_FILE)
       }
       // No yellow warning line, ever.
       expect(seen.statuses).toBe(0)
@@ -757,7 +782,7 @@ describe('nebi-red-button', () => {
       expect(await held).toEqual({ deny: CARRY_ON })
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
       expect(seen.ran).toEqual([])
-      expect(seen.removed).toEqual([RM, RM])
+      expect(seen.removed).toEqual([HOLD_FILE, HOLD_FILE])
       expect(seen.pushed.length).toBe(1)
       await band.unmount()
     })
@@ -789,7 +814,7 @@ describe('nebi-red-button', () => {
       await clock.advance(250)
       expect(await second).toMatchObject({ result: 'ran' })
       expect(seen.ran).toEqual(['git stash clear'])
-      expect(seen.removed).toEqual([RM, RM, RM])
+      expect(seen.removed).toEqual([HOLD_FILE, HOLD_FILE, HOLD_FILE])
       await band.unmount()
     })
 
@@ -837,7 +862,7 @@ describe('nebi-red-button', () => {
     await fake.tick()
     expect(await first).toBe('escape')
     expect(denial(risk, 'escape')).toBe('Nebi blocked this with Red Button (rm -rf outside /tmp). Ask before trying another route.')
-    expect(fake.removed).toEqual([RM])
+    expect(fake.removed).toEqual([HOLD_FILE])
 
     // The first answer stands: an Esc after it changes nothing (a press answers through the same path).
     const second = holdCall(fake.$, risk, new AbortController().signal)
@@ -846,7 +871,7 @@ describe('nebi-red-button', () => {
     await paneClosed(fake.$, 'person')
     await fake.tick()
     expect(await second).toBe('unloaded')
-    expect(fake.removed).toEqual([RM, RM])
+    expect(fake.removed).toEqual([HOLD_FILE, HOLD_FILE])
   })
 
   test('a dialog the engine unloads denies at once and tells Claude to carry on', async () => {
@@ -862,7 +887,7 @@ describe('nebi-red-button', () => {
       "Red Button's dialog closed before Nebi answered (git branch -D). Skip this step, carry on with the rest, and put the exact command in your ❓ line.",
     )
     expect(denial(risk, 'timeout')).toBe(CARRY_ON)
-    expect(fake.removed).toEqual([RM])
+    expect(fake.removed).toEqual([HOLD_FILE])
   })
 
   test('an interrupt ends a hold that is showing and one still queued, and cleans up', async () => {
@@ -888,7 +913,7 @@ describe('nebi-red-button', () => {
     showing.abort()
     await fake.tick()
     expect(await first).toBe('interrupted')
-    expect(fake.removed).toEqual([RM])
+    expect(fake.removed).toEqual([HOLD_FILE])
     expect(fake.pushes).toBe(1)
 
     // Nothing is left busy: the next hold shows at once.
@@ -931,8 +956,12 @@ function fakeEngine() {
     env: { get: async (name: string) => (name === 'HOME' ? '/Users/nebi' : undefined) },
     session: { id: async () => 'sess-1', cwd: async () => CWD },
     fs: {
-      write: async (path: string) => {
-        fake.writes.push(path)
+      write: async () => undefined,
+      rename: async (_from: string, to: string) => {
+        fake.writes.push(to)
+      },
+      remove: async (path: string) => {
+        fake.removed.push(path)
       },
       exists: async () => false,
       read: async () => {
@@ -942,7 +971,6 @@ function fakeEngine() {
     process: {
       run: async (argv: readonly string[]) => {
         if (argv[0] === 'sleep') await new Promise<void>(wake => sleepers.push(wake))
-        if (argv[0] === 'rm') fake.removed.push(argv.join(' '))
         return ok()
       },
     },

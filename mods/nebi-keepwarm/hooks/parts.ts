@@ -5,7 +5,9 @@ const MINUTE = 60_000
 
 /** How often the timer looks. */
 export const CHECK_MS = MINUTE
-/** Ping once the main thread's last request is this old: 10 minutes inside the 1-hour cache. */
+/** The cache lifetime a ping keeps; a 5-minute cache is left to lapse. */
+const CACHE_MS = 60 * MINUTE
+/** Ping once the cache was last renewed this long ago: 10 minutes before the 1-hour cache expires. */
 export const PING_AFTER_MS = 50 * MINUTE
 /**
  * How long after the ping time a timer may still ping. Later than that the
@@ -34,14 +36,21 @@ const IDLE_COMPACT_FLOOR = 100_000
 
 export type Plan = 'wait' | 'ping' | 'cold'
 
+/** The main thread's cache as `$.session.usage()` reports it: `promptCache`, absent before the first response. */
+export type CacheReport = { isWarm: boolean; expiresAt?: number; ttl: '5m' | '1h' }
+
 /**
  * What the timer does now. `lastCallAt` is the main thread's newest request
  * that read or wrote its cache (a real step or a ping that hit); null before
- * the first one this load.
+ * the first one this load. It decides only without a `report`, or after a ping:
+ * a hit renewed the cache whether or not the report counts forks.
  */
-export function plan(now: number, lastCallAt: number | null, pings: number, maxPings: number, pingAfterMs = PING_AFTER_MS): Plan {
-  if (lastCallAt === null) return 'wait'
-  const age = now - lastCallAt
+export function plan(now: number, lastCallAt: number | null, pings: number, maxPings: number, pingAfterMs = PING_AFTER_MS, report?: CacheReport): Plan {
+  if (report?.ttl === '5m') return 'cold'
+  const reportedAt = report?.isWarm && report.expiresAt !== undefined ? report.expiresAt - CACHE_MS : null
+  const renewedAt = report === undefined || (pings > 0 && (lastCallAt ?? 0) > (reportedAt ?? 0)) ? lastCallAt : reportedAt
+  if (renewedAt === null) return report === undefined ? 'wait' : 'cold'
+  const age = now - renewedAt
   if (age < pingAfterMs) return 'wait'
   if (age >= pingAfterMs + LATE_GRACE_MS || pings >= maxPings) return 'cold'
 
@@ -56,7 +65,7 @@ export function maxPingsFrom(raw: string | undefined): number {
   return Math.min(Math.max(value, 0), MAX_PINGS)
 }
 
-/** `NEBI_KEEPWARM_AFTER_MIN`: minutes after the last request to ping, 1 to 55; default 50. A short value is for proving a ping in a test session. */
+/** `NEBI_KEEPWARM_AFTER_MIN`: minutes into the cache's hour to ping, 1 to 55; default 50. A short value is for proving a ping in a test session. */
 export function pingAfterFrom(raw: string | undefined): number {
   const value = Number.parseInt((raw ?? '').trim(), 10)
   if (!Number.isFinite(value)) return PING_AFTER_MS
@@ -130,12 +139,4 @@ export function idleCompactionOn(settings: unknown, disableCompact: string | und
   const merged = (settings ?? {}) as { autoCompactEnabled?: unknown; idleCompaction?: unknown }
 
   return merged.autoCompactEnabled !== false && merged.idleCompaction !== false
-}
-
-/** The main thread's size as a step's usage reports it: every input token, cached or not; 0 without usage. */
-export function contextTokens(usage: unknown): number {
-  const u = (usage ?? {}) as Record<string, unknown>
-  const n = (key: string) => (typeof u[key] === 'number' && Number.isFinite(u[key]) ? (u[key] as number) : 0)
-
-  return n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens')
 }

@@ -7,13 +7,16 @@
 // ran rebuilt its cache 60 times out of 60. Claude Code's own keepalive
 // (`/v1/messages/cache_touch`) sits behind a server flag that is off here.
 //
-// So: 50 minutes (NEBI_KEEPWARM_AFTER_MIN) after the main thread's last request, one `$.model.fork`
-// replays that request with a one-line prompt. The API serves the prefix from
+// So: 10 minutes before the expiry `$.session.usage()` reports, 50 minutes
+// (NEBI_KEEPWARM_AFTER_MIN) into the cache's hour, one `$.model.fork` replays
+// the main thread's last request with a one-line prompt. The API serves the prefix from
 // the cache, which renews its hour; the fork adds nothing to the transcript.
 // At most NEBI_KEEPWARM_PINGS (default 4) pings per idle stretch, so an
 // abandoned session stops spending after about five hours; a real request
 // starts a new stretch. A late timer (the laptop slept) or a ping that finds
-// no cache gives up rather than pay for a rebuild nobody asked for.
+// no cache gives up rather than pay for a rebuild nobody asked for. A 5-minute
+// cache gets no ping at all, and an engine that reports no cache is timed from
+// the last request this load saw.
 //
 // A thread big enough for Claude Code's idle compaction (200k tokens by
 // default) is left to it: it compacts at 54 idle minutes whatever a ping does,
@@ -34,7 +37,6 @@ import {
   MIN_HIT_TOKENS,
   PING_PROMPT,
   cachedTokens,
-  contextTokens,
   idleCompactMinFrom,
   idleCompactionOn,
   keepwarmFile,
@@ -48,11 +50,10 @@ import {
 
 const NAME = 'nebi-keepwarm'
 
-// Module state: nothing is drawn, and a hot reload that clears it waits for
-// the next real request before pinging again.
+// Module state: nothing is drawn, and after a hot reload clears it the reported
+// expiry still says when to ping.
 let config: { off: boolean; maxPings: number; pingAfterMs: number; idleCompactAt: number } | null = null
 let lastCallAt: number | null = null
-let lastContext = 0
 let pings = 0
 // Output tokens answered pings spent this load: a fork leaves no transcript row to count them from.
 let pingOutput = 0
@@ -76,11 +77,10 @@ export const register: Register = on => {
     const result = yield* next(e)
     if (result.stopReason !== null) {
       lastCallAt = await $.clock.now()
-      lastContext = contextTokens(result.usage)
       pings = 0
       gaveUp = false
       ensureTimer($)
-      await writeState($, !(await leftToIdleCompaction($)))
+      await writeState($, (await nextStep($)) !== 'cold' && (await leftToIdleCompaction($)) === null)
     }
 
     return result
@@ -129,9 +129,19 @@ async function settings($: EngineInterface) {
   return config
 }
 
-/** Whether Claude Code's idle compaction takes this thread before a ping would help. */
-async function leftToIdleCompaction($: EngineInterface) {
-  return lastContext >= (await settings($)).idleCompactAt
+/** The main thread's size when Claude Code's idle compaction takes it before a ping would help, else null. */
+async function leftToIdleCompaction($: EngineInterface): Promise<number | null> {
+  const tokens = (await $.session.usage().catch(() => null))?.context.tokens ?? 0
+
+  return tokens >= (await settings($)).idleCompactAt ? tokens : null
+}
+
+/** What to do now, by the cache Claude Code reports. */
+async function nextStep($: EngineInterface) {
+  const { maxPings, pingAfterMs } = await settings($)
+  const report = (await $.session.usage().catch(() => null))?.promptCache
+
+  return plan(await $.clock.now(), lastCallAt, pings, maxPings, pingAfterMs, report)
 }
 
 function ensureTimer($: EngineInterface) {
@@ -140,8 +150,7 @@ function ensureTimer($: EngineInterface) {
 
 async function tick($: EngineInterface) {
   if (inFlight || gaveUp) return
-  const { maxPings, pingAfterMs } = await settings($)
-  const step = plan(await $.clock.now(), lastCallAt, pings, maxPings, pingAfterMs)
+  const step = await nextStep($)
   if (step === 'wait') return
   if (step === 'cold') {
     gaveUp = true
@@ -150,16 +159,18 @@ async function tick($: EngineInterface) {
     return
   }
 
-  if (await leftToIdleCompaction($)) {
+  const tokens = await leftToIdleCompaction($)
+  if (tokens !== null) {
     gaveUp = true
     await writeState($, false)
-    log($, `left to idle compaction: ${lastContext} tokens`)
+    log($, `left to idle compaction: ${tokens} tokens`)
 
     return
   }
 
   inFlight = true
   try {
+    const { maxPings } = await settings($)
     const reply = await $.model.fork({ prompt: PING_PROMPT })
     const read = cachedTokens(reply)
     if (reply.isAnswered) pingOutput += outputTokens(reply)
@@ -184,6 +195,20 @@ async function tick($: EngineInterface) {
   }
 }
 
+// Written beside the file and renamed over it, so a reader meets the old file or
+// the new one, never half of one. Readers take only names ending in .json, and
+// the random part keeps two writes in flight apart.
+async function replaceFile($: EngineInterface, path: string, text: string) {
+  const temp = `${path}.${Math.random().toString(36).slice(2, 10)}.tmp`
+  try {
+    await $.fs.write(temp, text)
+    await $.fs.rename(temp, path)
+  } catch (error) {
+    await $.fs.remove(temp).catch(() => undefined)
+    throw error
+  }
+}
+
 async function writeState($: EngineInterface, armed: boolean) {
   try {
     const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
@@ -191,7 +216,7 @@ async function writeState($: EngineInterface, armed: boolean) {
     if (home === '' || sessionId === '') return
     const { maxPings } = await settings($)
     const file = keepwarmFile(sessionId, lastCallAt, pings, maxPings, armed && maxPings > 0, await $.clock.now(), pingOutput)
-    await $.fs.write(statePath(home, sessionId), `${JSON.stringify(file, null, 2)}\n`)
+    await replaceFile($, statePath(home, sessionId), `${JSON.stringify(file, null, 2)}\n`)
   } catch {
     // The status line falls back to the transcript: a failed write is harmless.
   }

@@ -23,7 +23,12 @@ const stepKey = (agentId: string | undefined, turnId: string, index: number) => 
 
 type World = {
   writes: { path: string; text: string }[]
-  runs: (readonly string[])[]
+  removed: string[]
+  // Temporary files not yet renamed or removed; `fail` breaks a step, `slow` holds each write.
+  temps: Map<string, string>
+  tempNames: string[]
+  fail: '' | 'write' | 'rename'
+  slow: (() => Promise<void>) | null
   pushes: string[]
   banned: string[]
   last: () => Record<string, unknown>
@@ -32,7 +37,7 @@ type World = {
 // The engine beneath the plugin: a session in a git repo at /work/cnlsneakers
 // whose file system, tools and environment the test answers.
 function world(on: any, env: Record<string, string> = {}, files: Record<string, string> = {}): World {
-  const w: World = { writes: [], runs: [], pushes: [], banned: [], last: () => ({}) }
+  const w: World = { writes: [], removed: [], temps: new Map(), tempNames: [], fail: '', slow: null, pushes: [], banned: [], last: () => ({}) }
   w.last = () => JSON.parse(w.writes[w.writes.length - 1]?.text ?? '{}')
   const known = new Set([`${CWD}/.git`, ...Object.keys(files)])
   mock.env(on, { HOME, ...env })
@@ -45,13 +50,25 @@ function world(on: any, env: Record<string, string> = {}, files: Record<string, 
     if (!(e.path in files)) throw new Error(`ENOENT ${e.path}`)
     return { value: files[e.path] }
   })
-  on('fs.write', (_: any, e: any) => {
-    w.writes.push({ path: e.path, text: e.text })
+  // `writes` holds what landed: a temporary file renamed into place.
+  on('fs.write', async (_: any, e: any) => {
+    w.tempNames.push(e.path)
+    await w.slow?.()
+    w.temps.set(e.path, w.fail === 'write' ? e.text.slice(0, 20) : e.text)
+    return w.fail === 'write' ? { deny: 'ENOSPC' } : { value: undefined }
+  })
+  on('fs.rename', (_: any, e: any) => {
+    const text = w.temps.get(e.from)
+    if (text === undefined || w.fail === 'rename') return { deny: 'EBUSY' }
+    w.temps.delete(e.from)
+    w.writes.push({ path: e.to, text })
     return { value: undefined }
   })
-  on('process.run', (_: any, e: any) => {
-    w.runs.push(e.argv)
-    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  on('fs.remove', (_: any, e: any) => {
+    if (w.temps.delete(e.path)) return { value: undefined }
+    w.removed.push(e.path)
+    // The real call rejects on a missing file.
+    return w.writes.some(write => write.path === e.path) ? { value: undefined } : { deny: 'ENOENT' }
   })
   // Banned by CONTRACT.md: none of these may ever be called.
   for (const noun of ['model.fork', 'audio.speak', 'audio.play', 'ui.status', 'prompt.fill']) {
@@ -188,8 +205,13 @@ describe('nebi-beacon', () => {
         const text = world.files[e.path]
         return text === undefined ? { deny: 'ENOENT' } : { value: text }
       })
+      const temps = new Map<string, string>()
       on('fs.write', (_: any, e: any) => {
-        writes.push({ path: e.path, text: e.text })
+        temps.set(e.path, e.text)
+        return { value: undefined }
+      })
+      on('fs.rename', (_: any, e: any) => {
+        writes.push({ path: e.to, text: temps.get(e.from) ?? '' })
         return { value: undefined }
       })
       on('ui.log', () => ({ value: undefined }))
@@ -510,7 +532,7 @@ describe('nebi-beacon', () => {
 
       // A /clear removes the file and stops the heartbeat; the next turn starts both again.
       await $.session.end({ reason: 'clear', sessionId: 'sess-1' } as any)
-      expect(w.runs).toEqual([['rm', '-f', FILE]])
+      expect(w.removed).toEqual([FILE])
       const afterClear = w.writes.length
       await clock.advance(60_000)
       expect(w.writes.length).toBe(afterClear)
@@ -523,7 +545,58 @@ describe('nebi-beacon', () => {
       expect(w.writes.length).toBe(resumed + 1)
 
       await $.session.end({ reason: 'prompt_input_exit', sessionId: 'sess-1' } as any)
-      expect(w.runs).toEqual([['rm', '-f', FILE], ['rm', '-f', FILE]])
+      expect(w.removed).toEqual([FILE, FILE])
+    })
+
+    test(`a write that fails leaves the old beacon file and no temporary one on ${surface}`, async ($, on) => {
+      const clock = mock.clock(on, { now: 1_000_000 })
+      const w = world(on)
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+      const landed = w.writes.length
+      for (const fail of ['write', 'rename'] as const) {
+        w.fail = fail
+        await clock.advance(30_000)
+        expect(w.writes.length, fail).toBe(landed)
+        expect(w.temps.size, fail).toBe(0)
+        expect(w.removed, fail).toEqual([])
+      }
+      w.fail = ''
+      await clock.advance(30_000)
+      expect(w.writes.length).toBe(landed + 1)
+      expect(w.last().heartbeatAt).toBe(1_090_000)
+      await $.session.end({ reason: 'other', sessionId: 'sess-1' } as any)
+    })
+
+    test(`overlapping writes never share a temporary file, and none lands after the session ended, on ${surface}`, async ($, on) => {
+      const clock = mock.clock(on, { now: 1_000_000 })
+      const w = world(on)
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+      const landed = w.writes.length
+      // Two heartbeats, each write held for 40 s, so the second starts while the first is out.
+      w.slow = () => clock.sleep(40_000)
+      await clock.advance(60_000)
+      expect(w.writes.length).toBe(landed)
+      const [first, second] = w.tempNames.slice(-2)
+      expect(first).not.toBe(second)
+      expect(first?.startsWith(`${FILE}.`) && first.endsWith('.tmp')).toBe(true)
+      await clock.advance(10_000)
+      expect(w.writes.length).toBe(landed + 1)
+      expect(w.last().heartbeatAt).toBe(1_030_000)
+
+      // The second is still being written when the session ends.
+      await $.session.end({ reason: 'other', sessionId: 'sess-1' } as any)
+      await clock.advance(60_000)
+      expect(w.writes.length).toBe(landed + 1)
+      expect(w.temps.size).toBe(0)
+      expect(w.removed).toEqual([FILE])
+    })
+
+    test(`a session that ends before its first write still ends: a missing file is no error, on ${surface}`, async ($, on) => {
+      mock.clock(on, { now: 1_000_000 })
+      const w = world(on)
+      await $.session.end({ reason: 'other', sessionId: 'sess-1' } as any)
+      expect(w.removed).toEqual([FILE])
+      expect(w.writes).toEqual([])
     })
 
     test(`account a uses its default browser from browsers.json on ${surface}`, async ($, on) => {
@@ -698,7 +771,7 @@ describe('nebi-beacon', () => {
       await $.session.end({ reason: 'prompt_input_exit', sessionId: 'sess-1' } as any)
       expect(w.pushes).toEqual([])
       expect(w.writes).toEqual([])
-      expect(w.runs).toEqual([])
+      expect(w.removed).toEqual([])
       expect(w.banned).toEqual([])
       await ui.unmount()
     })
@@ -729,7 +802,7 @@ describe('nebi-beacon', () => {
         await $.session.end({ reason: 'clear', sessionId: 'sess-1' } as any)
         expect(await ui.findAll({ type: 'Text' })).toHaveLength(0)
         expect(w.writes).toEqual([])
-        expect(w.runs).toEqual([])
+        expect(w.removed).toEqual([])
         expect(w.pushes).toEqual([])
         await ui.unmount()
       })

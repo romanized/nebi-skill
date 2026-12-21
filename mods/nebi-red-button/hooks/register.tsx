@@ -67,7 +67,7 @@ export const register: Register = (on, options) => {
     if (!isBusy) {
       await update($, hold, () => null)
       const file = (await isVerify($)) ? null : await holdPath($).catch(() => null)
-      if (file !== null) await $.process.run(['rm', '-f', file]).catch(() => undefined)
+      if (file !== null) await $.fs.remove(file).catch(() => undefined)
     }
     await $.command.register({
       name: 'redbutton',
@@ -210,7 +210,7 @@ export async function holdCall($: EngineInterface, risk: Risk, signal: AbortSign
     return 'block' // anything unexpected refuses the call
   } finally {
     await update($, hold, held => (held?.id === id ? null : held)).catch(() => undefined)
-    if (file !== null) await $.process.run(['rm', '-f', file]).catch(() => undefined)
+    if (file !== null) await $.fs.remove(file).catch(() => undefined)
     choices.delete(id)
     heldId = null
     isBusy = false
@@ -288,6 +288,20 @@ async function accountOf($: EngineInterface, configDir: string, home: string): P
   return accountInFolder(lastPart(resolveDir(configDir, home)), accounts)
 }
 
+// Written beside the file and renamed over it, so a reader meets the old file or
+// the new one, never half of one. Readers take only names ending in .json, and
+// the random part keeps two writes in flight apart.
+async function replaceFile($: EngineInterface, path: string, text: string) {
+  const temp = `${path}.${Math.random().toString(36).slice(2, 10)}.tmp`
+  try {
+    await $.fs.write(temp, text)
+    await $.fs.rename(temp, path)
+  } catch (error) {
+    await $.fs.remove(temp).catch(() => undefined)
+    throw error
+  }
+}
+
 /** Writes the CONTRACT hold file; returns its path for the cleanup even when the write failed. */
 async function writeHoldFile($: EngineInterface, risk: Risk): Promise<string | null> {
   const file = await holdPath($).catch(() => null)
@@ -306,7 +320,7 @@ async function writeHoldFile($: EngineInterface, risk: Risk): Promise<string | n
       what: risk.what,
       heldAt: await $.clock.now(),
     }
-    await $.fs.write(file, `${JSON.stringify(body, null, 2)}\n`)
+    await replaceFile($, file, `${JSON.stringify(body, null, 2)}\n`)
   } catch (error) {
     $.ui.log(`nebi-red-button: could not write the hold file: ${String(error)}`, { to: 'debug' })
   }

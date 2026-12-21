@@ -47,7 +47,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 
 - Folder: `<HOME>/.claude/nebi/beacons/` (HOME from `$.env.get('HOME')`). Both accounts share it (`~/.claude-max2/nebi` is a symlink to `~/.claude/nebi`).
 - File: `<sessionId>.json`, `sessionId` from `await $.session.id()`. Written at `session.start`, on every state change, and at least every 30 s (heartbeat, restarted on `turn.start` after a `/clear`). Deleted on every `session.end`.
-- Written whole but not atomically: readers skip a file that does not parse and retry on the next poll. Readers accept v1 and v2.
+- Written atomically: `<file>.<random>.tmp` in the same folder, renamed over the file (the hold file too). Readers take only names ending in `.json`, and skip a file that does not parse. Readers accept v1 and v2.
 - Gone when: `writer: "mod"` and `heartbeatAt` older than 90 s; `writer: "hook"` and `updatedAt` older than 12 h.
 
 ```json
@@ -88,7 +88,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 
 ## Keepwarm files
 
-`nebi-keepwarm` writes `<HOME>/.claude/nebi/keepwarm/<sessionId>.json` (`version: 1`, `sessionId`, `warmAt`, `pings`, `maxPings`, `armed`, `updatedAt`) after every main-loop request and every ping; `statusline.mjs` only reads it. `warmAt` is the newest moment the main thread's prompt cache was read or written. Like a beacon it is written whole, not atomically. `armed` is false while the main thread is big enough for Claude Code's idle compaction (200k tokens, `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, unless `idleCompaction` or auto-compact is off) and after any main-thread compaction, until the next request: a fork is no main-thread request, so a ping cannot hold that compaction off.
+`nebi-keepwarm` writes `<HOME>/.claude/nebi/keepwarm/<sessionId>.json` (`version: 1`, `sessionId`, `warmAt`, `pings`, `maxPings`, `armed`, `updatedAt`) after every main-loop request and every ping; `statusline.mjs` only reads it. `warmAt` is the newest moment the main thread's prompt cache was read or written. Like a beacon it is written atomically. A ping goes out 10 minutes before the expiry `$.session.usage()` reports (`promptCache`), never on a 5-minute cache; without a report, 50 minutes after the last request. `armed` is false while the main thread is big enough for Claude Code's idle compaction (200k tokens, `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, unless `idleCompaction` or auto-compact is off) and after any main-thread compaction, until the next request: a fork is no main-thread request, so a ping cannot hold that compaction off.
 
 ## Shared events
 

@@ -127,6 +127,21 @@ async function beat($: EngineInterface) {
   await writeBeacon($)
 }
 
+// Written beside the file and renamed over it, so a reader meets the old file or
+// the new one, never half of one. Readers take only names ending in .json, and
+// the random part keeps two writes in flight apart.
+async function replaceFile($: EngineInterface, path: string, text: string) {
+  const temp = `${path}.${Math.random().toString(36).slice(2, 10)}.tmp`
+  try {
+    await $.fs.write(temp, text)
+    if (isEnded) await $.fs.remove(temp)
+    else await $.fs.rename(temp, path)
+  } catch (error) {
+    await $.fs.remove(temp).catch(() => undefined)
+    throw error
+  }
+}
+
 async function writeBeacon($: EngineInterface) {
   if (isEnded || (await isVerify($))) return
   try {
@@ -160,7 +175,7 @@ async function writeBeacon($: EngineInterface) {
     }
     if (isEnded) return
     ensureHeartbeat($)
-    await $.fs.write(beaconPath(home, sessionId), `${JSON.stringify(file, null, 2)}\n`)
+    await replaceFile($, beaconPath(home, sessionId), `${JSON.stringify(file, null, 2)}\n`)
   } catch (error) {
     $.ui.log(`nebi-beacon: could not write the beacon file: ${String(error)}`, { to: 'debug' })
   }
@@ -272,7 +287,7 @@ export const register: Register = on => {
     heartbeat?.cancel()
     heartbeat = null
     const home = await $.env.get('HOME').catch(() => undefined)
-    if (home && !(await isVerify($))) await $.process.run(['rm', '-f', beaconPath(home, e.sessionId)]).catch(() => undefined)
+    if (home && !(await isVerify($))) await $.fs.remove(beaconPath(home, e.sessionId)).catch(() => undefined)
     const at = await $.clock.now()
     await update($, turn, () => idleTurn(at))
     await update($, ask, () => null)
