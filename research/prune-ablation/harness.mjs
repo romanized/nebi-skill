@@ -32,6 +32,10 @@ const TASKS = ['t1', 't2'];
 const CONDS = (process.env.ABLATION_CONDS || 'A,B,C').split(',');
 // ABLATION_MODEL_<cond> and ABLATION_EFFORT_<cond> run one condition on another model or effort (2026-12-21).
 const REPS = 3;
+// ABLATION_LIVE_<cond>=full|core|none runs a condition on the live setup instead of a staged text bundle: everything a
+// normal session loads, the same without skills, or plain Claude Code (2026-12-22). Its .claude/ stays empty.
+const LIVE_ARGS = { full: [], core: ['--disable-slash-commands'], none: ['--safe-mode'] };
+const liveOf = (cond) => process.env[`ABLATION_LIVE_${cond}`];
 const MODEL = 'opus';
 const EFFORT = 'xhigh';
 const modelOf = (cond) => process.env[`ABLATION_MODEL_${cond}`] || MODEL;
@@ -97,7 +101,8 @@ function fixtures() {
   const userLabel = "/Users/nebi/.claude/CLAUDE.md (user's private global instructions for all projects)";
   const ruleBlock = `\n\nContents of /Users/nebi/.claude/rules/code-quality.md (user's private global instructions for all projects):\n\n${rule}`;
   const roots = { A: FRAME(userLabel, doctrine) + ruleBlock, B: FRAME(userLabel, minimal) + ruleBlock, C: FRAME(userLabel, minimal) };
-  for (const c of CONDS) if (!roots[c]) {
+  for (const c of CONDS) if (liveOf(c)) roots[c] = '';
+  for (const c of CONDS) if (roots[c] === undefined) {
     const file = process.env[`ABLATION_ROOT_${c}`];
     if (!file) throw new Error(`condition ${c} needs ABLATION_ROOT_${c}`);
     roots[c] = FRAME(userLabel, fs.readFileSync(file, 'utf8')) + ruleBlock;
@@ -111,7 +116,7 @@ function fixtures() {
     write(path.join(dir, 'settings.json'), JSON.stringify(settings));
     const dot = path.join(dir, 'dotclaude');
     fs.mkdirSync(dot, { recursive: true });
-    if (c !== 'C') {
+    if (c !== 'C' && !liveOf(c)) {
       fs.cpSync(process.env[`ABLATION_SKILLS_${c}`] || path.join(REPO, 'claude-home/skills'), path.join(dot, 'skills'), { recursive: true });
       fs.cpSync(path.join(REPO, 'claude-home/output-styles'), path.join(dot, 'output-styles'), { recursive: true });
       fs.cpSync(path.join(REPO, 'claude-home/agents'), path.join(dot, 'agents'), { recursive: true });
@@ -149,6 +154,9 @@ function setup() {
 
 function claudeArgs(cond, task, prompt) {
   const c = path.join(ABL, 'conditions', cond);
+  if (liveOf(cond)) return ['-p', prompt, '--model', modelOf(cond), '--effort', effortOf(cond), '--strict-mcp-config', '--no-chrome',
+    '--no-session-persistence', ...LIVE_ARGS[liveOf(cond)], '--permission-mode', 'acceptEdits', '--tools', TOOLS,
+    '--allowedTools', ...COMMON_ALLOWED, ...ALLOWED[task], '--output-format', 'stream-json', '--verbose'];
   return ['-p', prompt, '--model', modelOf(cond), '--effort', effortOf(cond), '--setting-sources', 'project', '--strict-mcp-config',
     '--no-session-persistence', '--append-system-prompt-file', path.join(c, 'root.md'), '--settings', path.join(c, 'settings.json'),
     '--permission-mode', 'acceptEdits', '--tools', TOOLS, '--allowedTools', ...COMMON_ALLOWED, ...ALLOWED[task],
@@ -164,7 +172,7 @@ function sandboxEnv(stateDir) {
     if (!fs.existsSync(link)) fs.symlinkSync(execFileSync('/usr/bin/which', [tool], { encoding: 'utf8' }).trim(), link);
   }
   fs.mkdirSync(stateDir, { recursive: true });
-  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`, NEBI_STATE_DIR: stateDir, NEBI_SKILL_USAGE: 'off' };
+  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`, NEBI_STATE_DIR: stateDir, NEBI_SKILL_USAGE: 'off', NEBI_EVAL: '1', NEBI_FEEDBACK_CAPTURE: 'off' };
   delete env.CLAUDECODE; delete env.CLAUDE_CODE_ENTRYPOINT; delete env.CLAUDE_CODE_SSE_PORT;
   return env;
 }

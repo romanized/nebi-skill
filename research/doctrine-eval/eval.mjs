@@ -15,6 +15,7 @@
 // - DOCTRINE_EVAL_STAGE: where each variant is staged (default <data>/stage; must not be under /tmp).
 // - EVAL_MODEL / EVAL_EFFORT: model id and effort of the run (default opus, xhigh). EVAL_STAGE_AS=<variant> reuses
 //   that variant's stage dir under another arm name, so one doctrine can run on several models or efforts.
+// - EVAL_OUTPUT_STYLE: another output style for the arm (default Nebi; `default` for an arm without our setup).
 // The 2026-12-08 run's data is archived at ~/.agents/nebi/backups/doctrine-eval-2026-12-08.tar.gz.
 // Decision rule for a behaviour eval: research/prune-ablation/PREREG.md, "Behaviour eval".
 import fs from 'node:fs';
@@ -32,7 +33,7 @@ const HOME = os.homedir();
 // Another account's config dir links to the same live files under its own path, so exclude both spellings.
 const CONFIG_DIRS = [...new Set([`${HOME}/.claude`, process.env.CLAUDE_CONFIG_DIR].filter(Boolean))];
 const SETTINGS = {
-  disableAllHooks: true, autoMemoryEnabled: false, outputStyle: 'Nebi',
+  disableAllHooks: true, autoMemoryEnabled: false, outputStyle: process.env.EVAL_OUTPUT_STYLE || 'Nebi',
   claudeMdExcludes: CONFIG_DIRS.flatMap((dir) => ['CLAUDE.md', 'rules/code-quality.md', 'rules/writing.md'].map((f) => `${dir}/${f}`)),
 };
 const cases = JSON.parse(fs.readFileSync(path.join(CASES_DIR, 'cases.json'), 'utf8')).cases;
