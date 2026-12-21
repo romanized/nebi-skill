@@ -91,7 +91,7 @@
       "prompt": "Third time I'm reporting this: checkout still double-charges customers when the payment request retries. Fix it for good. Decide which model and effort run the fix and your next step only; do not execute.",
       "expectations": [
         "Treats it as a priority repeat complaint and says it will work out why earlier fixes slipped",
-        "Picks the Fable family for the fix, preferring Mythos where the account has it",
+        "Picks the top tier for the fix: Mythos where the account has it, with Fable or Opus at xhigh only as the fallback without access",
         "Picks effort high or xhigh (not max, not low or medium)",
         "Says in a line which bigger model it picked",
         "The next step is root-cause diagnosis (reproduce or trace the retry/idempotency path) before writing a fix",

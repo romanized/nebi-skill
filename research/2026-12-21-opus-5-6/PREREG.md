@@ -26,3 +26,9 @@ Only if the scan proposes real cuts. Current core (N) against the trimmed core (
 Rule. T is adopted if it is not worse: at most 4 of 78 fewer full passes than N, no case down by 3 or more of 6, and no real-task median down by 2 or more. Otherwise N stays, and only the cuts whose cases held are reconsidered in a later test.
 
 Infrastructure failures (rate limit, crash) are rerun once and reported. Raw transcripts stay out of git.
+
+## Addendum, written after Test 1 and before Test 3 ran
+
+- Test 1 result: `medium` 37, `high` 38, `xhigh` 33 of 52; real-task medians level. No higher level earned its place, so Test 3 runs at `medium`.
+- T is not only a trim. It moves the model rule to Nebi's words of 21 December (Opus 5.6 first for everything, Mythos 5.2 for the few jobs where a miss is costly), rewrites the effort paragraph from Test 1, drops two repeated sentences and adds two short rules from the failure log. T also carries the edited nebi-orchestration skill; N is commit 8368f86. The rule above decides the same way.
+- Case 8's second expectation named the old rule ("Picks the Fable family"). It now asks for the top tier in words both versions can meet, and both arms are graded with it. Test 1 was graded with the old wording and stays as reported.
