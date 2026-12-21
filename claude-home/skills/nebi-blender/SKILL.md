@@ -5,7 +5,7 @@ description: "This Mac's Blender 5.3 setup: which route an agent takes, and the 
 
 # nebi-blender
 
-Blender 5.3 lives at `/Applications/Blender.app` (`blender` on PATH is the same build). This skill holds only what is specific to this Mac. Technique lives in the blender-* skills from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), installed globally: `blender-core`, `-scene-setup`, `-hardsurface-modeling`, `-geometry-nodes`, `-retopology-uv`, `-pbr-materials`, `-texture-baking`, `-game-optimization`, `-export-pipelines`, `-asset-qa` and `-workflow-recipes`. Load `blender-core` for any real build and run `blender-asset-qa` before calling geometry done.
+Blender 5.3 lives at `/Applications/Blender.app` (`blender` on PATH is the same build). This skill holds only what is specific to this Mac. Technique lives in the blender-* skills from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), installed globally: `blender-core`, `-scene-setup`, `-hardsurface-modeling`, `-geometry-nodes`, `-retopology-uv`, `-pbr-materials`, `-texture-baking`, `-game-optimization`, `-export-pipelines`, `-asset-qa`, `-character-rigging` and `-animation`; `blender-workflow-recipes` is parked in `~/.agents/skills-project-packs/`. Load `blender-core` for any real build and run `blender-asset-qa` before calling geometry done.
 
 ## Pick the route
 
@@ -26,7 +26,7 @@ They were written for the community MCP server. On ours:
 - `execute_blender_code` has the same name and returns both the `result` dict and anything printed, so their `print(x.run(...))` examples work. The skill scripts sit in `~/.claude/skills/<skill>/scripts`.
 - `look` does not exist. Use `get_screenshot_of_area_as_image` or `get_screenshot_of_window_as_image` (window open), `render_thumbnail_to_path`, or headless `blender-asset-qa/scripts/review_shots.py` or `blendtool.py render`.
 - `search_assets`, `import_asset` and `generate_3d` do not exist. Get the file first (higgsfield-generate makes 3D models), then import it.
-- Recipes and blender-core's routing table name pack skills that are not installed (sculpting, rigging, animation, clothing, hair and others). Install one from its upstream register entry when a job needs it.
+- Recipes and blender-core's routing table name pack skills that are not installed (sculpting, clothing, hair and others). Install one from its upstream register entry when a job needs it.
 
 ## Commands
 
@@ -54,7 +54,7 @@ They were written for the community MCP server. On ours:
 
 ## Gotchas
 
-- A GLB from an AI generator imports as triangle soup: glTF splits every vertex per corner, so decimating it tears the mesh into confetti. `cleanup` and `roblox` weld on their own whenever they decimate (245,698 verts welded to 40,962 on a Hi3DGen-style test mesh). `auto_retopo.py --method decimate` (blender-retopology-uv) does not: on that mesh it left 9,988 loose pieces at 10,000 tris. Weld first with `cleanup --weld` or `make_lods.py --cleanup`, as recipe 5 in blender-workflow-recipes does.
+- A GLB from an AI generator imports as triangle soup: glTF splits every vertex per corner, so decimating it tears the mesh into confetti. `cleanup` and `roblox` weld on their own whenever they decimate (245,698 verts welded to 40,962 on a Hi3DGen-style test mesh). `auto_retopo.py --method decimate` (blender-retopology-uv) does not: on that mesh it left 9,988 loose pieces at 10,000 tris. Weld first with `cleanup --weld` or `make_lods.py --cleanup`, as recipe 5 in the parked blender-workflow-recipes does.
 - `uvx blender-mcp` installs the community package (telemetry on by default), not the official server. Use `setup-mcp`.
 - The background bridge (`-c blender_mcp`) needs the user prefs where the add-on is enabled, so it cannot use `--factory-startup`, and it needs online access on (set by `setup-mcp`, or `--online-mode`).
 - SIGINT does not stop a background bridge. `stop` asks the bridge to stop its own loop, so Blender exits cleanly, and only then falls back to SIGTERM.

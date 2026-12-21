@@ -182,7 +182,6 @@ const NON_SKILL_FILES = [
   // deploy stamp (written here, read by session start in the nebi-skill repo) and the
   // failure-log class lint (session start in nebi-skill names recurring classes) and the
   // read-only stale-memory lint.
-  'nebi/effort-trial.mjs',
   'nebi/deploy-stamp.mjs',
   'nebi/failure-lint.mjs',
   'nebi/media-models.mjs',
@@ -702,7 +701,7 @@ function mergeHookEvent(eventGroups, relPath, freshGroup, targetDir = TARGET_DIR
  * Pass a matcher to scope tool events (PreToolUse/PostToolUse); omit it to
  * fire on every tool.
  */
-function buildNodeHookGroup(relPath, timeout, matcher, targetDir = TARGET_DIR, gate = null) {
+function buildNodeHookGroup(relPath, timeout, matcher, targetDir = TARGET_DIR, gate = null, { async = false } = {}) {
   const script = path.join(targetDir, native(relPath));
   const group = {
     hooks: [
@@ -710,6 +709,7 @@ function buildNodeHookGroup(relPath, timeout, matcher, targetDir = TARGET_DIR, g
         type: 'command',
         command: gate ? gatedNodeCommand(script, gate) : nodeCommand(script),
         timeout,
+        ...(async ? { async: true } : {}),
       },
     ],
   };
@@ -794,11 +794,12 @@ function mergeHooks(existingHooks) {
     buildNodeHookGroup('hooks/workflow-lint.mjs', 5, 'Workflow'),
   );
   // Ledger only cares about commands and file writes — matcher keeps the
-  // per-call overhead off read-only tools.
+  // per-call overhead off read-only tools. It prints nothing and its one reader runs at Stop, a whole
+  // model reply later, so it runs async: every Bash call used to wait about 60 ms for it (2026-12-21).
   hooks.PostToolUse = mergeHookEvent(
     hooks.PostToolUse,
     'hooks/tool-ledger.mjs',
-    buildNodeHookGroup('hooks/tool-ledger.mjs', 10, 'Bash|Edit|Write|MultiEdit'),
+    buildNodeHookGroup('hooks/tool-ledger.mjs', 10, 'Bash|Edit|Write|MultiEdit', TARGET_DIR, null, { async: true }),
   );
   hooks.PostToolUse = mergeHookEvent(
     hooks.PostToolUse,
@@ -814,7 +815,7 @@ function mergeHooks(existingHooks) {
   hooks.PostToolUseFailure = mergeHookEvent(
     hooks.PostToolUseFailure,
     'hooks/tool-ledger.mjs',
-    buildNodeHookGroup('hooks/tool-ledger.mjs', 10, 'Bash|Edit|Write|MultiEdit'),
+    buildNodeHookGroup('hooks/tool-ledger.mjs', 10, 'Bash|Edit|Write|MultiEdit', TARGET_DIR, null, { async: true }),
   );
   // The compaction guard runs only at a compaction: PreCompact asks the summary to keep the
   // transcript's facts, SessionStart on `compact` puts them back after it.
@@ -1229,44 +1230,6 @@ const HARNESS_CORES = [
   { label: 'codex-home/AGENTS.md', file: path.join(CODEX_SOURCE_DIR, 'AGENTS.md'), parked: CODEX_PARKED },
 ];
 
-/** The dated "as of **YYYY-MM-DD**" from a bindings table; null if absent. */
-function bindingsDate(file) {
-  try {
-    const raw = fs.readFileSync(file, 'utf8');
-    return raw.match(/as of\s+\*{0,2}(\d{4}-\d{2}-\d{2})\*{0,2}/i)?.[1] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Harness bindings differ by model, but their review dates move together.
- * Report-only, never fails the deploy.
- */
-function reportBindingsParity() {
-  const parked = HARNESS_CORES.filter((core) => core.parked);
-  const cores = HARNESS_CORES.filter((core) => !core.parked)
-    .map((core) => ({ ...core, date: bindingsDate(core.file) }));
-
-  console.log('');
-  for (const core of parked) {
-    console.log(`Bindings parity: ${core.label} is parked — its "as of" date stays stale until Codex is back.`);
-  }
-  if (cores.some((core) => !core.date)) {
-    console.log('Bindings parity: an "as of" date is missing from at least one harness core.');
-    for (const core of cores) console.log(`  ${core.label.padEnd(40)} ${core.date ?? '(missing)'}`);
-    return;
-  }
-  const dates = new Set(cores.map((core) => core.date));
-  if (dates.size === 1) {
-    console.log(`Bindings parity: all active harness cores dated ${cores[0].date}, in sync.`);
-  } else {
-    console.log('WARNING: split-brain bindings dates across harness cores');
-    for (const core of cores) console.log(`  ${core.label.padEnd(40)} as of ${core.date}`);
-    console.log('  Refresh both tables and dates in one edit.');
-  }
-}
-
 /**
  * Section ids of one core's "## " headings, normalized to the leading section
  * number ("0", "3b", "10") so wording variants across harnesses don't read as
@@ -1539,9 +1502,8 @@ function main() {
 
   console.log('Project/task context lives in ~/.agents/nebi/projects/. Legacy current-work.md is preserved, not seeded or updated.');
 
-  // --- 1c. Skill-listing measurements + bindings parity --------------------
+  // --- 1c. Skill-listing measurements + core sections --------------------
   reportSkillListingMeasurements();
-  reportBindingsParity();
   reportCoreSectionParity();
 
   // --- 2. Merge settings.json ---------------------------------------------

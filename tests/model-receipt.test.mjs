@@ -225,6 +225,8 @@ test('sameModel maps aliases to families and leaves unknown asks without an expe
   assert.equal(sameModel('claude-mythos-5-2', 'claude-mythos-5-2'), true);
   assert.equal(sameModel('claude-mythos-5-2', 'claude-opus-5-5'), false);
   assert.equal(sameModel('claude-opus-5-5[1m]', 'claude-opus-5-5'), true);
+  assert.equal(sameModel('claude-opus-5', 'claude-opus-5-6'), false);
+  assert.equal(sameModel('claude-haiku-4-5', 'claude-haiku-4-5-20251001'), true);
   assert.equal(sameModel('inherit', 'claude-opus-5-5'), null);
   assert.equal(sameModel(undefined, 'claude-opus-5-5'), null);
   assert.deepEqual(scriptExpectation("agent('x', { model: 'fable' }); agent('y', {})", 'opus'), ['fable', 'opus']);

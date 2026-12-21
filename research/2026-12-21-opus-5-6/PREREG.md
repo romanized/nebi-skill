@@ -39,3 +39,10 @@ Infrastructure failures (rate limit, crash) are rerun once and reported. Raw tra
 - Cause, read in the transcripts: T sends the second opinion to Mythos through headless `claude -p`, and five of six answers never said the model is passed on that call. T had also dropped the sentence that defines the Working status.
 - T2 puts the exact call (`claude -p --model <id> --effort <level>`) in the Mythos rule and restores that sentence. Nothing else changes.
 - Rerun: T2 on all 13 cases x 6, graded blind by the same grader, against the N runs of the same evening. Same rule. This is the second try on the same cases, so a pass near the limit counts as weak evidence. If T2 fails too, N's text stays and only the model names and Nebi's order (Opus first, Mythos sometimes) go in.
+
+## Addendum 3, after the rerun
+
+- T2 result: 51 of 78 against N's 57. No case fell by 3, but the total is 6 fewer and the limit is 4, so T2 fails too and N's text stays, as addendum 2 says.
+- What ships in the core is N with the model names, Nebi's order (Opus 5.6 first, Mythos 5.2 for the few jobs that can't go wrong) and the exact Mythos call. Not shipped: the new effort paragraph, the shorter Mythos paragraph, the two rules from the failure log and the cut sentences.
+- The edited nebi-orchestration files do ship: they correct facts, and the case that loads them (11) passed 6 of 6 in every arm.
+- Check before shipping, not a gate for adoption: the four cases about models (3, 8, 11, 13) x 6 on the shipped text. A case that falls by 3 or more against N is read and fixed first.

@@ -4,10 +4,13 @@
 // was chained behind ci_local with ";" (or ran in the command that only read its output), and
 // on 2026-12-04 a commit claimed 591/591 after `tests | grep`, where grep's exit code hid one failure.
 // It fires only when ONE command holds a test or CI runner and, later, a git merge, git push or
-// gh pr merge (deny) or a git commit (a note, never a deny) that runs whatever the runner said:
+// gh pr merge (deny) or a git commit (a note) that runs whatever the runner said:
 // joined by ";", a new line, "&" or "||", or behind a runner piped into tail/grep with no pipefail.
+// A commit is denied in one shape: `tests | tail -1 && git commit`. The "&&" says the author meant to
+// gate it, the pipe undoes that, and the note let false "Verified:" lines through (2026-12-17, -20, -21).
 // `check && git push`, a plain `npm test | tail`, `cd x; git merge` and `git fetch; git merge` pass,
-// and so does anything that reads the status itself ($?, PIPESTATUS, `|| exit`, `set -e`, `if check; then`).
+// and so does anything that reads the status itself ($?, PIPESTATUS, `|| exit`, `set -e`, `if check; then`,
+// `| grep -q "0 failed"`). Printing the status (`echo "exit $?"`) reads nothing: no step depends on it.
 // Only a pipe straight after the check masks it; a pipe further on (`check && git diff | tail && git push`)
 // and the `;` inside a group the gated path enters (`check && { git commit; git push; }`) do not.
 // When a `{ … }` or `( … )` group is in the command, an ungated git step gets a note, never a deny.
@@ -26,6 +29,10 @@ const SCRIPT = /\.(sh|bash|zsh|[cm]?js|ts|py|luau?)$/;
 // (`npm ci` itself is an install, not a check).
 const TEST_SCRIPT = /^(test|t)$|^test[:._-]/;
 const RUN_SCRIPT = /^(test|ci|verify)([:._-]|$)/;
+// Options whose value is the next word, so `npm --prefix app test` is read as `npm test`.
+const VALUE_OPTION = /^(--prefix|-w|--workspace|--filter|-F|-C|--dir|--cwd)$/;
+const UV_VALUE_OPTION = /^(-p|--python|--with|--with-requirements|--with-editable|--project|--directory|--group|--extra|--package|--env-file)$/;
+const STATUS = /\$\?|PIPESTATUS|pipestatus/;
 
 const short = (words) => {
   const text = words.join(' ');
@@ -40,7 +47,17 @@ const body = (words) => {
 /** { reads } when this command runs a test or CI runner (reads: false) or only reads the CI result (reads: true); null otherwise. */
 function checkIn(words) {
   let { name, args } = invocation(body(words));
-  const plain = () => args.filter((a) => !a.startsWith('-'));
+  const manager = name;
+  const takesValue = (option = '') => {
+    if (manager === 'uv') return UV_VALUE_OPTION.test(option);
+    // pnpm's -w is --workspace-root and stands alone; npm's -w names a workspace.
+    return PACKAGE_MANAGERS.has(manager) && VALUE_OPTION.test(option) && !(manager === 'pnpm' && option === '-w');
+  };
+  const plain = () => args.filter((a, at) => !a.startsWith('-') && !takesValue(args[at - 1]));
+  if (name === 'uv' && plain()[0] === 'run') {
+    const tool = plain()[1] ?? '';
+    [name, ...args] = [baseName(tool), ...args.slice(args.lastIndexOf(tool) + 1)];
+  }
   if (name === 'npx' || name === 'bunx') [name, ...args] = [baseName(plain()[0] ?? ''), ...args.slice(args.indexOf(plain()[0]) + 1)];
   if (PACKAGE_MANAGERS.has(name)) {
     const [first = '', second = ''] = plain();
@@ -51,6 +68,7 @@ function checkIn(words) {
   if (TEST_BINARIES.has(name) || /ci_local/.test(name)) return { reads: false };
   if (TEST_SUBCOMMAND.has(name)) return plain()[0] === 'test' ? { reads: false } : null;
   if (name === 'make') return plain().some((a) => /^(test|check|ci)$/.test(a)) ? { reads: false } : null;
+  if (name === 'lune') return plain()[0] === 'run' && /(^|\/)(tests?|ci)(\/|\.luau?$|$)/.test(plain()[1] ?? '') ? { reads: false } : null;
   if (name === 'claude') return plain()[0] === 'plugin' && plain()[1] === 'test' ? { reads: false } : null;
   if (/^python3?$/.test(name) && args[0] === '-m') return /^(pytest|unittest)$/.test(args[1] ?? '') ? { reads: false } : null;
   if (name === 'node' && args.includes('--test')) return { reads: false };
@@ -109,9 +127,17 @@ const isSet = (words, option) => {
   return option === 'e' ? args.some((a) => /^-[a-z]*e[a-z]*$/.test(a)) || text.includes('errexit') : text.includes(option);
 };
 
+/** `check | grep -q " 0 failed"` gates on what the check printed, so the pipe is the gate. */
+const isQuietGrep = (words) => {
+  const { name, args } = invocation(body(words));
+  return /^(grep|rg)$/.test(name) && args.some((a) => /^-[A-Za-z]*q[A-Za-z]*$/.test(a) || a === '--quiet');
+};
+
 /**
  * How the step at `to` is left ungated by the check at `from`, or null when the check's exit gates it.
  * Returns { why, gated }: one sentence on the cause and the same line written so the check does gate.
+ * `defeated` marks a step the author did join with "&&", where only the pipe undoes the gate and nothing
+ * after it looks at the output (`npm test | tee log && grep -q "fail 0" log && git commit`).
  */
 function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit, levels }) {
   const step = short(body(cmds[to]));
@@ -125,7 +151,7 @@ function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit, 
   let last = from;
   while (last + 1 < to && /^\|/.test(cmds[last + 1].sep) && cmds[last + 1].sep !== '||') last++;
   // A reader's pipe is the test itself (`cat ci_local.log | grep -q PASS && git merge`).
-  const isMasked = !reads && last > from && !hasPipefail;
+  const isMasked = !reads && last > from && !hasPipefail && !isQuietGrep(cmds[last]);
   const pipeline = cmds.slice(from, last + 1).map((words) => short(body(words))).join(' | ');
   const pipedInto = short(cmds[last]);
   if (cmds[last].end === '&') {
@@ -157,6 +183,7 @@ function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit, 
     return {
       why: `"${check}" is piped into "${pipedInto}", and without pipefail the pipe's exit code is that last command's, not the check's.`,
       gated: `set -o pipefail; ${pipeline} && ${step}`,
+      defeated: !broken && !between.some(isQuietGrep),
     };
   }
   if (!broken) return null;
@@ -175,14 +202,25 @@ function gap(cmds, from, to, { check, reads, isHidden, hasPipefail, hasErrexit, 
   };
 }
 
+/** The options in `bash -eo pipefail -c '…'`, written as the `set` line the script would start with. */
+const shellOptions = (name, args) => {
+  if (!SHELLS.has(name)) return '';
+  const before = args.slice(0, args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a)) + 1);
+  const errexit = before.some((a) => /^-[A-Za-z]*e[A-Za-z]*$/.test(a)) ? 'set -e; ' : '';
+  return (before.includes('pipefail') ? 'set -o pipefail; ' : '') + errexit;
+};
+
 /**
  * A check whose result does not gate a later git step in the same shell command.
- * Returns { deny: text } for git merge, git push and gh pr merge, { advise: text } for git commit, or null.
+ * Returns { deny: text } for git merge, git push, gh pr merge and a commit whose "&&" gate a pipe undoes,
+ * { advise: text } for any other ungated commit, or null.
  */
 export function chainedCheck(command, depth = 0) {
-  // Anything that reads the status itself is the author gating by hand.
-  if (/\$\?|PIPESTATUS|pipestatus/.test(command)) return null;
   const all = scan(command).cmds;
+  // Anything that reads the status itself is the author gating by hand, saving it to a file included;
+  // printing it, or naming it in a commit message, is not.
+  const onlyShows = (words) => /^(echo|printf|git|gh)$/.test(invocation(body(words)).name) && words.writes.length === 0;
+  if (all.some((words) => !onlyShows(words) && words.some((w) => STATUS.test(w)))) return null;
   const cmds = all.filter((words) => !words.nested);
   const flags = { hasPipefail: all.some((words) => isSet(words, 'pipefail')), hasErrexit: all.some((words) => isSet(words, 'e')) };
   const levels = depths(cmds);
@@ -209,10 +247,13 @@ export function chainedCheck(command, depth = 0) {
           + `Read the check's real result before you trust the git step. If it did run ungated, gate it next time: \`${found.gated}\`.`;
         continue;
       }
-      if (!step.isCommit) {
+      if (!step.isCommit || (found.defeated && !hasGroup)) {
+        const history = step.isCommit
+          ? 'This is how commits came to claim passing tests that had failed (2026-12-17, 2026-12-20, 2026-12-21).'
+          : 'This is how main moved while CI was red (2026-12-01, 2026-12-04).';
         return {
           deny: `Blocked: "${step.label}" would run here whatever the check says: ${found.why} `
-            + `This is how main moved while CI was red (2026-12-01, 2026-12-04). Gate it: \`${found.gated}\`. `
+            + `${history} Gate it: \`${found.gated}\`. `
             + `Or run the check alone, read its result, then run the git step.`,
         };
       }
@@ -225,7 +266,7 @@ export function chainedCheck(command, depth = 0) {
   for (const words of depth < MAX_DEPTH ? all : []) {
     const { name, args } = invocation(words);
     const inner = INTERPRETERS.has(name) ? null : innerScript(name, args);
-    const found = inner === null ? null : chainedCheck(inner, depth + 1);
+    const found = inner === null ? null : chainedCheck(shellOptions(name, args) + inner, depth + 1);
     if (found?.deny) return found;
     note ??= found?.advise ?? null;
   }

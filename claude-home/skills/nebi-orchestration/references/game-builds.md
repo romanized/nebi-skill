@@ -44,12 +44,9 @@ Capping agents "at most four at once" did not help. It limits concurrency, not t
    - S2 builds systems headless.
    - S3 builds the look (Blender, art, VFX data) headless.
    - S4 takes UI and flow, and pauses whenever the load is high.
-7. **Model and effort: the lead decides for each dispatch from the work in front of it.** There is no blanket level for a project or a fleet, so no "xhigh everywhere". Every brief names its model and effort with a few words why. A guide for games:
-   - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. Nebi notices xhigh over high on builders, so when a builder's call is close, pick xhigh.
-   - `high` for a well-specified slice with a focused check it can run.
-   - `medium` for content and data wiring; `low` for mechanical passes.
+7. **Model and effort: the lead decides for each dispatch**, from [models and effort](models-and-effort.md), and every brief says why in a few words. For games:
+   - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. On Opus 5.5 Nebi noticed `xhigh` over `high` on builders, so when such a call is close, pick `xhigh`; nobody has compared the two on 5.6 game builds yet.
    - Checkers run at `high`, one per milestone, not one per wave.
-   - Models follow the core: Opus by default, the Fable family (Mythos where the account has it) for what keeps failing, Sonnet for a quick look whose answer can be checked.
 8. **Measure weekly.** Run `python3 ~/.claude/skills/nebi-tools/tools/session-stats/session_stats.py <repo> --since <date>`. Watch four numbers:
    - usage per week
    - share of usage in sub-agents (target under 50%)

@@ -47,6 +47,10 @@ function main() {
   // The settings matcher already filters, but don't trust it blindly.
   if (!LEDGER_TOOLS.has(tool)) return;
 
+  // A command that only started in the background proves nothing yet: leave the last result standing.
+  if (tool === 'Bash' && input.hook_event_name === 'PostToolUse'
+    && (input.tool_input?.run_in_background === true || input.tool_response?.backgroundTaskId)) return;
+
   const entry = { ts: new Date().toISOString(), tool, ok: toolOk(input.tool_response, input.hook_event_name, tool) };
   mkdirSync(LEDGER_DIR, { recursive: true });
   appendFileSync(

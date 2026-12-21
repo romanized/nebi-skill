@@ -185,7 +185,7 @@ export function lintLine(src) {
   ].filter(Boolean).join(' and ');
   return `Workflow lint: of ${calls.length} agent() call${calls.length === 1 ? '' : 's'}, ${missing}. ` +
     'Without agentType a workflow agent starts at about 75k tokens of context (nebi-builder 47k, nebi-scout and nebi-checker 6-7k); ' +
-    'without effort it inherits the session level. Advisory only: add agentType and effort to each call\'s options when you next edit the script.';
+    'without effort it takes the session level, or its own model\'s default when that model differs. Advisory only: add agentType and effort to each call\'s options when you next edit the script.';
 }
 
 function main() {

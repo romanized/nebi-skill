@@ -44,11 +44,11 @@ test('catalog describes the chrome-devtools MCP as the agent-Chrome registration
 test('catalog reverse-engineering row matches the reverse-engineering kit', () => {
   const row = installed.split('\n').find((line) => line.includes('REA plugin'));
   assert.ok(row, 'REA row missing from the installed table');
-  assert.match(row, /REA plugin 7\.0\.0/);
-  assert.match(row, /rea-games 1\.2\.0/);
+  assert.match(row, /REA plugin 7\.1\.0/);
+  assert.match(row, /rea-games 1\.2\.1/);
   assert.match(row, /--scope local/);
   assert.match(row, /JDK 25/);
-  assert.doesNotMatch(row, /6\.10\.1|rea-games 1\.1\.0|needs Ghidra \+ JDK 21/);
+  assert.doesNotMatch(row, /7\.0\.0|rea-games 1\.2\.0|needs Ghidra \+ JDK 21/);
 });
 
 test('the parked codex-browser master carries a parked banner and no stale session-start claim', () => {
@@ -109,8 +109,11 @@ test('CLAUDE.md states one Fable/Mythos permission rule, yields to the credit as
   const mythos = core.split('\n').find((line) => line.startsWith('Mythos over Fable:'));
   assert.ok(mythos);
   assert.match(mythos, /ask-first rule above still wins on an account that bills usage credits/, 'standing permission must yield to the ask-first credit rule');
+  assert.match(mythos, /never a swarm of Mythos agents/);
+  assert.match(mythos, /`claude -p --model <id> --effort <level>`/, 'the core shows the call: without it five of six answers left the model out (2026-12-21)');
   assert.match(mythos, /nebi-orchestration has the id/);
-  assert.match(read(BINDINGS), /claude-mythos-<version>/);
+  assert.match(read(BINDINGS), /claude-mythos-\d/);
+  assert.match(read(BINDINGS), /--strict-mcp-config/, 'the access probe must not load every connector');
 });
 
 test('.gitignore keeps the parked Codex skill copy out of commits but not the tracked hooks dir', () => {
@@ -130,7 +133,7 @@ function agentFrontmatter(name) {
 test('the lean agents carry the guarantees the bindings reference relies on: read-only scout and checker skip CLAUDE.md, all three stop at a turn cap', () => {
   const bindings = read(BINDINGS);
   assert.match(bindings, /Scout and checker skip CLAUDE\.md/);
-  assert.match(bindings, /The lean agents also stop at a turn cap/);
+  assert.match(bindings, /The lean agents stop at a turn cap/);
   for (const name of ['nebi-scout', 'nebi-checker']) {
     const fm = agentFrontmatter(name);
     assert.equal(fm.omitClaudeMd, 'true', `${name} must skip CLAUDE.md`);

@@ -26,8 +26,8 @@ A Mono Unity game ships C# IL: REA's .NET path lists types, members and constant
 
 ## State on this Mac (2026-11-30)
 
-- REA plugin `rea@rea` 7.0.0 (marketplace pinned to tag commit fc6867c), user scope, **disabled** in the shared settings, so it reaches every account (default, max2, team, team2) through the symlinked `plugins` dir and `settings.json`.
-- `rea-games@rea-games` 1.2.0 (0131fac, upstream HEAD), enabled for every account the same way.
+- REA plugin `rea@rea` 7.1.0 (marketplace pinned to commit 57fb885), user scope, **disabled** in the shared settings, so it reaches every account through the symlinked `plugins` dir and `settings.json`.
+- `rea-games@rea-games` 1.2.1 (3f7cfba), enabled for every account the same way.
 - Ghidra 12.2 (`brew install ghidra`, which pulls openjdk@25 25.0.5.1). Ghidra 12.2 needs JDK 25 or newer, so JDK 21 does not work. Java is keg-only: nothing is on the system `java` path.
 - .NET: Homebrew dotnet@9 is on PATH; a .NET 11 SDK sits in `/usr/local/share/dotnet`. ilspycmd 11.2 needs that .NET 11 SDK (dotnet 9 rejects its package format). Not installed yet: a first try with dotnet 9 left a broken `~/.dotnet/tools/.store/ilspycmd`. Install: `rm -r ~/.dotnet/tools/.store/ilspycmd; /usr/local/share/dotnet/dotnet tool install -g ilspycmd --version 11.2.0.10050`, run as `DOTNET_ROOT=/usr/local/share/dotnet ~/.dotnet/tools/ilspycmd`.
 
@@ -49,7 +49,7 @@ Then add the engine paths to the same `.claude/settings.local.json` (REA does no
 }
 ```
 
-Restart the session; `claude mcp list` in that folder shows `plugin:rea:rea ... Connected`. The server can take longer than Claude's default 30 s to start inside a session; a timeout is cached for 15 minutes, hence `MCP_TIMEOUT` (tested when exported in the shell; set in `env` it should apply the same way, but that route is unproven). Undo with `claude plugin disable rea@rea --scope local`. Readiness check from a shell: `node ~/.claude/plugins/cache/rea/rea/7.0.0/scripts/rea.mjs doctor --provider ghidra --json` with the two variables exported.
+Restart the session; `claude mcp list` in that folder shows `plugin:rea:rea ... Connected`. The server can take longer than Claude's default 30 s to start inside a session; a timeout is cached for 15 minutes, hence `MCP_TIMEOUT` (tested when exported in the shell; set in `env` it should apply the same way, but that route is unproven). Undo with `claude plugin disable rea@rea --scope local`. Readiness check from a shell: `node ~/.claude/plugins/cache/rea/rea/7.1.0/scripts/rea.mjs doctor --provider ghidra --json` with the two variables exported.
 
 Do not run `npx rea-agents setup` for Claude Code: it registers the server at user scope (`~/.claude.json` or `$CLAUDE_CONFIG_DIR/.claude.json`) and copies its skill into the shared `~/.claude/skills`, so every project and every account would load it. REA's own docs give `claude mcp add --scope local rea -- <node> <rea>/scripts/rea.mjs mcp` as the one-project route; the plugin route above does the same and adds the skill.
 
@@ -86,8 +86,8 @@ REA's 484k stars are hype (10.8k to 93k in five days after viral posts), not a q
 
 ## How the installed pieces work
 
-- **REA** (7.0.0): one skill `reverse-engineer-anything` plus the `rea` MCP server. It routes by target and answers as Evidence (seen, inferred, unknown) with an address or file per claim. Without Ghidra and Java it still reads JS, Electron and .NET but cannot decompile native code. 7.0.0 adds compact answers with paged evidence, lighter startup, headless Hex-Rays IDA MCP, Kuna for x86-64 PE, Ghidra signatures and types, diffing two release folders, and more offline formats (macOS installers, .deb, VS Code extensions, console ROMs, firmware).
-- **rea-games** (1.2.0): make the original deterministic (fake clock, seeded RNG saved as a tape), record cases of inputs and state, write a GAME.md spec (constants, step order, formulas, quirks), build the port as pure logic, then `rea-games verify` compares frame by frame. Break the port three ways on purpose and confirm verify catches each. Its verify loop needs a scriptable original; for anything else it supplies only the spec format, from footage, docs and public data dumps.
+- **REA** (7.1.0): one skill `reverse-engineer-anything` plus the `rea` MCP server. It routes by target and answers as Evidence (seen, inferred, unknown) with an address or file per claim. Without Ghidra and Java it still reads JS, Electron and .NET but cannot decompile native code. 7.0.0 adds compact answers with paged evidence, lighter startup, headless Hex-Rays IDA MCP, Kuna for x86-64 PE, Ghidra signatures and types, diffing two release folders, and more offline formats (macOS installers, .deb, VS Code extensions, console ROMs, firmware).
+- **rea-games** (1.2.1): make the original deterministic (fake clock, seeded RNG saved as a tape), record cases of inputs and state, write a GAME.md spec (constants, step order, formulas, quirks), build the port as pure logic, then `rea-games verify` compares frame by frame. Break the port three ways on purpose and confirm verify catches each. Its verify loop needs a scriptable original; for anything else it supplies only the spec format, from footage, docs and public data dumps.
 - **reverse-api-engineer**: see its catalog row and the gotcha in SKILL.md (`--headless` for public data; the user's real Chrome needs their yes).
 
 ## Evidence

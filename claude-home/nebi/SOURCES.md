@@ -559,3 +559,17 @@ Nebi sent the 16 Dec post and asked what it means for how we work, mostly with t
 - **`nebi/show.mjs`:** puts one sign-in page in front, waits for it and closes it; run again it brings back a minimised window.
 - **Links without a route** now use the Chrome profile Nebi used last, not whichever Chrome is running.
 - **Credits:** Antigravity's two weekly limits through Google's documented `agy usage --json`. Reading the app's internal server was rejected: Google's Antigravity terms forbid using its login in other tools, and CodexBar 0.87 dropped that route for the same reason. Rows now carry `service`, `label` and `atReset`. Railway, Parallel, Exa, ElevenLabs pay-as-you-go and Runway's bought credits are for agents only, as Nebi asked.
+
+## 2026-12-21 Opus 5.6 and Sonnet 5.6 (Nebi: "just adjust it")
+
+- **Nebi, 21 Dec:** "Most of the time we're going to always prioritize Opus 5.6 and maybe sometimes Mythos 5.2." The core and `models-and-effort.md` now say Opus 5.6 first, hours-long tasks included; Mythos 5.2 for the few jobs that can't go wrong; Sonnet 5.6 for quick looks and when usage is low.
+- **Tests (`research/2026-12-21-opus-5-6/`, rules written first):** `medium` is enough on Opus 5.6 (37 of 52 behaviour runs, `high` 38, `xhigh` 33, Opus 5.5 at `high` 30). Sonnet 5.6 passed the same 20 of 20 small fleet jobs at half the cost. A rewritten core lost to the current one twice (47 and 51 of 78 against 57), so only the model rule changed.
+- **Effort on 5.6:** Claude Code saves it per model (`modelSettings`), a level saved for 5.5 does not carry over, and a top-level `effortLevel` is ignored. Nebi's own setting was left alone.
+- **Auto-compact stays at 400k:** Claude Code's own `auto` is about the same, and replaying 795 past compactions put 400k at or near the cheapest. That is a cost simulation; quality was not measured.
+- **Commit guard (`check-chain.mjs`):** knows `lune run tests`, `uv run pytest` and options that take a value, and now blocks `check | tail && git commit`. The earlier note let commits claim passing tests that had failed on 12-17, 12-20 and 12-21. Replayed on 5,284 git commands from the last week: 131 would be newly blocked, and no pipefail, PIPESTATUS or `grep -q` gate was among them. A fresh Opus 5.6 review found six defects in the first version; each is fixed with a test.
+- **Hooks:** the command ledger writes in the background and no longer logs a background start as a pass; the model receipt compares full ids, so 5 and 5.6 are not mixed up.
+- **Mythos access checks:** `--tools ""` without `--strict-mcp-config` loads every connector tool (about 450k tokens, over $7 at list price for one word). The dispatch notes now say so.
+- **`effort-trial.mjs` removed:** the trial closed on 18 December.
+- **Code Mode:** a mod that hooks tool calls no longer blocks it (since 2.1.327). The docs still list Remote Control as unavailable with it, while the 2.1.339 changelog adds it. Not switched on.
+- **Tools updated:** ffmpeg-skill 4.40.43, humanizer 5.0.2, security-and-hardening, next-bundle-optimizer, meshy-3d-generation, reverse-api-engineer 0.18.0, six opengame skills, mistral-vibe 3.2.7, rembg, mlx-audio, the Higgsfield CLI and 17 Homebrew formulas. Backups: `~/.agents/nebi/backups/update-2026-12-21/`.
+- **Held, reasons in the register:** find-skills (it would ask before every install), better-typography, pixijs, motion and the chrome-devtools skills. Also npm 12 and TypeScript 7, both major versions.

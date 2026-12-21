@@ -327,6 +327,15 @@ test('a merge or push chained behind an unread check is denied, with the gated f
     ['out=$(npm test 2>&1 | tail -3); echo "$out"; git push', /"npm test" runs inside \$\( … \)/],
     ['cd web && pnpm vitest run; git push', /joined to "pnpm vitest run" by ";"/],
     ['npm test && git commit -m x; git push', /joined to "npm test" by ";"/],
+    // 2026-12-20, 2026-12-21: MeiMei's runner, which the guard did not know.
+    ['lune run tests -- heroes/ 2>&1 | tail -1 && git push', /"lune run tests -- heroes\/" is piped into "tail -1"/],
+    // Printing the status gates nothing.
+    ['npm test | tail -3; echo "exit $?"; git push', /"npm test" is piped into "tail -3"/],
+    // The runner behind an option that takes a value.
+    ['npm --prefix app test | tail -3 && git push', /is piped into "tail -3"/],
+    ['pnpm --filter web test; git push', /by ";"/],
+    ['uv run pytest -q; git push', /joined to "uv run pytest -q" by ";"/],
+    ['uv run --with pytest-xdist pytest -q | tail -1 && git push', /is piped into "tail -1"/],
   ]) {
     const h = reasonOf(command);
     assert.equal(h.permissionDecision, 'deny', command);
@@ -337,11 +346,36 @@ test('a merge or push chained behind an unread check is denied, with the gated f
   assert.match(reasonOf('npm test 2>&1 | tail -5 && git push').permissionDecisionReason, /Gate it: `set -o pipefail; npm test \| tail -5 && git push`/);
 });
 
-test('a commit in that shape gets a note: never a deny, never an allow (g4-13)', () => {
+test('a commit whose "&&" gate a pipe undoes is denied: the note let false "Verified:" lines through', () => {
   for (const command of [
     // 2026-12-04: a commit after a test command whose grep exited 0 with 1 of 591 failing.
-    'node --test tests/ 2>&1 | grep -c "^ok"; git commit -am "all green"',
     'npm test 2>&1 | grep -E "Test Files|Tests " && git add -A && git commit -m "591/591"',
+    // 2026-12-21: "Verified: 170/170" while the run said 169 passed, 1 failed.
+    'lune run tests -- heroes/ | tail -1 && git commit -m "Verified: 170/170"',
+    // A commit message that names the status is not a read of it.
+    'npm test | tail -1 && git commit -m "fix $? handling"',
+  ]) {
+    const h = reasonOf(command);
+    assert.equal(h.permissionDecision, 'deny', command);
+    assert.match(h.permissionDecisionReason, /claim passing tests that had failed/, command);
+    assert.match(h.permissionDecisionReason, /Gate it: `set -o pipefail; /, command);
+  }
+});
+
+test('package-manager and uv options that take a value do not hide the runner or invent one', () => {
+  // pnpm's -w stands alone (--workspace-root); npm's -w names a workspace.
+  for (const command of ['pnpm -w test; git push', 'pnpm -w run ci; git push', 'npm -w app test; git push',
+    'uv run -p 3.12 pytest; git push', 'uv run --env-file .env pytest; git push', 'uv run --package core pytest; git push']) {
+    assert.equal(reasonOf(command).permissionDecision, 'deny', command);
+  }
+});
+
+test('any other ungated commit gets a note: never a deny, never an allow (g4-13)', () => {
+  for (const command of [
+    // The grep of the saved log is a gate of its own, so the pipe alone is no reason to block.
+    'npm test 2>&1 | tee /tmp/t.log && grep -q "fail 0" /tmp/t.log && git commit -m x',
+    'node --test tests/ 2>&1 | grep -c "^ok"; git commit -am "all green"',
+    '(npm test | tail -1) && git commit -m x',
     'node scripts/verify.mjs; git commit -m x',
   ]) {
     const h = reasonOf(command);
@@ -370,7 +404,17 @@ test('gated checks, plain reads and git steps with no check never fire', () => {
     'set -o pipefail; npm test | tail -5 && git push',
     'set -e; npm test; git push',
     'npm test || exit 1; git push',
+    'npm test | grep -q " 0 failed" && git commit -m x && git push',
+    'set -o pipefail; lune run tests | tail -1 && git commit -m x',
+    'lune run tools/balance | tail -5 && git commit -m x',
+    'npm test > /tmp/t.log 2>&1; [ $? -eq 0 ] && git push',
     'npm test; rc=$?; [ $rc -eq 0 ] && git push',
+    'npm test > /tmp/t.log 2>&1; echo $? > /tmp/rc; [ "$(cat /tmp/rc)" = 0 ] && git push',
+    "bash -eo pipefail -c 'npm test | tail -1 && git commit -m x'",
+    "bash -ec 'npm test; git push'",
+    'pnpm -w add -D vitest | tail -3 && git commit -m x',
+    'npm -w test run build; git push',
+    'uv run --with pytest python gen.py; git push',
     'if npm test; then git push; fi',
     'npm ci; git push',
     'npm run lint; git push',

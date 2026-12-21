@@ -48,6 +48,18 @@ function assertCleanExit(result) {
   assert.equal(result.stdout, '', 'the ledger hook never prints');
 }
 
+test('a command that only started in the background leaves the previous result standing', () => {
+  const home = path.join(fixtureRoot, 'background');
+  const bash = { session_id: 's', hook_event_name: 'PostToolUse', tool_name: 'Bash' };
+  assertCleanExit(runLedger(home, { ...bash, tool_name: 'Edit', tool_response: {} }));
+  // Asked for in the background, and moved there by Claude Code at the timeout.
+  assertCleanExit(runLedger(home, { ...bash, tool_input: { command: 'npm test', run_in_background: true }, tool_response: { backgroundTaskId: 'b1' } }));
+  assertCleanExit(runLedger(home, { ...bash, tool_input: { command: 'npm test' }, tool_response: { stdout: '', interrupted: false, backgroundTaskId: 'b2' } }));
+  assert.deepEqual(readEntries(ledgerPath(home, 's')).map((entry) => entry.tool), ['Edit']);
+  assertCleanExit(runLedger(home, { ...bash, tool_input: { command: 'npm test' }, tool_response: { stdout: 'ok', interrupted: false } }));
+  assert.deepEqual(readEntries(ledgerPath(home, 's')).map((entry) => [entry.tool, entry.ok]), [['Edit', true], ['Bash', true]]);
+});
+
 test('unmatched, missing or non-string tool_name writes nothing and still exits 0', () => {
   const home = path.join(fixtureRoot, 'gate');
   const unmatched = [

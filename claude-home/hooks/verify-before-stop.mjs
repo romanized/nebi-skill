@@ -334,7 +334,8 @@ async function main() {
         'the NEED YOU band above their prompt shows it, but this reply ends on ' +
         `${status ?? 'no status line'}. Two signals leave them unsure what to answer. End with ❓ Need you ` +
         'instead: restate the open question in a line or two above the status line (what it is, your ' +
-        'pick), and mention work still running in the body, not in a second status line.',
+        'pick), and mention work still running in the body, not in a second status line. If the user already ' +
+        'answered it (in a ! command, for example), say so in one line and keep your own status.',
     );
     return;
   }
@@ -406,7 +407,7 @@ async function main() {
         'known-successful Bash result after the latest tracked edit. It cannot see Read-tool ' +
         'read-backs, judge whether a command was relevant, or track shell-side writes. If proof for ' +
         'this change is still missing, run the command that observes the changed behaviour and read ' +
-        'its output before claiming done; if the proof was a read-back or an earlier relevant check, ' +
+        'its output before claiming done; if the proof was a read-back, a finished background command or an earlier relevant check, ' +
         'name it instead of running another command.',
     );
   }

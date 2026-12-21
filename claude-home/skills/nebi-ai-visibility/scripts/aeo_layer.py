@@ -5,7 +5,7 @@ per-prompt stability, competitor discovery and flat JSON exports. Standard libra
 It reads and writes the OpenAEO folder layout (aeo/brand.json, aeo/prompts.md, aeo/answers*/<engine>/<id>.md,
 aeo/results*.json) and never edits upstream files. Score each sample with upstream score_answers.py first.
 
-  aeo_layer.py collect AEO --samples 3 [--locale NL] [--model sonnet] [--jobs 4] [--ids p01,p02] [--dry-run]
+  aeo_layer.py collect AEO --samples 3 [--locale NL] [--model <full id>] [--jobs 4] [--ids p01,p02] [--dry-run]
   aeo_layer.py stability AEO          -> AEO/stability.json
   aeo_layer.py discover AEO [--min 2] -> AEO/discovered.json
   aeo_layer.py export AEO [--date D]  -> AEO/export.jsonl (one row per answer x tracked brand)
@@ -211,7 +211,8 @@ def main():
     c.add_argument("folder")
     c.add_argument("--samples", type=int, default=3)
     c.add_argument("--locale", help="country code; adds a one-line 'I live in ...' note to every prompt")
-    c.add_argument("--model", default="sonnet")
+    # A full id, not an alias: the alias moved to a new model on 2026-12-21, which breaks a series without a word.
+    c.add_argument("--model", default="claude-sonnet-5-6")
     c.add_argument("--jobs", type=int, default=4)
     c.add_argument("--ids", help="comma-separated prompt ids (default: every discovery prompt)")
     c.add_argument("--force", action="store_true", help="re-ask prompts that already have an answer file")

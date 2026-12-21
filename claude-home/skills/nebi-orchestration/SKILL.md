@@ -8,7 +8,7 @@ description: "Read this before splitting work across sub-agents, not after. How 
 
 The active harness's core override always wins, including any model, mode, or method Nebi named. Carry an explicit model choice through the dispatch tool when the harness exposes that control.
 
-Before picking a model or effort for a dispatch, read [models and effort](references/models-and-effort.md): the bindings, how to dispatch the top tier, per-dispatch effort and what each agent costs. Ultracode is this playbook run at `xhigh`: size the work, use the lean agents with per-dispatch effort, and load `workflow-authoring` before writing a workflow script.
+Before picking a model or effort for a dispatch, read [models and effort](references/models-and-effort.md): the bindings, how to dispatch the top tier, per-dispatch effort and what each agent costs. Ultracode is this playbook at `xhigh` (only starting with `--effort ultracode` sets that level; switched on inside a session it keeps the session's own, so say so when that is lower): size the work, use the lean agents with per-dispatch effort, and load `workflow-authoring` before writing a workflow script.
 
 ## Choose from dependencies and collision risk
 
@@ -30,9 +30,9 @@ When a fleet processes untrusted inbound content at scale (scraped sites, suppor
 
 For a game build (Roblox, web or native), read [game builds](references/game-builds.md) first: brief by playable slice, focused tests while editing, a total agent budget per session, and Nebi playing after every slice.
 
-Starting sizes, for the lead to adjust: 1 agent for a simple bounded question, 2-4 lanes for a comparison or a few disjoint pieces, 3-5 for a peer team, 10+ only with explicitly divided responsibilities. Every added lane multiplies token cost and coordination. An agent costs something before it starts: the default agent re-reads its whole preamble (tool definitions, skill and connector listings) on every turn. Use the lean agents from [models and effort](references/models-and-effort.md): `nebi-builder` with files, the shell, the web and skills, and the read-only `nebi-scout` and `nebi-checker`, and keep the default agent for lanes that need a browser, a connector or their own sub-agents.
+Starting sizes, for the lead to adjust: 1 agent for a simple bounded question, 2-4 lanes for a comparison or a few disjoint pieces, 3-5 for a peer team, 10+ only with explicitly divided responsibilities. Every added lane multiplies token cost and coordination. Use the lean agents from [models and effort](references/models-and-effort.md), and the default agent only for lanes that need a browser, a connector or their own sub-agents.
 
-Use only available slots, models, and tools. Queue ready lanes in waves when capacity is smaller than the work map; do not invent a dispatch control or silently substitute a requested model. Mixed work can use staged waves. Re-evaluate readiness and collisions between waves instead of forcing one mode across the whole task.
+Use only available models and tools; do not invent a dispatch control or silently substitute a requested model. Claude Code starts lanes past its limit (64 at once on most machines) as others finish, so don't hold ready ones back by hand. Mixed work can use staged waves. Re-evaluate readiness and collisions between waves instead of forcing one mode across the whole task.
 
 ## State the route decision
 

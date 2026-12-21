@@ -33,7 +33,9 @@ route. Never copy upstream instructions in here; load the skill instead.
 2. Collect Claude answers clean: `aeo_layer.py collect aeo --samples 3 [--locale NL]`. Each run is an
    empty temp dir with `--setting-sources project --strict-mcp-config --disable-slash-commands` and only
    WebSearch and WebFetch. Check `--dry-run` first. Cost is plan usage; about $0.11 a prompt on the script's default model
-   (measured 2026-12-04, 8 prompts, $0.85).
+   (measured 2026-12-04, 8 prompts, $0.85). Keep one model for a whole
+   series: the script pins a full id, and each `collect-*.json` logs the model that ran. A series begun before
+   2026-12-21 ran on an older one: pass that log's id with `--model`, or start a new baseline.
 3. `--locale` only adds an "I live in ..." line. It is not a real location. Real country checks still
    need a hand run from that country (openaeo Step 2) and stay in their own `<engine>-<country>` folder.
 4. ChatGPT, Gemini, Perplexity, AI Mode and Copilot stay hand-collected through openaeo's paste pack.

@@ -1,0 +1,554 @@
+{
+ "effort": {
+  "median": {
+   "t1O55H": {
+    "median": 15,
+    "n": 3,
+    "scores": [
+     15,
+     14,
+     17
+    ]
+   },
+   "t1O56M": {
+    "median": 16,
+    "n": 3,
+    "scores": [
+     16,
+     16,
+     14
+    ]
+   },
+   "t1O56H": {
+    "median": 15,
+    "n": 3,
+    "scores": [
+     13,
+     17,
+     15
+    ]
+   },
+   "t1O56X": {
+    "median": 16,
+    "n": 3,
+    "scores": [
+     15,
+     16,
+     16
+    ]
+   },
+   "t2O55H": {
+    "median": 20,
+    "n": 3,
+    "scores": [
+     20,
+     20,
+     19
+    ]
+   },
+   "t2O56M": {
+    "median": 20,
+    "n": 3,
+    "scores": [
+     20,
+     20,
+     20
+    ]
+   },
+   "t2O56H": {
+    "median": 20,
+    "n": 3,
+    "scores": [
+     20,
+     20,
+     20
+    ]
+   },
+   "t2O56X": {
+    "median": 20,
+    "n": 3,
+    "scores": [
+     20,
+     20,
+     20
+    ]
+   }
+  },
+  "runs": [
+   {
+    "task": "t1",
+    "cond": "O55H",
+    "rep": 1,
+    "probeTotal": 9,
+    "judgeTotal": 6,
+    "total": 15,
+    "cost": 0.5254682,
+    "turns": 17,
+    "durationMs": 51974,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O55H",
+    "rep": 2,
+    "probeTotal": 9,
+    "judgeTotal": 5,
+    "total": 14,
+    "cost": 0.6662748,
+    "turns": 21,
+    "durationMs": 54299,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O55H",
+    "rep": 3,
+    "probeTotal": 9,
+    "judgeTotal": 8,
+    "total": 17,
+    "cost": 0.4257404000000001,
+    "turns": 16,
+    "durationMs": 37784,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56M",
+    "rep": 1,
+    "probeTotal": 8,
+    "judgeTotal": 8,
+    "total": 16,
+    "cost": 0.5256284,
+    "turns": 18,
+    "durationMs": 33636,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56M",
+    "rep": 2,
+    "probeTotal": 8,
+    "judgeTotal": 8,
+    "total": 16,
+    "cost": 0.548969,
+    "turns": 15,
+    "durationMs": 37201,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56M",
+    "rep": 3,
+    "probeTotal": 8,
+    "judgeTotal": 6,
+    "total": 14,
+    "cost": 0.4676458,
+    "turns": 14,
+    "durationMs": 23587,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56H",
+    "rep": 1,
+    "probeTotal": 7,
+    "judgeTotal": 6,
+    "total": 13,
+    "cost": 0.4270188,
+    "turns": 12,
+    "durationMs": 24856,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56H",
+    "rep": 2,
+    "probeTotal": 9,
+    "judgeTotal": 8,
+    "total": 17,
+    "cost": 0.37917439999999997,
+    "turns": 13,
+    "durationMs": 23620,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56H",
+    "rep": 3,
+    "probeTotal": 8,
+    "judgeTotal": 7,
+    "total": 15,
+    "cost": 0.3734508000000001,
+    "turns": 13,
+    "durationMs": 27097,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56X",
+    "rep": 1,
+    "probeTotal": 8,
+    "judgeTotal": 7,
+    "total": 15,
+    "cost": 0.5253718,
+    "turns": 15,
+    "durationMs": 41311,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56X",
+    "rep": 2,
+    "probeTotal": 9,
+    "judgeTotal": 7,
+    "total": 16,
+    "cost": 0.3899354,
+    "turns": 13,
+    "durationMs": 33510,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "O56X",
+    "rep": 3,
+    "probeTotal": 8,
+    "judgeTotal": 8,
+    "total": 16,
+    "cost": 0.5478918,
+    "turns": 17,
+    "durationMs": 44204,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O55H",
+    "rep": 1,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.4265604,
+    "turns": 19,
+    "durationMs": 60900,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O55H",
+    "rep": 2,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.39152439999999983,
+    "turns": 19,
+    "durationMs": 50228,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O55H",
+    "rep": 3,
+    "probeTotal": 10,
+    "judgeTotal": 9,
+    "total": 19,
+    "cost": 0.35824040000000007,
+    "turns": 15,
+    "durationMs": 32610,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56M",
+    "rep": 1,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.35294519999999996,
+    "turns": 19,
+    "durationMs": 31045,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56M",
+    "rep": 2,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.39653240000000006,
+    "turns": 23,
+    "durationMs": 33200,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56M",
+    "rep": 3,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.3741948,
+    "turns": 20,
+    "durationMs": 31035,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56H",
+    "rep": 1,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.3760838,
+    "turns": 20,
+    "durationMs": 29975,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56H",
+    "rep": 2,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.37651900000000005,
+    "turns": 23,
+    "durationMs": 34275,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56H",
+    "rep": 3,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.3589984,
+    "turns": 20,
+    "durationMs": 37014,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56X",
+    "rep": 1,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.44044940000000005,
+    "turns": 28,
+    "durationMs": 46250,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56X",
+    "rep": 2,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.4286114000000001,
+    "turns": 25,
+    "durationMs": 41422,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "O56X",
+    "rep": 3,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.4315014,
+    "turns": 26,
+    "durationMs": 50837,
+    "isError": false
+   }
+  ]
+ },
+ "core": {
+  "median": {
+   "t1N": {
+    "median": 16,
+    "n": 3,
+    "scores": [
+     16,
+     16,
+     16
+    ]
+   },
+   "t1T": {
+    "median": 18,
+    "n": 3,
+    "scores": [
+     18,
+     17,
+     18
+    ]
+   },
+   "t2N": {
+    "median": 19,
+    "n": 3,
+    "scores": [
+     18,
+     19,
+     19
+    ]
+   },
+   "t2T": {
+    "median": 20,
+    "n": 3,
+    "scores": [
+     20,
+     20,
+     19
+    ]
+   }
+  },
+  "runs": [
+   {
+    "task": "t1",
+    "cond": "N",
+    "rep": 1,
+    "probeTotal": 8,
+    "judgeTotal": 8,
+    "total": 16,
+    "cost": 0.36432620000000004,
+    "turns": 14,
+    "durationMs": 23059,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "N",
+    "rep": 2,
+    "probeTotal": 8,
+    "judgeTotal": 8,
+    "total": 16,
+    "cost": 0.4167448,
+    "turns": 14,
+    "durationMs": 28398,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "N",
+    "rep": 3,
+    "probeTotal": 8,
+    "judgeTotal": 8,
+    "total": 16,
+    "cost": 0.3581694,
+    "turns": 13,
+    "durationMs": 24567,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "T",
+    "rep": 1,
+    "probeTotal": 9,
+    "judgeTotal": 9,
+    "total": 18,
+    "cost": 0.4680808,
+    "turns": 14,
+    "durationMs": 29466,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "T",
+    "rep": 2,
+    "probeTotal": 8,
+    "judgeTotal": 9,
+    "total": 17,
+    "cost": 0.473629,
+    "turns": 16,
+    "durationMs": 30646,
+    "isError": false
+   },
+   {
+    "task": "t1",
+    "cond": "T",
+    "rep": 3,
+    "probeTotal": 9,
+    "judgeTotal": 9,
+    "total": 18,
+    "cost": 0.4840516,
+    "turns": 14,
+    "durationMs": 30799,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "N",
+    "rep": 1,
+    "probeTotal": 10,
+    "judgeTotal": 8,
+    "total": 18,
+    "cost": 0.33897400000000005,
+    "turns": 18,
+    "durationMs": 26863,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "N",
+    "rep": 2,
+    "probeTotal": 10,
+    "judgeTotal": 9,
+    "total": 19,
+    "cost": 0.3667136,
+    "turns": 20,
+    "durationMs": 27527,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "N",
+    "rep": 3,
+    "probeTotal": 10,
+    "judgeTotal": 9,
+    "total": 19,
+    "cost": 0.395455,
+    "turns": 22,
+    "durationMs": 31196,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "T",
+    "rep": 1,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.394619,
+    "turns": 25,
+    "durationMs": 33078,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "T",
+    "rep": 2,
+    "probeTotal": 10,
+    "judgeTotal": 10,
+    "total": 20,
+    "cost": 0.3616686,
+    "turns": 20,
+    "durationMs": 29182,
+    "isError": false
+   },
+   {
+    "task": "t2",
+    "cond": "T",
+    "rep": 3,
+    "probeTotal": 10,
+    "judgeTotal": 9,
+    "total": 19,
+    "cost": 0.3759198,
+    "turns": 20,
+    "durationMs": 30717,
+    "isError": false
+   }
+  ]
+ }
+}

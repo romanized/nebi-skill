@@ -316,6 +316,7 @@ test('failure events are registered and preserve unrelated failure hooks', () =>
   const groups = readJson(target).hooks.PostToolUseFailure;
   assert.deepEqual(groups[0], external);
   assert.match(groups[1].hooks[0].command, /tool-ledger\.mjs/);
+  assert.equal(groups[1].hooks[0].async, true, 'the ledger must not hold up the next tool call');
   assert.equal(run(home).status, 0);
   assert.equal(readJson(target).hooks.PostToolUseFailure.length, 2);
 });
@@ -343,14 +344,6 @@ test('settings keep user excludes and budget, exclude ~/AGENTS.md once, and wire
   const fresh = tempDir();
   assert.equal(run(fresh).status, 0);
   assert.equal(readJson(path.join(fresh, '.claude', 'settings.json')).skillListingBudgetFraction, 0.01);
-});
-
-test('bindings parity report notes the parked Codex core instead of warning split-brain', () => {
-  const home = tempDir();
-  const result = run(home);
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stdout, /split-brain/);
-  assert.match(result.stdout, /codex-home\/AGENTS\.md is parked/);
 });
 
 test('doctrine-owned settings are set on every run while other keys survive', () => {

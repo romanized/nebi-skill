@@ -52,14 +52,15 @@ const names = (model) => FAMILY.test(norm(model)) || norm(model).startsWith('cla
 
 /**
  * Whether a model that ran is the one asked for: an alias names a family
- * ("opus" holds claude-opus-5-5), a full id names itself. Null when the ask
+ * ("opus" holds claude-opus-5-6), a full id names itself, with or without its date suffix
+ * (claude-opus-5 is not claude-opus-5-6). Null when the ask
  * carries no expectation ("inherit", an unknown alias, nothing).
  */
 export function sameModel(asked, ran) {
   const a = norm(asked);
   const r = norm(ran);
   if (!a || !r || !names(a)) return null;
-  return r.includes(FAMILY.test(a) ? `claude-${a}` : a);
+  return FAMILY.test(a) ? r.includes(`claude-${a}`) : r === a || r.startsWith(`${a}-20`);
 }
 
 /** The models a workflow script expects its agents to run, or null when it cannot say. */
