@@ -45,7 +45,7 @@ Capping agents "at most four at once" did not help. It limits concurrency, not t
    - S3 builds the look (Blender, art, VFX data) headless.
    - S4 takes UI and flow, and pauses whenever the load is high.
 7. **Model and effort: the lead decides for each dispatch**, from [models and effort](models-and-effort.md), and every brief says why in a few words. For games:
-   - `xhigh` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy, anything that already failed once) and for architecture. On Opus 5.5 Nebi noticed `xhigh` over `high` on builders, so when such a call is close, pick `xhigh`; nobody has compared the two on 5.6 game builds yet.
+   - `high` for builders on systems where a bug is subtle or costly (netcode, combat state, data stores, the economy) and for architecture; `xhigh` once such a piece has failed at `high`. On Opus 5.5 Nebi preferred `xhigh` for builders; on 5.6 they find it too expensive for now (2026-12-21).
    - Checkers run at `high`, one per milestone, not one per wave.
 8. **Measure weekly.** Run `python3 ~/.claude/skills/nebi-tools/tools/session-stats/session_stats.py <repo> --since <date>`. Watch four numbers:
    - usage per week
