@@ -482,35 +482,35 @@ describe('nebi-red-button', () => {
       const band = await mountBand($, FULLSCREEN)
 
       // r, Run it: the call waits, the band row shows what and why, then it runs.
-      const first = $.tool.call(bash('git reset --hard HEAD~1'))
+      const first = $.tool.call(bash('git push --force origin main'))
       await clock.settle()
       expect(seen.ran).toEqual([])
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
-      expect(await band.find({ type: 'Text', text: 'git reset --hard HEAD~1' })).toBeDefined()
-      expect(await band.find({ type: 'Text', text: /git reset --hard$/ })).toBeDefined()
-      expect(await band.find({ type: 'Text', text: /loses 1 file changed, 8 insertions/ })).toBeDefined()
+      expect(await band.find({ type: 'Text', text: 'git push --force origin main' })).toBeDefined()
+      expect(await band.find({ type: 'Text', text: /git push --force$/ })).toBeDefined()
+      expect(await band.find({ type: 'Text', text: /rewrites origin\/main on the remote/ })).toBeDefined()
       expect(await band.find({ type: 'Button', key: 'run' })).toMatchObject({ props: { hotkey: 'r' } })
       expect(await band.find({ type: 'Button', key: 'block' })).toMatchObject({ props: { variant: 'primary', hotkey: 'b' } })
       expect(await band.find({ type: 'Button', key: 'allow' })).toMatchObject({ props: { hotkey: 'a' } })
       expect(await band.find({ type: 'Text', text: /ctrl\+x tab, then r run · b block · a allow for the session/ })).toBeDefined()
       // A hold is silent: nothing is spoken. The phone push still goes out.
       expect(seen.spoken).toEqual([])
-      expect(seen.pushed).toEqual(['Claude needs approval: git reset hard'])
+      expect(seen.pushed).toEqual(['Claude needs approval: force push to main'])
       await band.press({ key: 'run' })
       await clock.advance(250)
       expect(await first).toMatchObject({ result: 'ran' })
-      expect(seen.ran).toEqual(['git reset --hard HEAD~1'])
+      expect(seen.ran).toEqual(['git push --force origin main'])
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
 
       // b, Block: the call never runs and Claude is told to ask.
-      const second = $.tool.call(bash('git push --force origin main'))
+      const second = $.tool.call(bash('supabase db reset'))
       await clock.settle()
       await band.press({ key: 'block' })
       await clock.advance(250)
       expect(await second).toEqual({
-        deny: 'Nebi blocked this with Red Button (git push --force). Ask before trying another route.',
+        deny: 'Nebi blocked this with Red Button (supabase db reset). Ask before trying another route.',
       })
-      expect(seen.ran).toEqual(['git reset --hard HEAD~1'])
+      expect(seen.ran).toEqual(['git push --force origin main'])
       expect(seen.spoken).toEqual([])
 
       // Safe calls never wait, and no hold opened a pane.
@@ -555,25 +555,25 @@ describe('nebi-red-button', () => {
         const band = await mountBand($, viewport)
         expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
 
-        const held = $.tool.call(bash('rm -rf ~/src'))
+        const held = $.tool.call(bash('git push --force origin main'))
         await clock.settle()
         expect(seen.opened).toBe(0)
         expect(seen.panes).toEqual([])
         expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
-        expect(await band.find({ type: 'Text', text: /rm -rf outside \/tmp/ })).toBeDefined()
+        expect(await band.find({ type: 'Text', text: /git push --force$/ })).toBeDefined()
         await band.press({ key: 'block' })
         await clock.advance(250)
-        expect(await held).toMatchObject({ deny: expect.stringContaining('rm -rf outside /tmp') })
+        expect(await held).toMatchObject({ deny: expect.stringContaining('git push --force') })
         expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
 
         // r from the band runs it.
-        const second = $.tool.call(bash('git clean -fd'))
+        const second = $.tool.call(bash('supabase db reset'))
         await clock.settle()
-        expect(await band.find({ type: 'Text', text: /git clean -f/ })).toBeDefined()
+        expect(await band.find({ type: 'Text', text: /supabase db reset$/ })).toBeDefined()
         await band.press({ key: 'run' })
         await clock.advance(250)
         expect(await second).toMatchObject({ result: 'ran' })
-        expect(seen.ran).toEqual(['git clean -fd'])
+        expect(seen.ran).toEqual(['supabase db reset'])
         expect(seen.opened).toBe(0)
         await band.unmount()
       })
@@ -586,7 +586,7 @@ describe('nebi-red-button', () => {
       const run = (args: string, kind = 'composer') =>
         $.command.run({ command: 'redbutton', args, origin: kind === 'plugin' ? { kind, name: 'other' } : { kind }, presentation: { isFullscreen: true, columns: 120 } } as any)
 
-      const held = $.tool.call(bash('git reset --hard HEAD~1'))
+      const held = $.tool.call(bash('git push --force origin main'))
       await clock.settle()
       expect(seen.opened).toBe(0)
 
@@ -597,18 +597,18 @@ describe('nebi-red-button', () => {
       await run('', 'task-notification')
       expect(seen.opened).toBe(0)
 
-      expect((await run('')).text).toContain('It holds these and asks first:')
+      expect((await run('')).text).toContain('It never waits for these on your Mac')
       expect(seen.opened).toBe(1)
       expect(seen.panes[0]).toMatchObject({ id: PLUGIN, title: 'Red Button', focus: true, closeOnEscape: true, rows: 9 + 2 })
       const pane = await mountPane($)
       expect(await pane.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
-      expect(await pane.find({ type: 'Text', text: 'git reset --hard HEAD~1' })).toBeDefined()
+      expect(await pane.find({ type: 'Text', text: 'git push --force origin main' })).toBeDefined()
       expect(await pane.find({ type: 'Text', text: /r run · b block · a allow for the session · Esc blocks/ })).toBeDefined()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
 
       await pane.press({ key: 'block' })
       await clock.advance(250)
-      expect(await held).toMatchObject({ deny: expect.stringContaining('git reset --hard') })
+      expect(await held).toMatchObject({ deny: expect.stringContaining('git push --force') })
       expect(await pane.find({ type: 'Text', text: /Nothing is held/ })).toBeDefined()
       // Answering the hold leaves the pane Nebi opened alone.
       expect(seen.closed).toBe(0)
@@ -627,13 +627,13 @@ describe('nebi-red-button', () => {
       const pane = await mountPane($)
       expect(await pane.find({ type: 'Text', text: /Nothing is held/ })).toBeDefined()
 
-      const held = $.tool.call(bash('git stash drop'))
+      const held = $.tool.call(bash('supabase db reset'))
       await clock.settle()
       expect(seen.opened).toBe(1)
-      expect(await band.find({ type: 'Text', text: /git stash drop/ })).toBeDefined()
+      expect(await band.find({ type: 'Text', text: /supabase db reset/ })).toBeDefined()
       await band.press({ key: 'block' })
       await clock.advance(250)
-      expect(await held).toMatchObject({ deny: expect.stringContaining('git stash drop') })
+      expect(await held).toMatchObject({ deny: expect.stringContaining('supabase db reset') })
       await pane.unmount()
       await band.unmount()
     })
@@ -652,8 +652,8 @@ describe('nebi-red-button', () => {
       expect(seen.toasts).toEqual(['Red Button stopped a sub-agent: delete a folder: ~/x'])
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
 
-      // The same rule from the main loop still holds; a allows it for the session.
-      const main = $.tool.call(bash('rm -rf ~/x'))
+      // What reaches outside this Mac still holds in the main loop; a allows it for the session.
+      const main = $.tool.call(bash('git push --force origin main'))
       await clock.settle()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
       await band.press({ key: 'allow' })
@@ -661,8 +661,8 @@ describe('nebi-red-button', () => {
       expect(await main).toMatchObject({ result: 'ran' })
 
       // Now a sub-agent's call under that rule runs.
-      expect(await $.tool.call({ ...bash('rm -rf ~/y'), agentId: 'scout-1' })).toMatchObject({ result: 'ran' })
-      expect(seen.ran).toEqual(['rm -rf ~/x', 'rm -rf ~/y'])
+      expect(await $.tool.call({ ...bash('git push --force origin other'), agentId: 'scout-1' })).toMatchObject({ result: 'ran' })
+      expect(seen.ran).toEqual(['git push --force origin main', 'git push --force origin other'])
       expect(seen.opened).toBe(0)
       await band.unmount()
     })
@@ -684,29 +684,51 @@ describe('nebi-red-button', () => {
       expect(seen.pushed).toEqual([])
     })
 
-    test(`a delete inside a project is sent to the Trash at once; the same command again waits for Nebi, on ${surface}`, async ($, on) => {
-      const { clock, seen } = engine(on)
+    test(`work on this Mac never waits for Nebi: the safer way once, then the same command runs, on ${surface}`, async ($, on) => {
+      const { seen } = engine(on)
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, FULLSCREEN)
 
-      expect(await $.tool.call(bash('lune run tests; rm -rf tests/_scratch'))).toMatchObject({ deny: expect.stringContaining('`trash <path>`') })
+      const cases: [string, string][] = [
+        ['lune run tests; rm -rf tests/_scratch', '`trash <path>`'],
+        ['rm -rf ~/Documents/GitHub/old-site', '`trash <path>`'],
+        ['git branch -D update/old', '`git branch -d`'],
+        ['git reset --hard HEAD~1', 'loses 1 file changed, 8 insertions'],
+        ['git clean -fd', 'untracked'],
+        ['git stash drop', 'kept-stash'],
+        ['find src -name "*.bak" -delete', 'without the delete'],
+      ]
+      for (const [command, way] of cases) {
+        expect(await $.tool.call(bash(command)), command).toMatchObject({ deny: expect.stringContaining(way) })
+        expect(await $.tool.call(bash(command)), command).toMatchObject({ result: 'ran' })
+      }
+      expect(seen.ran).toEqual(cases.map(([command]) => command))
       expect(seen.pushed).toEqual([])
       expect(seen.writes).toEqual([])
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
-
-      const again = $.tool.call(bash('lune run tests; rm -rf tests/_scratch'))
-      await clock.settle()
-      expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
-      await band.press({ key: 'block' })
-      await clock.advance(250)
-      expect(await again).toMatchObject({ deny: expect.stringContaining('Nebi blocked this') })
 
       // Nobody watches a sub-agent: it gets the same way out, however often it asks, and the Trash itself runs.
       for (let i = 0; i < 2; i += 1) {
         expect(await $.tool.call({ ...bash('rm -r tools/_tmp'), agentId: 'scout-1' })).toMatchObject({ deny: expect.stringContaining('report the exact command instead') })
       }
       expect(await $.tool.call({ ...bash('trash tools/_tmp'), agentId: 'scout-1' })).toMatchObject({ result: 'ran' })
-      expect(seen.ran).toEqual(['trash tools/_tmp'])
+      await band.unmount()
+    })
+
+    test(`a delete never carries what reaches outside this Mac along with it, on ${surface}`, async ($, on) => {
+      const { clock, seen } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+      const band = await mountBand($, FULLSCREEN)
+
+      for (const command of ['rm -rf src; git push --force origin main', 'git branch -D old && git push --force origin main', 'bash -c "git reset --hard; git push --force origin main"']) {
+        const held = $.tool.call(bash(command))
+        await clock.settle()
+        expect(await band.find({ type: 'Text', text: /git push --force$/ }), command).toBeDefined()
+        await band.press({ key: 'block' })
+        await clock.advance(250)
+        expect(await held, command).toMatchObject({ deny: expect.stringContaining('git push --force') })
+      }
+      expect(seen.ran).toEqual([])
       await band.unmount()
     })
 
@@ -723,7 +745,7 @@ describe('nebi-red-button', () => {
       expect((await run('status')).text).toContain('OFF')
 
       expect((await run('on')).text).toContain('armed')
-      const held = $.tool.call(bash('rm -rf ~/src'))
+      const held = $.tool.call(bash('git push --force origin main'))
       await clock.settle()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
       await band.press({ key: 'block' })
@@ -737,7 +759,7 @@ describe('nebi-red-button', () => {
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, MAIN_SCREEN)
       seen.isFull = true
-      const held = $.tool.call(bash('git reset --hard HEAD~9'))
+      const held = $.tool.call(bash('git push --force origin main'))
       await clock.settle()
       expect(seen.writes).toEqual([])
       expect(seen.temps.size).toBe(0)
@@ -755,7 +777,7 @@ describe('nebi-red-button', () => {
       expect(seen.removed).toEqual([HOLD_FILE])
 
       for (const [i, key] of (['run', 'block', 'allow'] as const).entries()) {
-        const held = $.tool.call(bash(`git reset --hard HEAD~${i + 1}`))
+        const held = $.tool.call(bash(`git push --force origin b${i + 1}`))
         await clock.settle()
         expect(seen.writes.length).toBe(i + 1)
         expect(seen.writes[i]?.path).toBe(HOLD_FILE)
@@ -765,7 +787,7 @@ describe('nebi-red-button', () => {
           project: 'shop',
           cwd: CWD,
           account: 'a',
-          what: `git reset --hard HEAD~${i + 1}`,
+          what: `git push --force origin b${i + 1}`,
           heldAt: expect.any(Number),
         })
         expect(seen.removed.length).toBe(i + 1)
@@ -797,7 +819,7 @@ describe('nebi-red-button', () => {
         const { clock, seen } = engine(on, true, { CLAUDE_CONFIG_DIR: configDir }, registry === undefined ? {} : { [REGISTRY]: registry })
         await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
         const band = await mountBand($, MAIN_SCREEN)
-        const held = $.tool.call(bash('git reset --hard HEAD~1'))
+        const held = $.tool.call(bash('git push --force origin main'))
         await clock.settle()
         expect(JSON.parse(seen.writes[0]?.text ?? '{}').account).toBe(account)
         await band.press({ key: 'block' })
@@ -830,28 +852,28 @@ describe('nebi-red-button', () => {
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, MAIN_SCREEN)
 
-      const first = $.tool.call(bash('rm -rf ~/src'))
-      const second = $.tool.call(bash('git stash clear'))
+      const first = $.tool.call(bash('git push --force origin main'))
+      const second = $.tool.call(bash('supabase db reset'))
       await clock.settle()
-      expect(seen.pushed).toEqual(['Claude needs approval: delete a folder: ~/src'])
+      expect(seen.pushed).toEqual(['Claude needs approval: force push to main'])
       expect(seen.writes.length).toBe(1)
-      expect(await band.find({ type: 'Text', text: 'rm -rf ~/src' })).toBeDefined()
-      expect(await band.find({ type: 'Text', text: 'git stash clear' })).toBeUndefined()
+      expect(await band.find({ type: 'Text', text: 'git push --force origin main' })).toBeDefined()
+      expect(await band.find({ type: 'Text', text: 'supabase db reset' })).toBeUndefined()
 
       // Blocking the first answers only the first; the second then shows with its own id.
       await band.press({ key: 'block' })
       await clock.advance(250)
-      expect(await first).toMatchObject({ deny: expect.stringContaining('rm -rf') })
+      expect(await first).toMatchObject({ deny: expect.stringContaining('git push --force') })
       await clock.advance(250)
-      expect(await band.find({ type: 'Text', text: 'git stash clear' })).toBeDefined()
-      expect(seen.pushed).toEqual(['Claude needs approval: delete a folder: ~/src', 'Claude needs approval: drop stashed work'])
+      expect(await band.find({ type: 'Text', text: 'supabase db reset' })).toBeDefined()
+      expect(seen.pushed).toEqual(['Claude needs approval: force push to main', 'Claude needs approval: reset the database'])
       expect(seen.writes.length).toBe(2)
       expect(seen.ran).toEqual([])
 
       await band.press({ key: 'run' })
       await clock.advance(250)
       expect(await second).toMatchObject({ result: 'ran' })
-      expect(seen.ran).toEqual(['git stash clear'])
+      expect(seen.ran).toEqual(['supabase db reset'])
       expect(seen.removed).toEqual([HOLD_FILE, HOLD_FILE, HOLD_FILE])
       await band.unmount()
     })
@@ -861,7 +883,7 @@ describe('nebi-red-button', () => {
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, MAIN_SCREEN)
 
-      const held = $.tool.call(bash('rm -rf ~/src'))
+      const held = $.tool.call(bash('git push --force origin main'))
       await clock.settle()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
       expect(seen.pushed).toEqual([])

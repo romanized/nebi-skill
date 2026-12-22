@@ -1,7 +1,7 @@
 {
   "name": "nebi-red-button",
-  "version": "0.3.8",
-  "description": "Holds irreversible or outward actions (rm -rf, force push, reset --hard, destructive SQL, sends, deploys, deletes) and asks first, showing what they would change.",
+  "version": "0.4.0",
+  "description": "Asks first before what reaches outside this Mac or empties a database (force push, sends, deploys, destructive SQL). Deletes and git on this Mac never wait: Claude hears the safer way once.",
   "author": {
     "name": "nebi"
   },

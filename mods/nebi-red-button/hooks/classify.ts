@@ -1,5 +1,6 @@
 // Red Button's rules: which tool calls are irreversible or reach outside this
-// machine, and so wait for Nebi. Pure functions, no `$`: the tests table them.
+// machine. Those that reach outside wait for Nebi; those in ON_THIS_MAC never do.
+// Pure functions, no `$`: the tests table them.
 
 // What a hold needs to learn what the call would change, when that is cheap.
 export type Probe =
@@ -26,6 +27,10 @@ export type Risk = {
   // The delete stays inside a project, so moving it to the Trash does the same job and can be put back.
   isTrashable?: boolean
 }
+
+// Files and git on this Mac: never worth stopping Nebi for (his word, 2026-12-22: bypass mode means no waiting).
+// The first try gets the safer way as an answer; the same command again runs.
+export const ON_THIS_MAC: ReadonlySet<string> = new Set(['rm-recursive', 'find-delete', 'git-reset-hard', 'git-clean', 'git-branch-delete', 'git-discard', 'git-stash-drop'])
 
 // The rules /redbutton lists. MCP rules are named per server and verb.
 export const RULES: readonly { id: string; label: string }[] = [
@@ -59,12 +64,16 @@ export function clean(text: string, max = 400): string {
 
 // ---- Entry point -------------------------------------------------------------
 
+const NONE: ReadonlySet<string> = new Set()
+
 /**
  * The rule a tool call breaks, or null when it may run. `cwd` is the session's;
  * `tmpdir` is the per-user temp folder ($TMPDIR) and `home` is $HOME, '' when unknown.
+ * A command is judged part by part, and `passes` names rules to look past: an allowed `rm` never
+ * carries a force push in the same line along with it.
  */
-export function classifyCall(tool: string, input: Readonly<Record<string, unknown>>, cwd = '', tmpdir = '', home = ''): Risk | null {
-  if (tool === 'Bash') return classifyBash(String(input.command ?? ''), cwd, tmpdir, home)
+export function classifyCall(tool: string, input: Readonly<Record<string, unknown>>, cwd = '', tmpdir = '', home = '', passes: ReadonlySet<string> = NONE): Risk | null {
+  if (tool === 'Bash') return classifyBash(String(input.command ?? ''), cwd, tmpdir, home, passes)
   if (tool.startsWith('mcp__')) return classifyMcp(tool, input)
 
   return null
@@ -146,11 +155,11 @@ type BashRisk = Omit<Risk, 'tool' | 'what'>
 // and the whole command. `maybe` holds names that are either the literal path given or empty when
 // the rm runs. `plainRm` is the segment's text when it is a bare `rm` at the script's top level,
 // the only place this mod relies on Claude Code's own rm check.
-type Context = { cwd: string; tmpdir: string; home: string; script: string; maybe?: ReadonlyMap<string, string>; plainRm?: string }
+type Context = { cwd: string; tmpdir: string; home: string; script: string; passes: ReadonlySet<string>; maybe?: ReadonlyMap<string, string>; plainRm?: string }
 
 /** The first rule a shell command breaks, or null. */
-export function classifyBash(command: string, cwd = '', tmpdir = '', home = ''): Risk | null {
-  const risk = scriptRisk(command, cwd, { cwd, tmpdir, home, script: command }, 0)
+export function classifyBash(command: string, cwd = '', tmpdir = '', home = '', passes: ReadonlySet<string> = NONE): Risk | null {
+  const risk = scriptRisk(command, cwd, { cwd, tmpdir, home, script: command, passes }, 0)
 
   return risk ? { ...risk, tool: 'Bash', what: clean(command) } : null
 }
@@ -234,7 +243,7 @@ function scriptRisk(whole: string, from: string, ctx: Context, depth: number): B
     const command = raw.find(word => !['do', 'then', 'else', '!'].includes(word))
     const isPlainRm = depth === 0 && parens === 0 && !isInBackticks && command === 'rm'
     const risk = wordsRisk(words, dir, { ...ctx, maybe, plainRm: isPlainRm ? text : undefined }, depth)
-    if (risk) return risk
+    if (risk && !ctx.passes.has(risk.rule)) return risk
   }
 
   return null

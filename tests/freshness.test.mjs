@@ -93,7 +93,7 @@ test('a Roblox project also names store plugins that Studio downloaded before th
 
   const lookup = async ({ kind }) => (kind === 'plugin' ? '2026-12-19 Rojo' : undefined);
   await refresh(dir, { cache, now: 1000, lookup });
-  assert.match(behindLine(dir, { cache, now: 2000, start() {} }), /Studio plugins: Rojo \(downloaded 2026-07-04, store has 2026-12-19\)\. Only Nebi can update these/);
+  assert.match(behindLine(dir, { cache, now: 2000, start() {} }), /Studio plugins: Rojo \(downloaded 2026-07-04, store has 2026-12-19\)\. Studio updates these as it starts/);
   assert.deepEqual(pins(join(dir, 'site')).map((p) => p.name), ['react'], 'a website does not hear about Studio');
 
   at(2, '2026-12-22T12:00:00Z');

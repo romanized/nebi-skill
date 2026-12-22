@@ -10,8 +10,8 @@
  * newer version, npm packages from a newer major: minor npm updates are too many to be news.
  * Gotcha: typescript-eslint has no TypeScript 7 support (its peer range ends below 6.1), so a project that lints
  * with it, eslint-config-next included, is not called behind on TypeScript.
- * Gotcha: Studio never updates a store plugin by itself, and its file does not say which version it is. So the check
- * compares dates: the day Studio downloaded it against the day the store last changed it.
+ * Gotcha: Studio updates a store plugin only when its Auto Update box is ticked, and then as it starts. The file does
+ * not say which version it is, so the check compares the day Studio downloaded it with the store's last change.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -139,7 +139,7 @@ export function behindLine(dir, { cache = CACHE, now = Date.now(), start = start
   const npm = rows.filter((row) => row.kind === 'npm');
   return ['Outdated here, and Nebi wants his projects current.',
     roblox.length && `Roblox tools and packages: ${list(roblox)}. After his task, update them in their own commit, run the project's checks and tell him in a line; with other sessions live in this project, tell the lead instead.`,
-    plugins.length && `Studio plugins: ${list(plugins)}. Only Nebi can update these, in Studio under Plugins > Manage Plugins > Update: tell him in a line.`,
+    plugins.length && `Studio plugins: ${list(plugins)}. Studio updates these as it starts when Auto Update is ticked under Plugins > Manage Plugins; that box is Nebi's, so tell him in a line.`,
     npm.length && `New major npm versions: ${list(npm)}. Only name them in a line when the task touches them.`,
     `Full list: node ${fileURLToPath(import.meta.url)}`].filter(Boolean).join(' ');
 }

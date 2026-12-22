@@ -113,7 +113,7 @@ A mod either makes **done / working / needs you** clearer or makes something **q
 - Claude Code writes `tsconfig.json` and `.claude-plugin/types/` into a mod folder each time it loads the mod; they are regenerated and ignored by `.gitignore`.
 - The validator refuses passing `$` into a function imported from another file: code that calls `$` lives in `register.tsx`; helper files hold pure logic.
 - A kill-switch test needs its own test file, because module state is shared across the tests in one file.
-- Red Button holds only the main loop; a sub-agent's risky call is denied at once with a reason.
+- Red Button holds only the main loop, and only what reaches outside this Mac or empties a database. Deletes and git on this Mac get the safer way as an answer once; the same command again runs (Nebi, 22 December 2026: bypass mode means no waiting). A sub-agent's risky call is denied at once with a reason.
 
 ## Done bar for every mod
 

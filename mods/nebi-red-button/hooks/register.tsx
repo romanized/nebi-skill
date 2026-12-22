@@ -1,6 +1,7 @@
-// Nebi Red Button: holds a call that cannot be taken back (rm -rf, a force
-// push, destructive SQL) or that reaches people outside this machine (a send,
-// a publish, a deploy) until Nebi presses a button. Everything else runs.
+// Nebi Red Button: holds a call that reaches outside this Mac (a force push, a
+// send, a publish, a deploy) or empties a database until Nebi presses a button.
+// Deletes and git on this Mac never wait: the first try is answered with the
+// safer way, and the same command again runs. Everything else runs.
 // While it holds, `<sessionId>.hold.json` in the beacons folder tells other
 // sessions' status lines that this one needs him; it goes on every exit.
 //
@@ -23,7 +24,7 @@ import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import type { RedButtonChoice, RedButtonHold } from '../types'
 import { accountInFolder, accountsFromText, isDefaultDir, lastPart, mainAccount, REGISTRY, resolveDir } from './accounts'
-import { RULES, classifyCall, clean } from './classify'
+import { ON_THIS_MAC, RULES, classifyCall, clean } from './classify'
 import type { Probe, Risk } from './classify'
 
 const hold = atom({ plugin: 'nebi-red-button', key: 'hold' } as const, null)
@@ -39,7 +40,7 @@ const CHANGE_LINES = 6
 
 // One hold at a time: claimed with no await between the check and the claim.
 let isBusy = false
-// Deletes already answered with a way that needs nobody: the same command sent again means it, and waits for Nebi.
+// Commands already answered with the safer way: the same one sent again means it, and runs.
 const toldAnotherWay = new Set<string>()
 // The answer to each hold, by its id. The hold learns it here: a `$.state` read
 // inside the long-running tool.call dispatch keeps seeing the value it started
@@ -90,19 +91,22 @@ export const register: Register = (on, options) => {
     const cwd = tool === 'Bash' ? await $.session.cwd() : ''
     const tmpdir = tool === 'Bash' ? ((await $.env.get('TMPDIR').catch(() => undefined)) ?? '') : ''
     const home = tool === 'Bash' ? ((await $.env.get('HOME').catch(() => undefined)) ?? '') : ''
-    const risk = classifyCall(tool, input, cwd, tmpdir, home)
-    if (risk === null || (await read($, isOff)) || (await read($, allowed)).includes(risk.rule)) return next(e)
+    if (await read($, isOff)) return next(e)
+    const passed = new Set(await read($, allowed))
+    const first = classifyCall(tool, input, cwd, tmpdir, home, passed)
+    if (first === null || passed.has(first.rule)) return next(e)
+    // A part of the command that reaches outside this Mac decides, wherever it stands in the line.
+    const outside = ON_THIS_MAC.has(first.rule) ? classifyCall(tool, input, cwd, tmpdir, home, new Set([...passed, ...ON_THIS_MAC])) : first
+    const risk = outside ?? first
 
-    // Clearing a folder away has a way back that needs nobody. Of 189 stops in two weeks, 153 were deletes, nearly
-    // all of an agent's own scratch folder, and 50 of them froze a session for ten minutes (counted 2026-12-22).
-    if (risk.isTrashable || risk.hint !== undefined) {
+    // Work on this Mac never waits for Nebi. From 8 to 21 December 73 calls waited ten minutes each for an
+    // answer nobody gave, 50 of them deletes, and on 22 December a merged branch he had to approve did it again.
+    if (outside === null) {
       const command = String(input.command ?? '')
       const isAlone = e.agentId !== undefined || (await unattended($))
-      if (isAlone || !toldAnotherWay.has(command)) {
-        if (!isAlone) toldAnotherWay.add(command)
-
-        return { deny: anotherWay(risk, isAlone) }
-      }
+      if (!isAlone && risk.hint === undefined && toldAnotherWay.has(command)) return next(e)
+      if (!isAlone) toldAnotherWay.add(command)
+      if (!isAlone || risk.isTrashable || risk.hint !== undefined) return { deny: anotherWay(risk, isAlone, risk.probe ? await probe($, risk.probe) : []) }
     }
 
     // A sub-agent has nobody watching it: stop it at once and send it back to its lead.
@@ -247,15 +251,24 @@ async function choose($: EngineInterface, id: string | null, choice: RedButtonCh
   await update($, hold, held => (held?.id === target ? { ...held, choice } : held))
 }
 
-/** What the model reads instead of a hold when it can clear the folder away without Nebi. */
-function anotherWay(risk: Risk, isAlone: boolean): string {
-  const last = isAlone
-    ? 'If it has to be gone for good, report the exact command instead.'
-    : 'If it has to be gone for good (Nebi asked, or the disk is full), send the same command again: then it waits for Nebi.'
+// The way back for each rule on this Mac.
+const SAFER: Readonly<Record<string, string>> = {
+  'rm-recursive': 'Run it again with `trash <path>` in place of the rm: the folder goes to the Trash, where Nebi can put it back.',
+  'find-delete': 'Run the find without the delete to see what matches, then move those paths with `trash`.',
+  'git-reset-hard': 'Keep uncommitted work first with `git stash push -u`.',
+  'git-discard': 'Keep uncommitted work first with `git stash push -u`.',
+  'git-clean': 'Keep the untracked files first with `git stash push -u`, or move them with `trash`.',
+  'git-branch-delete': '`git branch -d` does it when the commits are already in the current branch; otherwise keep them first with `git tag kept/<branch> <branch>`.',
+  'git-stash-drop': 'Keep it first with `git branch kept-stash "stash@{0}"`.',
+}
 
-  const way = risk.isTrashable ? 'Run it again with `trash <path>` in place of the rm: the folder goes to the Trash, where Nebi can put it back.' : risk.hint
+/** What the model reads the first time it runs something on this Mac that cannot be undone. */
+function anotherWay(risk: Risk, isAlone: boolean, change: readonly string[]): string {
+  // A path in a variable can be empty: written out it is judged for what it is, so sending it again changes nothing.
+  const again = risk.hint === undefined ? 'If it has to be gone for good, send the same command again: then it runs, without waiting for Nebi.' : ''
+  const last = isAlone ? 'If it has to be gone for good, report the exact command instead.' : again
 
-  return `Red Button did not run this: ${risk.label} cannot be undone. ${way} ${last}`
+  return `Red Button did not run this: ${risk.label} cannot be undone${change[0] === undefined ? '' : ` (${change[0]})`}. ${risk.hint ?? SAFER[risk.rule] ?? ''} ${last}`.trim()
 }
 
 /** What the model reads when a held call does not run. Exported for the tests. */
@@ -471,14 +484,17 @@ function card($: EngineInterface, e: RenderEvent, held: RedButtonHold, where: 'p
 }
 
 function listing(off: boolean, allowList: readonly string[]): string {
-  const rules = RULES.map(r => `  - ${r.label}`).join('\n')
+  const list = (rules: typeof RULES) => rules.map(r => `  - ${r.label}`).join('\n')
   const allows = allowList.length === 0 ? '  (none)' : allowList.map(r => `  - ${r}`).join('\n')
 
   return [
     off ? 'Red Button is OFF for this session (/redbutton on arms it).' : 'Red Button is armed (/redbutton off turns it off for this session).',
     '',
-    'It holds these and asks first:',
-    rules,
+    'It waits for you before these, because they reach outside this Mac or empty a database:',
+    list(RULES.filter(r => !ON_THIS_MAC.has(r.id))),
+    '',
+    'It never waits for these on your Mac: Claude hears the safer way once, and the same command again runs:',
+    list(RULES.filter(r => ON_THIS_MAC.has(r.id))),
     '',
     'Allowed for this session with [a]:',
     allows,
