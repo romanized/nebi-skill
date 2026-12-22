@@ -40,7 +40,7 @@ Your first real deploy keeps your own `settings.json` and `CLAUDE.md` as `*.nebi
 
 The first deploy seeds `~/.claude/nebi/browsers.json` with placeholder Chrome devices; put your own profiles and device IDs there, and later deploys leave it alone.
 
-Deploy also turns on the Claude Code mods in `mods/`, among them browser routing, a session guard, a model lock and the Red Button hold on risky commands; switch off any you don't want with `/plugin`. Set `NEBI_FEEDBACK_CAPTURE=off` to stop the prompt hook from saving your complaints and ideas to `~/.agents/nebi/feedback/inbox.jsonl`. Codex support is parked, but deploy still writes its copies (`~/.codex/` and `~/.agents/skills/`) so a revival is one command; they do nothing if you don't use Codex.
+Deploy also turns on the Claude Code mods in `mods/`, among them browser routing, a session guard and a prompt-cache keepalive; switch off any you don't want with `/plugin`. Set `NEBI_FEEDBACK_CAPTURE=off` to stop the prompt hook from saving your complaints and ideas to `~/.agents/nebi/feedback/inbox.jsonl`. Codex support is parked, but deploy still writes its copies (`~/.codex/` and `~/.agents/skills/`) so a revival is one command; they do nothing if you don't use Codex.
 
 ## How the repo is organised
 

@@ -391,7 +391,7 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     CLAUDE_CODE_ARTIFACT_AUTO_OPEN: '0',
   });
   const mods = ['nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
-    'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-wispr', 'nebi-keepwarm'];
+    'nebi-browser', 'nebi-session-guard', 'nebi-wispr', 'nebi-keepwarm'];
   // Every mod folder in the marketplace is either deployed on or retired off.
   const marketplace = readJson(path.join(REPO_ROOT, 'mods', '.claude-plugin', 'marketplace.json'));
   for (const plugin of marketplace.plugins) assert.ok(mods.includes(plugin.name), `${plugin.name} is enabled by deploy`);
@@ -405,6 +405,8 @@ test('doctrine-owned settings are set on every run while other keys survive', ()
     'nebi-plan-rail@nebi-mods': false,
     // Retired 2026-12-18: the lead passes the model Nebi names on each dispatch; nothing rewrites spawns.
     'nebi-model-lock@nebi-mods': false,
+    // Retired 2026-12-22: Nebi wants bypass mode unrestricted, so no mod holds a call for him.
+    'nebi-red-button@nebi-mods': false,
     'modern-web-guidance@googlechrome': false,
   });
 
@@ -714,13 +716,13 @@ test('deploy rewrites per-model autoCompactWindow overrides to the doctrine wind
 test('deploy --verify fails when an installed nebi mod lags its repo version', () => {
   const home = tempDir();
   assert.equal(run(home).status, 0);
-  const repoVersion = readJson(path.join(REPO_ROOT, 'mods', 'nebi-red-button', '.claude-plugin', 'plugin.json')).version;
+  const repoVersion = readJson(path.join(REPO_ROOT, 'mods', 'nebi-session-guard', '.claude-plugin', 'plugin.json')).version;
   const installed = path.join(home, '.claude', 'plugins', 'installed_plugins.json');
-  writeJson(installed, { version: 2, plugins: { 'nebi-red-button@nebi-mods': [{ scope: 'project', projectPath: '/Users/x', version: '0.0.1' }], 'other@elsewhere': [{ scope: 'user', version: '9' }] } });
+  writeJson(installed, { version: 2, plugins: { 'nebi-session-guard@nebi-mods': [{ scope: 'project', projectPath: '/Users/x', version: '0.0.1' }], 'other@elsewhere': [{ scope: 'user', version: '9' }] } });
   const stale = run(home, ['--verify']);
   assert.notEqual(stale.status, 0);
-  assert.match(stale.stderr + stale.stdout, /Mod behind the repo: nebi-red-button 0\.0\.1 installed \(project\), repo [\d.]+: claude plugin update nebi-red-button@nebi-mods --scope project \(run in \/Users\/x\)/);
-  writeJson(installed, { version: 2, plugins: { 'nebi-red-button@nebi-mods': [{ scope: 'user', version: repoVersion }] } });
+  assert.match(stale.stderr + stale.stdout, /Mod behind the repo: nebi-session-guard 0\.0\.1 installed \(project\), repo [\d.]+: claude plugin update nebi-session-guard@nebi-mods --scope project \(run in \/Users\/x\)/);
+  writeJson(installed, { version: 2, plugins: { 'nebi-session-guard@nebi-mods': [{ scope: 'user', version: repoVersion }] } });
   assert.equal(run(home, ['--verify']).status, 0);
 });
 

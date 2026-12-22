@@ -84,7 +84,7 @@ The problem here is inconsistency, not the gates themselves. I want confirmation
 - **Why it matters:** the same request gets a different answer from one week to the next, so neither the agent nor I can plan around it.
 - **How it was caught:** me, and the failure log.
 - **Fix:** the default mode was set back; a session-guard mod answers the auto-mode offer with "No, keep bypass permissions" (covered by the test suite); Red Button rules say to use fresh folders and no `rm -rf` outside `/tmp`, and it fills in variables the script set before it matches ([`17b32db`](https://github.com/romanized/nebi-skill/commit/17b32db)). **Measured afterwards:** observed, not measured. The only dated change is 3 October.
-- **Status:** open. The 11-16 hold shows that Red Button still stops harmless cleanups.
+- **Status:** Red Button was retired on 2026-12-22, so no add-on of ours holds a command any more; Claude Code's own `rm` check remains.
 
 ### 5. Proving the detail, missing the whole
 
@@ -188,7 +188,7 @@ The problem here is inconsistency, not the gates themselves. I want confirmation
 - **How it was caught:** the damage itself, then the failure log.
 - **Fix:**
   - A PreToolUse hook that blocks broad or misordered `pkill` calls, with tests that replay both commands from 10-12 ([`850b250`](https://github.com/romanized/nebi-skill/commit/850b250)).
-  - Red Button holds `rm -rf` for review.
+  - Red Button held `rm -rf` for review until it was retired on 2026-12-22.
   - Rules in every brief: kill only your own PID, and grep the code before deleting a variable.
 
   **Measured afterwards:** replaying past commands, Red Button's 0.3.0 rules cut 99 holds to 45 ([SOURCES.md](claude-home/nebi/SOURCES.md)). While writing this log I found that the kill guard never ran on Windows, or from any path containing a space: it compared its own URL with a raw path. That is fixed in the same commit as this file.

@@ -49,8 +49,8 @@ test('the three mods carry one route.ts', () => assertOneVersion('hooks/route.ts
 
 test('the three mods carry one route-vectors.ts', () => assertOneVersion('tests/route-vectors.ts'));
 
-test('the five mods that know accounts carry one accounts.ts', () =>
-  assertOneVersion('hooks/accounts.ts', [...MODS, 'nebi-red-button', 'nebi-session-guard']));
+test('the four mods that know accounts carry one accounts.ts', () =>
+  assertOneVersion('hooks/accounts.ts', [...MODS, 'nebi-session-guard']));
 
 test("the mod's built-in accounts match account-registry.mjs", () => {
   const publicFields = Object.fromEntries(Object.entries(BUILTIN_ACCOUNTS).map(([id, { launcher, configDir }]) => [id, { launcher, configDir }]));

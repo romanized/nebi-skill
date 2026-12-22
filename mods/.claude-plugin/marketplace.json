@@ -33,10 +33,6 @@
       "source": "./nebi-session-guard"
     },
     {
-      "name": "nebi-red-button",
-      "source": "./nebi-red-button"
-    },
-    {
       "name": "nebi-wispr",
       "source": "./nebi-wispr"
     },

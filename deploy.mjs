@@ -898,11 +898,12 @@ const DOCTRINE_ENV = {
 };
 const NEBI_MODS = [
   'nebi-beacon', 'nebi-constellation', 'nebi-quiet', 'nebi-replies', 'nebi-receipt',
-  'nebi-browser', 'nebi-session-guard', 'nebi-red-button', 'nebi-wispr', 'nebi-keepwarm',
+  'nebi-browser', 'nebi-session-guard', 'nebi-wispr', 'nebi-keepwarm',
 ];
 // nebi-model-lock went off on 2026-12-18: it read a description as a lock five times in three weeks, and
 // Nebi wants the lead to pass the model he names on each dispatch instead (CLAUDE.md §0).
-const RETIRED_MODS = ['nebi-aside', 'nebi-fleet-radar', 'nebi-plan-rail', 'nebi-model-lock'];
+// nebi-red-button went off on 2026-12-22: Nebi wants bypass mode unrestricted, with nothing waiting for a button.
+const RETIRED_MODS = ['nebi-aside', 'nebi-fleet-radar', 'nebi-plan-rail', 'nebi-model-lock', 'nebi-red-button'];
 const DOCTRINE_PLUGINS = {
   'cc-plugin-you-should-know@builtin': false,  // its 1/2/0 note offers answers
   ...Object.fromEntries(NEBI_MODS.map((name) => [`${name}@nebi-mods`, true])),
