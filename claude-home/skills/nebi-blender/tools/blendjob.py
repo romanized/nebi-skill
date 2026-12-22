@@ -2,8 +2,9 @@
 
     Blender -b [--factory-startup] [--disable-autoexec] [file.blend] --python blendjob.py -- job.json result.json
 
-job.json keys (all optional): inputs, script, script_args, steps, render, export, save_blend, report, deep.
-result.json gets {"ok": bool, "steps": [...], "warnings": [...], "report": {...}, "export": {...}, "render": {...}}.
+job.json keys (all optional): inputs, script, script_args, steps, render, export, check, save_blend, report, deep.
+result.json gets {"ok": bool, "steps": [...], "warnings": [...], "report": {...}, "export": {...}, "render": {...},
+"check": {...}}. Every step carries its own "s" (seconds), so a slow job shows where the time went.
 
 Gotchas, each one measured on Blender 5.3:
 - A GLB imports as a triangle soup: glTF stores normals per corner, so every vertex is split. "weld"
@@ -12,18 +13,26 @@ Gotchas, each one measured on Blender 5.3:
   axis_up='Y' (Roblox docs: "Z Forward", "Y Up") and the scene Unit System NONE (1 unit = 1 stud).
 - Triangle counts come from the evaluated mesh (modifiers applied), the same thing the exporters write.
 - Images scaled in memory are packed, otherwise the FBX exporter copies the original file from disk.
+- Decimating leaves dents in the shading of flat panels. Smoothing by angle plus face-weighted normals brings
+  the picture back closest to the source: 3.5 -> 1.5, 5.4 -> 2.8 and 5.6 -> 3.9 (mean pixel difference out of
+  255) on a locker, a monitor and a character; copying the source's normals over scored worse on all three.
+- Factory settings render Cycles on the CPU even with cycles.device = "GPU"; use_gpu() picks Metal (3x faster).
 """
 
 import json
 import math
 import os
 import sys
+import time
 import traceback
 
 import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not add a --python script's own folder
+import surface
 
 IMPORTERS = {
     ".glb": lambda p: bpy.ops.import_scene.gltf(filepath=p),
@@ -39,6 +48,9 @@ IMPORTERS = {
 }
 
 RESULT = {"ok": False, "steps": [], "warnings": []}
+BAKED = set()  # objects whose surface was baked from the full mesh
+ORIGINALS = {}  # object name -> untouched copies of it, kept out of the scene for the bake
+SOURCE_CHANNELS = []  # what the source's images drive, noted before any step can lose one
 
 
 def warn(msg):
@@ -99,10 +111,21 @@ def single_user_data(objs):
 
 # ---------------------------------------------------------------- steps
 
+def _set_aside(o):
+    """Keep the object as it came in. Welding wipes the shading it arrived with, and a bake copies that shading."""
+    c = o.copy()
+    c.data = o.data.copy()
+    c.parent = None
+    c.matrix_world = o.matrix_world.copy()
+    ORIGINALS[o.name] = [c]
+
+
 def step_weld(args):
     dist = float(args.get("dist", 0.0001))
     before = after = 0
     for o in mesh_objects():
+        if args.get("set_aside") and surface.has_images(o):
+            _set_aside(o)
         single_user_data([o])
         me = o.data
         if me.has_custom_normals:
@@ -177,17 +200,20 @@ def step_join(args):
     if len(objs) < 2:
         return {"joined": len(objs)}
     active = max(objs, key=lambda o: len(o.data.polygons))
+    originals = [c for o in objs for c in ORIGINALS.pop(o.name, [])]
     with bpy.context.temp_override(active_object=active, object=active,
                                    selected_objects=objs, selected_editable_objects=objs):
         bpy.ops.object.join()
     if args.get("name"):
         active.name = args["name"]
+    if originals:
+        ORIGINALS[active.name] = originals
     return {"joined": len(objs), "name": active.name}
 
 
 def _apply_modifier_stack(o):
     dg = bpy.context.evaluated_depsgraph_get()
-    new = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+    new = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
     old = o.data
     o.modifiers.clear()
     o.data = new
@@ -195,9 +221,18 @@ def _apply_modifier_stack(o):
         bpy.data.meshes.remove(old)
 
 
+MAX_BAKED = 4  # objects; more would each get their own set of images
+
+
 def step_decimate(args):
+    """Shrink each mesh. "transfer" (an image size) also bakes the full mesh's surface onto the small one."""
     max_tris = args.get("max_tris")
     ratio = args.get("ratio")
+    bake_px = args.get("transfer")
+    textured = [o for o in mesh_objects() if surface.has_images(o)]
+    if bake_px and len(textured) > MAX_BAKED:
+        warn("%d textured objects: kept their texture layout, so look for tears; --join first to bake one new layout" % len(textured))
+        bake_px = None
     out = []
     for o in mesh_objects():
         single_user_data([o])
@@ -206,12 +241,28 @@ def step_decimate(args):
         if r >= 0.999:
             out.append({"object": o.name, "tris": before, "decimated": False})
             continue
+        bakes = bake_px and o in textured
+        if bakes and o.name not in ORIGINALS:
+            _set_aside(o)
         m = o.modifiers.new("nb_decimate", "DECIMATE")
         m.decimate_type = "COLLAPSE"
         m.ratio = r
         m.use_collapse_triangulate = True
         _apply_modifier_stack(o)
         out.append({"object": o.name, "tris_before": before, "tris_after": tri_count(o), "ratio": round(r, 5)})
+        if bakes:
+            use_gpu()
+            originals = ORIGINALS.pop(o.name)
+            for c in originals:
+                bpy.context.collection.objects.link(c)
+            images = surface.transfer(o, originals, lambda x: _shade(x, "as marked"), int(bake_px))
+            for c in originals:
+                bpy.data.objects.remove(c)
+            if images:
+                BAKED.add(o.name)
+                out[-1]["surface_baked"] = images
+            else:
+                warn("%s: its material is not a plain one, so the surface was not baked; look for tears" % o.name)
     return {"objects": out}
 
 
@@ -237,16 +288,40 @@ def step_triangulate(args):
     return {"tris": sum(tri_count(o) for o in mesh_objects())}
 
 
+def _shade(o, angle=30.0, weighted=True):
+    if angle is None:
+        o.data.shade_flat()
+        return
+    o.data.shade_smooth()
+    if angle != "as marked":
+        o.data.set_sharp_from_angle(angle=math.radians(float(angle)))
+    if weighted:
+        m = o.modifiers.new("nb_weighted", "WEIGHTED_NORMAL")
+        m.keep_sharp = True
+        _apply_modifier_stack(o)
+
+
 def step_smooth(args):
+    """Shade by angle; "weighted" lets big flat faces set the normals, which hides the dents decimation leaves."""
     angle = args.get("angle")
+    weighted = bool(args.get("weighted")) and angle is not None
     for o in mesh_objects():
+        if o.name in BAKED:  # its normal map was baked for the shading it has
+            continue
         single_user_data([o])
-        if angle is None:
-            o.data.shade_flat()
-        else:
-            o.data.shade_smooth()
-            o.data.set_sharp_from_angle(angle=math.radians(float(angle)))
-    return {"angle_deg": angle}
+        _shade(o, angle, weighted)
+    return {"angle_deg": angle, "weighted_normals": weighted, "already_shaded": sorted(BAKED)}
+
+
+FRONT_TURN = {"-y": 0, "+x": -90, "+y": 180, "-x": 90}  # degrees about Z that bring that side to -Y, Blender's front
+
+
+def step_face(args):
+    turn = Matrix.Rotation(math.radians(FRONT_TURN[args["front"]]), 4, "Z")
+    for o in _roots():
+        o.matrix_world = turn @ o.matrix_world
+    bpy.context.view_layer.update()
+    return {"front_was": args["front"], "turned_deg": FRONT_TURN[args["front"]]}
 
 
 def _roots():
@@ -325,7 +400,7 @@ STEPS = {
     "flatten": step_flatten, "apply_transforms": step_apply_transforms, "join": step_join,
     "decimate": step_decimate, "planar": step_planar, "triangulate": step_triangulate,
     "smooth": step_smooth, "fit": step_fit, "origin": step_origin, "texture_max": step_texture_max,
-    "units_studs": step_units_studs,
+    "units_studs": step_units_studs, "face": step_face,
 }
 
 
@@ -406,6 +481,23 @@ VIEW_DIRS = {
 }
 
 
+def use_gpu():
+    """Point Cycles at the graphics chip. Factory settings leave it off, and cycles.device alone changes nothing."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:  # this build has no such backend
+            continue
+        prefs.get_devices()
+        if any(d.type == kind for d in prefs.devices):
+            for d in prefs.devices:
+                d.use = d.type == kind
+            bpy.context.scene.cycles.device = "GPU"
+            return kind
+    return None
+
+
 def render(spec):
     scene = bpy.context.scene
     meshes = [o for o in mesh_objects() if not o.hide_render]
@@ -420,7 +512,8 @@ def render(spec):
     scene.render.resolution_x = scene.render.resolution_y = size
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
-    scene.render.film_transparent = False
+    scene.render.film_transparent = bool(spec.get("transparent"))
+    scene.render.image_settings.color_mode = "RGBA" if spec.get("transparent") else "RGB"
     if engine == "workbench":
         sh = scene.display.shading
         sh.light = "STUDIO"
@@ -438,6 +531,7 @@ def render(spec):
         sh.show_shadows = True
     if engine == "cycles":
         scene.cycles.samples = int(spec.get("samples", 64))
+        use_gpu()
     if scene.world is None:
         scene.world = bpy.data.worlds.new("nb_world")
     scene.world.color = (0.18, 0.18, 0.2)
@@ -487,20 +581,22 @@ def render(spec):
         bpy.ops.render.render(write_still=True)
         files.append(path)
     result = {"engine": engine, "size": size, "views": views, "files": files}
-    if len(views) > 1:
+    if len(views) > 1 and spec.get("sheet", True):
         result["sheet"] = make_sheet(files, out, size)
     bpy.data.objects.remove(cam, do_unlink=True)
     return result
 
 
 def make_sheet(files, out, size):
-    cols = 2 if len(files) <= 4 else 3
+    cols = 2 if len(files) in (2, 4) else 3
     rows = math.ceil(len(files) / cols)
     sheet = np.zeros((rows * size, cols * size, 4), dtype=np.float32)
     for i, f in enumerate(files):
         img = bpy.data.images.load(f)
         px = np.empty(size * size * 4, dtype=np.float32)
         img.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        px = np.concatenate([px[:, :3] * px[:, 3:] + 0.46 * (1 - px[:, 3:]), np.ones_like(px[:, 3:])], axis=1)  # grey behind
         r, c = rows - 1 - i // cols, i % cols  # Blender pixel rows start at the bottom
         sheet[r * size:(r + 1) * size, c * size:(c + 1) * size] = px.reshape(size, size, 4)
         bpy.data.images.remove(img)
@@ -525,6 +621,7 @@ def export(spec):
             filepath=path, export_format="GLB" if ext == ".glb" else "GLTF_SEPARATE",
             export_apply=True, export_yup=True, export_animations=animated)
     elif ext == ".fbx":
+        surface.split_packed()
         kw = dict(filepath=path, use_mesh_modifiers=True, path_mode="COPY", embed_textures=True,
                   apply_scale_options="FBX_SCALE_UNITS", bake_anim=animated)
         if preset == "roblox":
@@ -549,6 +646,103 @@ def export(spec):
     if not os.path.isfile(path) or os.path.getsize(path) == 0:
         raise RuntimeError("export: %s was not written" % path)
     return {"path": path, "bytes": os.path.getsize(path), "preset": preset}
+
+
+# ---------------------------------------------------------------- check: is the exported file good to go?
+
+CHECK_VIEWS = ["iso", "front", "right"]
+
+
+def _pixels(path):
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(h, w, 4)
+
+
+def _shape_stats(objs):
+    """Loose pieces, open edges and empty faces, counted with vertices at the same spot taken as one."""
+    pieces = open_edges = flat = 0
+    for o in objs:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5 * max(o.dimensions[:] + (1e-9,)))
+        open_edges += sum(1 for e in bm.edges if len(e.link_faces) == 1)
+        flat += sum(1 for f in bm.faces if f.calc_area() < 1e-12)
+        seen = set()
+        for v in bm.verts:
+            if v in seen:
+                continue
+            pieces += 1
+            stack = [v]
+            seen.add(v)
+            while stack:
+                for e in stack.pop().link_edges:
+                    for w in e.verts:
+                        if w not in seen:
+                            seen.add(w)
+                            stack.append(w)
+        bm.free()
+    return {"pieces": pieces, "open_edges": open_edges, "zero_area_faces": flat}
+
+
+def check_before(spec):
+    """Photograph the source after its turn to the front, before anything else touches it."""
+    SOURCE_CHANNELS[:] = surface.channels(mesh_objects())
+    base = os.path.splitext(spec["sheet"])[0]
+    return render({"out": base + "_src.png", "size": spec["size"], "views": CHECK_VIEWS, "transparent": True, "sheet": False})["files"]
+
+
+def check_after(spec, before):
+    """Open the exported file in an empty scene, photograph it the same way and list what an importer would trip on."""
+    path, want = spec["path"], spec.get("want", {})
+    had_images = any(m.users and m.node_tree and any(n.type == "TEX_IMAGE" and n.image for n in m.node_tree.nodes)
+                     for m in bpy.data.materials)
+    lo0, hi0 = world_bbox(mesh_objects())
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    IMPORTERS[os.path.splitext(path)[1].lower()](path)
+    objs = mesh_objects()
+    lo, hi = world_bbox(objs)
+    size0, size = hi0 - lo0, hi - lo
+    tris = {o.name: tri_count(o) for o in objs}
+    base = os.path.splitext(spec["sheet"])[0]
+    after = render({"out": base + "_out.png", "size": spec["size"], "views": CHECK_VIEWS, "transparent": True, "sheet": False})["files"]
+    diffs, overlaps = [], []
+    for a, b in zip(before, after):
+        pa, pb = _pixels(a), _pixels(b)
+        ma, mb = pa[..., 3] > 0.5, pb[..., 3] > 0.5
+        both = ma & mb
+        diffs.append(float(np.abs(pa - pb)[..., :3].mean(-1)[both].mean() * 255) if both.any() else 255.0)
+        overlaps.append(float(both.sum() / max(1, (ma | mb).sum())))
+    make_sheet(before + after, spec["sheet"], spec["size"])
+    for f in before + after:
+        os.remove(f)
+    images = [i for i in bpy.data.images if i.type == "IMAGE" and i.users]
+    stats = _shape_stats(objs)
+    slack = 0.01 * max(size)
+    tests = [
+        ("size survives the export", (size0 - size).length <= slack, "%s in Blender, %s in the file" % (r3(size0), r3(size))),
+        ("textures are in the file", bool(images) or not had_images, "%d image(s)" % len(images)),
+        ("colour, roughness, metal and normals survive", set(SOURCE_CHANNELS) <= set(surface.channels(objs)),
+         "%s before, %s in the file" % (SOURCE_CHANNELS, surface.channels(objs))),
+        ("textured meshes have UVs", not images or all(o.data.uv_layers for o in objs), None),
+        ("no zero-area faces", stats["zero_area_faces"] == 0, stats["zero_area_faces"]),
+        ("outline matches the source", min(overlaps) >= 0.97, "%.1f%% overlap in the worst view" % (100 * min(overlaps))),
+    ]
+    if want.get("max_tris"):
+        tests.insert(0, ("triangles within budget", max(tris.values()) <= want["max_tris"],
+                         "%d of %d" % (max(tris.values()), want["max_tris"])))
+    if want.get("height"):
+        tests.append(("height as asked", abs(size.z - want["height"]) <= slack, round(size.z, 4)))
+    if want.get("bottom"):
+        tests.append(("stands on its origin", abs(lo.z) <= slack and abs(lo.x + hi.x) <= 2 * slack and abs(lo.y + hi.y) <= 2 * slack, r3(lo)))
+    failed = [t[0] for t in tests if not t[1]]
+    return {"passed": not failed, "failed": failed, "sheet": spec["sheet"],
+            "sheet_layout": "top row the source, bottom row the exported file; views %s" % ", ".join(CHECK_VIEWS),
+            "surface_diff": round(max(diffs), 2), "tris": tris, **stats,
+            "tests": [{"test": n, "ok": bool(ok), "value": v} for n, ok, v in tests]}
 
 
 # ---------------------------------------------------------------- main
@@ -576,15 +770,23 @@ def main():
             if ext not in IMPORTERS:
                 raise RuntimeError("import: unsupported extension %r (%s)" % (ext, p))
             n = len(bpy.data.objects)
+            t = time.time()
             IMPORTERS[ext](os.path.abspath(p))
-            RESULT["steps"].append({"op": "import", "file": p, "new_objects": len(bpy.data.objects) - n})
+            RESULT["steps"].append({"op": "import", "file": p, "new_objects": len(bpy.data.objects) - n,
+                                    "s": round(time.time() - t, 1)})
         if job.get("script"):
+            use_gpu()  # a script that turns on Cycles should not land on the CPU by accident
             run_script(job["script"], job.get("script_args", []))
             RESULT["steps"].append({"op": "script", "file": job["script"]})
-        for st in job.get("steps", []):
+        check, before = job.get("check"), None
+        for st in job.get("steps", []) + [{"op": None}]:
             st = dict(st)
             op = st.pop("op")
-            RESULT["steps"].append({"op": op, **STEPS[op](st)})
+            if check and before is None and op != "face":
+                before = check_before(check)
+            if op:
+                t = time.time()
+                RESULT["steps"].append({"op": op, **STEPS[op](st), "s": round(time.time() - t, 1)})
         bpy.context.view_layer.update()
         if job.get("budget"):
             limit = int(job["budget"])
@@ -601,6 +803,8 @@ def main():
         if job.get("save_blend"):
             bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(job["save_blend"]), copy=True)
             RESULT["saved_blend"] = os.path.abspath(job["save_blend"])
+        if check:
+            RESULT["check"] = check_after(check, before)
         RESULT["ok"] = True
     except Exception as ex:  # report every failure as JSON, never a bare traceback
         RESULT["error"] = "%s: %s" % (type(ex).__name__, ex)

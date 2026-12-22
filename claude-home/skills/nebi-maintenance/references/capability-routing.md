@@ -22,7 +22,7 @@ Read only the section relevant to the request. This is a routing reference for t
 | Code-built motion graphics or templated video | Remotion plugin | Final local assembly/export can go to `ffmpeg-skill`. |
 | Simple still-image convert, compress or resize; stripping GPS | `sips`, Pillow (nebi venv), `cwebp` or FFmpeg; GPS without re-encoding: `exiftool -gps:all= -o out/ in.jpg` | ImageMagick is not installed. |
 | Plain background removal or a product cutout on an existing photo | `rembg` (nebi-tools catalog), local and free | Nothing is invented, only cut out. A new background, relight or restyle goes to Higgsfield. |
-| 3D in Blender: model, clean up an AI mesh, bake, export for Roblox or the web | `nebi-blender` (helper and MCP server `blender`), with the blender-* skills for the method | New 3D generation (GLB from a prompt) stays with Higgsfield; compressing a glTF for three.js is `threejs-asset-pipeline`. |
+| 3D in Blender: model, clean up an AI mesh, bake, export for Roblox or the web | `nebi-blender` (helper and MCP server `blender`), with the blender-* skills for the method | New 3D generation: the table in `nebi-blender` picks the fal model per job (Higgsfield or Meshy when their credit lapses first), then its one-call cleanup and check. Compressing an exported glTF further is `threejs-asset-pipeline`. |
 
 ## Browser ownership
 

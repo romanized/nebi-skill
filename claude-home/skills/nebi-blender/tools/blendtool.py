@@ -7,7 +7,7 @@
     python3 blendtool.py convert in.fbx out.glb
     python3 blendtool.py render in.glb out.png [--views iso,front,left,top] [--engine workbench|eevee|cycles] [--size 768]
     python3 blendtool.py cleanup in.glb out.glb [--weld] [--max-tris N] [--height H] [--origin bottom] ...
-    python3 blendtool.py roblox in.glb out.fbx [--max-tris 10000] [--height 6]
+    python3 blendtool.py roblox in.glb out.fbx [--max-tris 10000] [--height 6] [--front +x]
     python3 blendtool.py web in.blend out.glb [--compress meshopt|draco|quantize|none] [--texture-compress webp|ktx2|avif|auto|none]
     python3 blendtool.py serve [--port N] [--blend f.blend]      # headless MCP bridge, prints its pid and port
     python3 blendtool.py live "code" [--port 9876] | --file f.py  # run Python in a live Blender (GUI or serve)
@@ -142,11 +142,16 @@ def same_file(a, b):
 
 def cleanup_steps(a, preset):
     steps = []
+    if a.front:
+        steps.append({"op": "face", "front": a.front})
     weld = a.weld
+    smooth = a.smooth_angle
+    if smooth is None and (a.max_tris or a.ratio):
+        smooth = 30.0  # decimating without reshading leaves dents in flat panels (measured)
     if weld is None and (a.max_tris or a.ratio):
         weld = 0.0001  # decimating an unwelded GLB tears it into confetti (measured), so weld first
     if weld:
-        steps.append({"op": "weld", "dist": weld})
+        steps.append({"op": "weld", "dist": weld, "set_aside": bool(a.max_tris or a.ratio) and not a.keep_layout})
     if a.remove_loose:
         steps.append({"op": "remove_loose"})
     if a.normals:
@@ -158,7 +163,8 @@ def cleanup_steps(a, preset):
     if a.planar is not None:
         steps.append({"op": "planar", "angle": a.planar})
     if a.max_tris or a.ratio:
-        steps.append({"op": "decimate", "max_tris": a.max_tris, "ratio": a.ratio})
+        steps.append({"op": "decimate", "max_tris": a.max_tris, "ratio": a.ratio,
+                      "transfer": None if a.keep_layout else min(a.texture_max or 1024, 2048)})
     if a.height or a.longest:  # after decimation, which nudges the extents
         steps.append({"op": "fit", "height": a.height, "longest": a.longest})
         steps.append({"op": "apply_transforms"})
@@ -166,8 +172,8 @@ def cleanup_steps(a, preset):
         steps.append({"op": "origin", "mode": a.origin})
     if preset == "roblox":
         steps.append({"op": "triangulate"})
-    if a.smooth_angle is not None:
-        steps.append({"op": "smooth", "angle": None if a.smooth_angle < 0 else a.smooth_angle})
+    if smooth is not None:
+        steps.append({"op": "smooth", "angle": None if smooth < 0 else smooth, "weighted": True})
     if a.texture_max:
         steps.append({"op": "texture_max", "size": a.texture_max})
     if preset == "roblox":
@@ -175,7 +181,26 @@ def cleanup_steps(a, preset):
     return steps
 
 
+def check_spec(a, path):
+    """The after-export check: reopen the file, compare it with the source, test it against what was asked."""
+    if a.no_check:
+        return None
+    return {"path": os.path.abspath(path), "sheet": os.path.abspath(a.output) + ".check.png",  # prop.fbx and prop.glb keep separate sheets
+            "size": 512, "want": {"max_tris": a.max_tris, "height": a.height, "bottom": a.origin == "bottom"}}
+
+
+def tripo_hint(result, a):
+    names = [m["name"] for m in (result.get("report") or {}).get("materials", [])]
+    if not a.front and any(n.startswith("tripo_") for n in names):
+        result.setdefault("warnings", []).append(
+            "Tripo models usually face +X, not the front: look at the sheet and rerun with --front +x if this one does")
+
+
 def add_cleanup_flags(p, roblox=False):
+    p.add_argument("--front", choices=["+x", "-x", "+y", "-y"],
+                   help="the side the model's face points to now; turns it to Blender's front (-Y), Roblox's -Z")
+    p.add_argument("--no-check", action="store_true",
+                   help="skip the check that reopens the export and writes OUTPUT.check.png, such as prop.fbx.check.png (source above, result below)")
     p.add_argument("--weld", type=float, nargs="?", const=0.0001, default=0.0001 if roblox else None,
                    help="merge by distance (default dist 0.0001); fixes GLB triangle soup. On by itself when decimating")
     p.add_argument("--no-weld", dest="weld", action="store_const", const=False)
@@ -194,6 +219,8 @@ def add_cleanup_flags(p, roblox=False):
     p.add_argument("--smooth-angle", type=float, default=30.0 if roblox else None,
                    help="smooth shading with edges sharper than this angle kept sharp; -1 = flat")
     p.add_argument("--texture-max", type=int, default=1024 if roblox else None, help="downscale textures above N px")
+    p.add_argument("--keep-layout", action="store_true",
+                   help="keep the old texture layout when shrinking; faster, but it tears the picture where edges collapse across a border")
     p.add_argument("--deep", action="store_true", help="also count non-manifold edges and loose verts")
 
 
@@ -226,10 +253,12 @@ def cmd_cleanup(a, preset="default"):
     if same_file(a.input, a.output):
         fail("output would overwrite the input; write to a new path")
     job = {"inputs": inputs, "steps": cleanup_steps(a, preset), "deep": a.deep,
-           "export": {"path": a.output, "preset": preset}}
+           "export": {"path": a.output, "preset": preset}, "check": check_spec(a, a.output)}
     if preset == "roblox":
         job["budget"] = a.max_tris or ROBLOX_MESH_CAP
-    finish(run_job(job, blend))
+    result = run_job(job, blend)
+    tripo_hint(result, a)
+    finish(result)
 
 
 def cmd_roblox(a):
@@ -240,13 +269,38 @@ def cmd_roblox(a):
     cmd_cleanup(a, "roblox")
 
 
+WEBP = {"normalTexture": ["--near-lossless", "true", "--quality", "60"], "baseColorTexture": ["--quality", "92"]}
+
+
+def webp_by_slot(npx, raw, env, max_px):
+    """WebP per kind of texture; returns (file, error). One lossy setting for all (what `optimize` does) turns the normal
+    map blocky, which shows as patches in the glare: 1.40 to 1.93 mean difference in three.js, against 1.58 this way."""
+    with open(raw, "rb") as f:
+        head = f.read(20)
+        materials = json.dumps(json.loads(f.read(int.from_bytes(head[12:16], "little"))).get("materials", []))
+    slots = [s for s in ("baseColorTexture", "metallicRoughnessTexture", "normalTexture", "occlusionTexture", "emissiveTexture") if '"%s"' % s in materials]
+    steps = [["resize", "--width", str(max_px), "--height", str(max_px)]] + [["webp", "--slots", s] + WEBP.get(s, ["--quality", "90"]) for s in slots]
+    last = raw
+    for i, (cmd, *args) in enumerate(steps if slots else []):
+        out = "%s.%d.glb" % (raw[:-4], i)
+        p = subprocess.run([npx, "-y", GLTF_TRANSFORM, cmd, last, out] + args, capture_output=True, text=True, timeout=600, env=env)
+        if last != raw:
+            os.remove(last)
+        if p.returncode or not os.path.isfile(out):
+            return raw, "gltf-transform %s failed: %s" % (" ".join([cmd] + args), (p.stdout + p.stderr).strip()[-600:])
+        last = out
+    return last, None
+
+
 def cmd_web(a):
     blend, inputs = split_input(a.input)
     if same_file(a.input, a.output) or not a.output.lower().endswith(".glb"):
         fail("web writes a new .glb; give an output path that is not the input")
     raw = os.path.splitext(os.path.abspath(a.output))[0] + ".raw.glb"
-    job = {"inputs": inputs, "steps": cleanup_steps(a, "web"), "deep": a.deep, "export": {"path": raw, "preset": "web"}}
+    job = {"inputs": inputs, "steps": cleanup_steps(a, "web"), "deep": a.deep, "export": {"path": raw, "preset": "web"},
+           "check": check_spec(a, raw)}
     result = run_job(job, blend)
+    tripo_hint(result, a)
     if not result.get("ok"):
         finish(result)
     ktx = find_tool("ktx")
@@ -260,15 +314,23 @@ def cmd_web(a):
     env = dict(os.environ)  # gltf-transform shells out to `ktx` and npx needs node: put both on PATH
     env["PATH"] = os.pathsep.join([os.path.dirname(npx)] + ([os.path.dirname(ktx)] if ktx else [])
                                   + [env.get("PATH", "/usr/bin:/bin")])
-    opt = [npx, "-y", GLTF_TRANSFORM, "optimize", raw, os.path.abspath(a.output),
+    packed, webp = raw, a.texture_compress == "webp"
+    if webp:
+        packed, error = webp_by_slot(npx, raw, env, a.texture_size)
+        if error:
+            result.update(ok=False, error=error)
+            finish(result)
+    opt = [npx, "-y", GLTF_TRANSFORM, "optimize", packed, os.path.abspath(a.output),
            "--compress", "false" if a.compress == "none" else a.compress,
-           "--texture-compress", "false" if a.texture_compress == "none" else a.texture_compress,
+           "--texture-compress", "false" if webp or a.texture_compress == "none" else a.texture_compress,
            "--texture-size", str(a.texture_size)]
     if a.no_simplify:
         opt += ["--simplify", "false"]
     if a.keep_nodes:
         opt += ["--flatten", "false", "--join", "false"]
     p = subprocess.run(opt, capture_output=True, text=True, timeout=1800, env=env)
+    if packed != raw:
+        os.remove(packed)
     gt = {"cmd": " ".join(opt[1:]), "exit": p.returncode,
           "output_tail": (p.stdout + p.stderr).strip().splitlines()[-15:]}
     if p.returncode == 0:
