@@ -31,3 +31,11 @@ All on `claude-opus-5-6` at `high`, headless, without MCP servers in every versi
 - A doctrine rule whose behaviour case passes as often with nothing loaded (within 1 of 4) is something Opus 5.6 already does by itself: a candidate to cut. A cut still needs its own test before it ships, one at a time.
 - Runs per cell are few (3 or 4), so a gap at the limit is a lead and not proof. A failed run (rate limit, crash) is rerun once and reported.
 - Not covered: long sessions of hours, fleets, connectors, and skills that none of these jobs load.
+
+## Added 01:15, before its runs: the length of the skill list
+
+Measured first: at `skillListingBudgetFraction` 0.01 (today) a session starts at 39,092 tokens and 49 of 368 listed skills carry a description. At 0.005 it starts at 33,983 and 14 do; 0.0025 gives the same, so that is the floor.
+
+`pick.py`: 20 jobs in the words Nebi uses, each with the skills that count as right written down in advance, plus 4 questions that need no skill. Two runs of each per setting, Opus 5.6 `high`, only the Skill and read tools, stopped at the first right skill or after four turns.
+
+Adopt 0.005 when the right skill loads in at most 2 fewer of the 40 job runs, and no job goes from 2 of 2 to 0 of 2. A job that does gets looked at on its own before anything ships. Otherwise the list stays as it is.
