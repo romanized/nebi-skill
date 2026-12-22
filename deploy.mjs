@@ -862,7 +862,7 @@ const HOME_AGENTS_MD = path.join(HOME, 'AGENTS.md');
 // The master doctrine in this repo is the same file as ~/.claude/CLAUDE.md. Without
 // this entry, reading any file under claude-home/ loads it a second time (~6k tokens).
 const MASTER_CLAUDE_MD = path.join(SOURCE_DIR, 'CLAUDE.md');
-const SKILL_LISTING_BUDGET_FRACTION = 0.01;
+const SKILL_LISTING_BUDGET_FRACTION = 0.005;
 
 function mergeClaudeMdExcludes(existing) {
   const list = Array.isArray(existing) ? existing : [];

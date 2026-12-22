@@ -410,6 +410,15 @@ describe('nebi-red-button', () => {
     }
   })
 
+  test('only a delete that stays inside a project can go to the Trash instead', () => {
+    const isTrashable = (command: string) => classifyCall('Bash', { command }, CWD, TMPDIR, '/Users/nebi')?.isTrashable
+    for (const command of ['rm -rf src', 'rm -r tests/_scratch', `cd ${CWD} && rm -rf a b`, 'cd ~/Documents/GitHub/shop && rm -r tests/_tmp', '(cd ~/Documents/GitHub/shop; rm -rf .artifacts/run)', 'rm -rf /Users/nebi/.agents/nebi/run-1/work']) expect(isTrashable(command), command).toBe(true)
+    for (const command of ['rm -rf ~/x', 'rm -rf /Users/nebi/Documents/GitHub/other', 'rm -rf ~/Documents/GitHub/other', 'cd ~/.claude/skills && rm -rf ads', 'rm -rf src /Users/nebi/Desktop', 'rm -rf "$S/x"', 'ls | xargs rm -rf']) {
+      expect(isTrashable(command), command).toBe(false)
+    }
+    expect(isTrashable('git reset --hard')).toBeUndefined()
+  })
+
   test("an rm Claude Code's own check already asks for is not held a second time", () => {
     const HOME = '/Users/nebi'
     const classify = (command: string) => classifyCall('Bash', { command }, CWD, TMPDIR, HOME)
@@ -546,7 +555,7 @@ describe('nebi-red-button', () => {
         const band = await mountBand($, viewport)
         expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
 
-        const held = $.tool.call(bash('rm -rf src'))
+        const held = $.tool.call(bash('rm -rf ~/src'))
         await clock.settle()
         expect(seen.opened).toBe(0)
         expect(seen.panes).toEqual([])
@@ -665,11 +674,40 @@ describe('nebi-red-button', () => {
       for (const command of ['rm -rf /private/tmp/claude-501/scratch/run-1', 'rm -rf /var/folders/x8/abc123/T/build-1', 'rm -rf /private/var/folders/x8/abc123/T/build-1']) {
         expect(await $.tool.call({ ...bash(command), agentId: 'scout-1' }), command).toMatchObject({ result: 'ran' })
       }
-      expect(await $.tool.call({ ...bash('rm -rf "$S"'), agentId: 'scout-1' })).toEqual({
-        deny: "Nebi's Red Button blocks sub-agents from rm -rf on a path in a shell variable. Run it again with the literal path written out: paths inside /tmp, /private/tmp or $TMPDIR run; report any other path to the lead.",
-      })
+      // The answer comes at once for everyone; only the lead's second try waits for Nebi.
+      for (const call of [{ ...bash('rm -rf "$S"'), agentId: 'scout-1' }, bash('rm -rf "$S"')]) {
+        expect(await $.tool.call(call)).toMatchObject({
+          deny: expect.stringContaining('Run it again with the literal path written out: paths inside /tmp, /private/tmp or $TMPDIR run; clear any other path away with `trash`.'),
+        })
+      }
       expect(seen.opened).toBe(0)
-      expect(seen.toasts).toEqual(['Red Button stopped a sub-agent: delete a folder: $S'])
+      expect(seen.pushed).toEqual([])
+    })
+
+    test(`a delete inside a project is sent to the Trash at once; the same command again waits for Nebi, on ${surface}`, async ($, on) => {
+      const { clock, seen } = engine(on)
+      await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
+      const band = await mountBand($, FULLSCREEN)
+
+      expect(await $.tool.call(bash('lune run tests; rm -rf tests/_scratch'))).toMatchObject({ deny: expect.stringContaining('`trash <path>`') })
+      expect(seen.pushed).toEqual([])
+      expect(seen.writes).toEqual([])
+      expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
+
+      const again = $.tool.call(bash('lune run tests; rm -rf tests/_scratch'))
+      await clock.settle()
+      expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
+      await band.press({ key: 'block' })
+      await clock.advance(250)
+      expect(await again).toMatchObject({ deny: expect.stringContaining('Nebi blocked this') })
+
+      // Nobody watches a sub-agent: it gets the same way out, however often it asks, and the Trash itself runs.
+      for (let i = 0; i < 2; i += 1) {
+        expect(await $.tool.call({ ...bash('rm -r tools/_tmp'), agentId: 'scout-1' })).toMatchObject({ deny: expect.stringContaining('report the exact command instead') })
+      }
+      expect(await $.tool.call({ ...bash('trash tools/_tmp'), agentId: 'scout-1' })).toMatchObject({ result: 'ran' })
+      expect(seen.ran).toEqual(['trash tools/_tmp'])
+      await band.unmount()
     })
 
     test(`/redbutton off lets everything through until /redbutton on, on ${surface}`, async ($, on) => {
@@ -680,12 +718,12 @@ describe('nebi-red-button', () => {
         $.command.run({ command: 'redbutton', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } } as any)
 
       expect((await run('off')).text).toContain('off for this session')
-      expect(await $.tool.call(bash('rm -rf src'))).toMatchObject({ result: 'ran' })
+      expect(await $.tool.call(bash('rm -rf ~/src'))).toMatchObject({ result: 'ran' })
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeUndefined()
       expect((await run('status')).text).toContain('OFF')
 
       expect((await run('on')).text).toContain('armed')
-      const held = $.tool.call(bash('rm -rf src'))
+      const held = $.tool.call(bash('rm -rf ~/src'))
       await clock.settle()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
       await band.press({ key: 'block' })
@@ -792,12 +830,12 @@ describe('nebi-red-button', () => {
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, MAIN_SCREEN)
 
-      const first = $.tool.call(bash('rm -rf src'))
+      const first = $.tool.call(bash('rm -rf ~/src'))
       const second = $.tool.call(bash('git stash clear'))
       await clock.settle()
-      expect(seen.pushed).toEqual(['Claude needs approval: delete a folder: src'])
+      expect(seen.pushed).toEqual(['Claude needs approval: delete a folder: ~/src'])
       expect(seen.writes.length).toBe(1)
-      expect(await band.find({ type: 'Text', text: 'rm -rf src' })).toBeDefined()
+      expect(await band.find({ type: 'Text', text: 'rm -rf ~/src' })).toBeDefined()
       expect(await band.find({ type: 'Text', text: 'git stash clear' })).toBeUndefined()
 
       // Blocking the first answers only the first; the second then shows with its own id.
@@ -806,7 +844,7 @@ describe('nebi-red-button', () => {
       expect(await first).toMatchObject({ deny: expect.stringContaining('rm -rf') })
       await clock.advance(250)
       expect(await band.find({ type: 'Text', text: 'git stash clear' })).toBeDefined()
-      expect(seen.pushed).toEqual(['Claude needs approval: delete a folder: src', 'Claude needs approval: drop stashed work'])
+      expect(seen.pushed).toEqual(['Claude needs approval: delete a folder: ~/src', 'Claude needs approval: drop stashed work'])
       expect(seen.writes.length).toBe(2)
       expect(seen.ran).toEqual([])
 
@@ -823,7 +861,7 @@ describe('nebi-red-button', () => {
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await mountBand($, MAIN_SCREEN)
 
-      const held = $.tool.call(bash('rm -rf src'))
+      const held = $.tool.call(bash('rm -rf ~/src'))
       await clock.settle()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
       expect(seen.pushed).toEqual([])

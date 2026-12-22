@@ -343,7 +343,7 @@ test('settings keep user excludes and budget, exclude ~/AGENTS.md once, and wire
 
   const fresh = tempDir();
   assert.equal(run(fresh).status, 0);
-  assert.equal(readJson(path.join(fresh, '.claude', 'settings.json')).skillListingBudgetFraction, 0.01);
+  assert.equal(readJson(path.join(fresh, '.claude', 'settings.json')).skillListingBudgetFraction, 0.005);
 });
 
 test('doctrine-owned settings are set on every run while other keys survive', () => {

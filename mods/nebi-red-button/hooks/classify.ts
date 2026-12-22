@@ -21,8 +21,10 @@ export type Risk = {
   tool: string
   what: string
   probe?: Probe
-  // What a stopped sub-agent should do instead, when that beats reporting to its lead.
+  // What to do instead of waiting for Nebi or reporting to the lead, when there is a better way.
   hint?: string
+  // The delete stays inside a project, so moving it to the Trash does the same job and can be put back.
+  isTrashable?: boolean
 }
 
 // The rules /redbutton lists. MCP rules are named per server and verb.
@@ -128,8 +130,8 @@ const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<<?<?|>&|<&|>\|)$/
 const REDIRECT_JOINED = /^(?:\d*|&)(?:>>?|<<?|>&|<&)\S+$/
 const MAX_DEPTH = 4
 
-// A stopped sub-agent whose rm path sat in a variable: the literal path may well be a temp one.
-const VARIABLE_HINT = 'Run it again with the literal path written out: paths inside /tmp, /private/tmp or $TMPDIR run; report any other path to the lead.'
+// An rm whose path sat in a variable: written out, it may well be a temp path or one the Trash can take.
+const VARIABLE_HINT = 'Run it again with the literal path written out: paths inside /tmp, /private/tmp or $TMPDIR run; clear any other path away with `trash`.'
 
 // Claude Code's own rm check (2.1.329) asks even in bypass mode for a target that starts with
 // an unguarded variable followed by `/` and a glob, another `$`, a `/` or nothing: with the
@@ -413,6 +415,10 @@ function rmRisk(args: readonly string[], dir: string, ctx: Context): BashRisk | 
   // `rm -rf $S`, `cd "$S" && rm -rf out`: the path sits in a variable this cannot read.
   const isInVariable = blocking.length > 0 && blocking.every(t => t.includes('$') || (!/^[/~]/.test(t) && dir.includes('$')))
 
+  // Not a home, a projects folder or a project itself: losing track of one of those needs Nebi.
+  const fromHome = (path: string) => (ctx.home === '' ? path : path.replace(/^~(?=\/|$)/, ctx.home))
+  const isTrashable = blocking.length > 0 && blocking.every(t => (resolvedParts(fromHome(t), fromHome(dir))?.length ?? 0) > PROJECT_DEPTH)
+
   const flags = options.join(' ')
   const shown = targets.length === 0 ? 'paths from stdin' : targets.join(' ')
   const canCount = targets.length > 0 && !targets.includes('{}')
@@ -423,6 +429,7 @@ function rmRisk(args: readonly string[], dir: string, ctx: Context): BashRisk | 
     short: `delete ${targets.length === 1 ? 'a folder' : 'folders'}: ${clean(shown, 60)}`,
     probe: canCount ? { kind: 'rm', dir, targets } : undefined,
     hint: isInVariable ? VARIABLE_HINT : undefined,
+    isTrashable,
   }
 }
 

@@ -31,9 +31,10 @@ describe('nebi-red-button in a run nobody watches', () => {
     })
 
     await $.session.start({ surface: null, isInteractive: false, cwd: CWD } as any)
-    const denied = await $.tool.call({ tool: 'Bash', command: 'rm -rf src' } as any)
+    const denied = await $.tool.call({ tool: 'Bash', command: 'rm -rf ~/src' } as any)
     expect(denied).toMatchObject({ deny: expect.stringContaining('in a run nobody is watching') })
     expect(denied).toMatchObject({ deny: expect.stringContaining('put the exact command in your final reply') })
+    expect(await $.tool.call({ tool: 'Bash', command: 'rm -rf work' } as any)).toMatchObject({ deny: expect.stringContaining('`trash <path>`') })
     expect(seen.ran).toEqual([])
     expect(seen.writes).toEqual([])
     expect(seen.pushed).toEqual([])

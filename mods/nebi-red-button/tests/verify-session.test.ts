@@ -44,7 +44,7 @@ describe('nebi-red-button in a verification session', () => {
       await $.session.start({ surface, isInteractive: true, cwd: CWD } as any)
       const band = await $.ui.mount({ plugin: PLUGIN, surface, component: 'AbovePrompt', props: BAND_PROPS, viewport: { columns: 160, rows: 48, isFullscreen: false } })
 
-      const held = $.tool.call({ tool: 'Bash', command: 'rm -rf src' } as any)
+      const held = $.tool.call({ tool: 'Bash', command: 'rm -rf ~/src' } as any)
       await clock.settle()
       expect(await band.find({ type: 'Text', text: /RED BUTTON/ })).toBeDefined()
       await band.press({ key: 'block' })

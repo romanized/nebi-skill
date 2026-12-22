@@ -39,6 +39,8 @@ const CHANGE_LINES = 6
 
 // One hold at a time: claimed with no await between the check and the claim.
 let isBusy = false
+// Deletes already answered with a way that needs nobody: the same command sent again means it, and waits for Nebi.
+const toldAnotherWay = new Set<string>()
 // The answer to each hold, by its id. The hold learns it here: a `$.state` read
 // inside the long-running tool.call dispatch keeps seeing the value it started
 // with, so state carries only what the drawing shows.
@@ -91,13 +93,23 @@ export const register: Register = (on, options) => {
     const risk = classifyCall(tool, input, cwd, tmpdir, home)
     if (risk === null || (await read($, isOff)) || (await read($, allowed)).includes(risk.rule)) return next(e)
 
+    // Clearing a folder away has a way back that needs nobody. Of 189 stops in two weeks, 153 were deletes, nearly
+    // all of an agent's own scratch folder, and 50 of them froze a session for ten minutes (counted 2026-12-22).
+    if (risk.isTrashable || risk.hint !== undefined) {
+      const command = String(input.command ?? '')
+      const isAlone = e.agentId !== undefined || (await unattended($))
+      if (isAlone || !toldAnotherWay.has(command)) {
+        if (!isAlone) toldAnotherWay.add(command)
+
+        return { deny: anotherWay(risk, isAlone) }
+      }
+    }
+
     // A sub-agent has nobody watching it: stop it at once and send it back to its lead.
     if (e.agentId !== undefined) {
       $.ui.toast(`Red Button stopped a sub-agent: ${risk.short}`)
 
-      const instead = risk.hint ?? 'Report the exact command to the lead instead of trying another route.'
-
-      return { deny: `Nebi's Red Button blocks sub-agents from ${risk.label}. ${instead}` }
+      return { deny: `Nebi's Red Button blocks sub-agents from ${risk.label}. Report the exact command to the lead instead of trying another route.` }
     }
 
     // Nobody can press the button in an unattended run: answer at once instead of holding 10 min.
@@ -233,6 +245,17 @@ async function choose($: EngineInterface, id: string | null, choice: RedButtonCh
   if (target === null || target !== heldId || choices.has(target)) return
   choices.set(target, choice)
   await update($, hold, held => (held?.id === target ? { ...held, choice } : held))
+}
+
+/** What the model reads instead of a hold when it can clear the folder away without Nebi. */
+function anotherWay(risk: Risk, isAlone: boolean): string {
+  const last = isAlone
+    ? 'If it has to be gone for good, report the exact command instead.'
+    : 'If it has to be gone for good (Nebi asked, or the disk is full), send the same command again: then it waits for Nebi.'
+
+  const way = risk.isTrashable ? 'Run it again with `trash <path>` in place of the rm: the folder goes to the Trash, where Nebi can put it back.' : risk.hint
+
+  return `Red Button did not run this: ${risk.label} cannot be undone. ${way} ${last}`
 }
 
 /** What the model reads when a held call does not run. Exported for the tests. */
