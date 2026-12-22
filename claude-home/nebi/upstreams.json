@@ -6152,13 +6152,29 @@
             "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-studio-tools"
           ],
           "tree": "b4b209352760bcf4fdbcb345562bc4ac648e18e0"
+        },
+        {
+          "name": "roblox-cinematic-director",
+          "path": "skills/roblox-cinematic-director",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-cinematic-director"
+          ],
+          "tree": "73a7fdb934d895c9fa44a62df907be126e148a23"
+        },
+        {
+          "name": "roblox-thumbnail-lab",
+          "path": "skills/roblox-thumbnail-lab",
+          "installed": [
+            "~/Documents/GitHub/MeiMei-Roblox/.claude/skills/roblox-thumbnail-lab"
+          ],
+          "tree": "97b35c2ec349ea5e0c20e65ff68542f8cff2bc84"
         }
       ],
       "pin": "1e7f3361396d77faf556c538e5a555c92401dce1",
       "update": "cd ~/Documents/GitHub/MeiMei-Roblox && DISABLE_TELEMETRY=1 npx skills add ralstonraphael/oddblock-skills#<SHA> --skill <name> -a claude-code -y",
-      "decision": "installed, project (2026-12-21, Nebi named it): 67 skills, 5 installed after reading their text and scripts: Forma prop modelling, depth map from one picture, measured weapon match loop, layered effect flipbooks, Studio GUI lint and image diff. Forma (wrong-nebula/forma, GPL-3.0) built from source at 5cecae8 in ~/src/forma and linked as ~/.local/bin/forma; sample model built in 0.02 s. Depth venv in ~/.local/share/depth-method (numpy, Pillow, torch), which also runs the other scripts. Not installed: the 40 blender-* skills are an MIT adaptation of arjun988/blender-skills, mostly short checklists the EL4CTEO blender set already covers; runehide and the pet, stud and voxel skills are for a pixel or blocky look we don't use.",
+      "decision": "installed, project (2026-12-21, Nebi named it): 67 skills, 5 installed after reading their text and scripts: Forma prop modelling, depth map from one picture, measured weapon match loop, layered effect flipbooks, Studio GUI lint and image diff. Forma (wrong-nebula/forma, GPL-3.0) built from source at 5cecae8 in ~/src/forma and linked as ~/.local/bin/forma; sample model built in 0.02 s. Depth venv in ~/.local/share/depth-method (numpy, Pillow, torch), which also runs the other scripts. Not installed: the 40 blender-* skills are an MIT adaptation of arjun988/blender-skills, mostly short checklists the EL4CTEO blender set already covers; runehide and the pet, stud and voxel skills are for a pixel or blocky look we don't use. 2026-12-22 (Nebi named the repo again): added roblox-cinematic-director (sound design for a locked picture, cue mixer, transitions back to play) and roblox-thumbnail-lab (Roblox Home simulator, glance test) after reading text and scripts; the cue mixer needs scipy, now in the depth venv. Its roblox-animation is not installed: the name is taken by the installed 1nird skill, which covers it. The two Discord zips of 17 Dec: pixel-texture (by mpgdev, no licence file; Pillow + Blender, no network, sha256 bb3e52d59642c1cdb715baa283785703875e04c9ac9150be3d6a803aff64c7e4) is installed global at ~/.claude/skills/pixel-texture by copy, there is no public repo to pin; cinderwing-pixel-dragon is one finished dragon, not installed, runehide in this repo is its successor.",
       "use_when": "Building hard-surface Roblox props or guns from a reference, reading depth from one picture, drawing layered effect flipbooks, or checking Roblox UI against a reference image.",
-      "notes": "Install on demand from the same pin: roblox-thumbnail-lab (Roblox Home simulator that swaps the current thumbnail for a new one in place; use at the next store icon round), roblox-cinematic-director (trailer or cutscene), blender-environment-modeling (modular kit method). Drawing new flipbooks needs PhotoCraft (brew cask photocraft, or photocraft-cli-0.24.6-macos-universal.zip from storytold/photocraft); previews and the bundled white layers work without it. Licence: free to use, no resale of the skill files."
+      "notes": "Install on demand from the same pin: runehide (pixel creatures with rigs, for a pixel or blocky game), blender-environment-modeling (modular kit method). Drawing new flipbooks needs PhotoCraft (brew cask photocraft, or photocraft-cli-0.24.6-macos-universal.zip from storytold/photocraft); previews and the bundled white layers work without it. Licence: free to use, no resale of the skill files."
     },
     {
       "name": "wrong-nebula/sculta",
