@@ -80,7 +80,8 @@ turn and wait for the answer. They do not use the layout below, since they ask f
 material, not a decision.
 
 At each one of the four, end your turn with a check-in in this layout. The question is
-the last line: nothing comes before the heading or after the question. Keep it to about
+the last line of the check-in: nothing comes before the heading, and after the question only the
+status line, when the session's output style asks for one. Keep it to about
 fifteen lines with at most one small table. The check-in after a change has more to carry
 and may run to about twenty-five. The detail lives in `single-loop/PLAN.md`.
 

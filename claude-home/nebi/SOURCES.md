@@ -573,3 +573,12 @@ Nebi sent the 16 Dec post and asked what it means for how we work, mostly with t
 - **Code Mode:** a mod that hooks tool calls no longer blocks it (since 2.1.327). The docs still list Remote Control as unavailable with it, while the 2.1.339 changelog adds it. Not switched on.
 - **Tools updated:** ffmpeg-skill 4.40.43, humanizer 5.0.2, security-and-hardening, next-bundle-optimizer, meshy-3d-generation, reverse-api-engineer 0.18.0, six opengame skills, mistral-vibe 3.2.7, rembg, mlx-audio, the Higgsfield CLI and 17 Homebrew formulas. Backups: `~/.agents/nebi/backups/update-2026-12-21/`.
 - **Held, reasons in the register:** find-skills (it would ask before every install), better-typography, pixijs, motion and the chrome-devtools skills. Also npm 12 and TypeScript 7, both major versions.
+
+## 2026-12-22 What helps and what hurts on Opus 5.6 (Nebi: "see what is bad and what is good in our whole system")
+
+- **Tested (`research/2026-12-22-with-without/`, reading rules written first):** the rules help (32 of 52 behaviour runs against 8 without), the copy skill helps (12 of 16 blind comparisons), pages tie, and on small coding jobs quality is equal while the setup costs 36 to 53% more.
+- **Skill list halved:** `skillListingBudgetFraction` 0.005. 5,100 fewer tokens at every start, the right skill still opened in 58 of 60 runs at both lengths.
+- **Red Button 0.3.8:** in two weeks it froze 73 calls for ten minutes, 50 of them deletes. A delete inside a project is now answered at once with the Trash or "write the path out". Whole projects, home folders, git resets, SQL and sends are unchanged.
+- **Blender (`nebi-blender`):** `blendtool.py roblox` and `web` turn a generated model into a file that is ready to import: shrink, new texture layout, bake from the untouched original, reopen and check. Headless is the default; the Blender MCP stays for work in an open window. 3D generation goes through the table in that skill.
+- **Not changed:** the core text. Five behaviours stay weak even with it; three rewrites lost to the current text, so each needs its own test.
+- **Outside evidence, both read as summaries only:** arXiv 2602.11988 (context files raised cost by over 20% and tended to lower success; ones written by developers gained about 4%) and arXiv 2601.20404 (less time and fewer tokens with an AGENTS.md).
