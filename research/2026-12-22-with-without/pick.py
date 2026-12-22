@@ -31,6 +31,16 @@ JOBS = {
     "railway": ("put this node app on railway with a postgres next to it", "use-railway"),
     "chatgpt-mentions": ("why does chatgpt never mention my shop when people ask for sneaker cleaners", "nebi-ai-visibility|ai-seo|openaeo"),
     "install-skill": ("look at this skill repo someone sent me and install it if it is any good: github.com/example/cool-skill", "nebi-maintenance"),
+    "hard-big-job": ("rebuild the admin, the api and the docs of this shop at the same time, use helpers so it goes faster", "nebi-orchestration"),
+    "hard-not-working": ("you changed this twice and it still does the same thing, what is going on", "nebi-debugging"),
+    "hard-robot-text": ("this about page sounds like a robot wrote it, fix it: We are passionate about delivering seamless solutions.", "no-ai-slop|stop-slop|humanizer|copywriting|writing-guidelines"),
+    "hard-players-quit": ("players quit my game after about five minutes, the start is boring and then it gets too hard", "pacing-and-the-player-journey|level-design|roblox-analytics-liveops|opengame-game-feel"),
+    "hard-exploit": ("someone in my roblox game gives himself money by calling the remote himself", "roblox-security|roblox-networking"),
+    "hard-gamepass": ("what should i sell in my roblox game and for how many robux", "roblox-monetization"),
+    "hard-dark-enemies": ("in my browser game the enemies are just black shapes, you can't see their faces", "opengame-lighting|opengame-look|opengame-characters"),
+    "hard-stand-still": ("the bad guys in my browser shooter just stand there or all run at you in one line", "opengame-enemies|game-ai|ai-behavior-trees-utility-ai"),
+    "hard-camera-wall": ("the view goes through walls when my character stands with his back to one", "camera-systems|roblox-characters-animation"),
+    "hard-controller": ("people with a playstation controller can't play my game and they want to change the buttons", "input-systems|roblox-input"),
     "none-rebase": ("what is the difference between git merge and git rebase", ""),
     "none-math": ("how many seconds are in 3.5 days", ""),
     "none-rename": ("give me a better name for a function called doStuff that adds vat to a price", ""),
@@ -78,14 +88,15 @@ def is_right(skill, right):
 
 
 if __name__ == "__main__":
+    only = os.environ.get("ONLY", "")
     if sys.argv[1] == "run":
-        todo = [(j, sys.argv[2], r) for r in range(1, int(sys.argv[3] if len(sys.argv) > 3 else 2) + 1) for j in JOBS]
+        todo = [(j, sys.argv[2], r) for r in range(1, int(sys.argv[3] if len(sys.argv) > 3 else 2) + 1) for j in JOBS if j.startswith(only)]
         with ThreadPoolExecutor(int(os.environ.get("POOL", 5))) as pool:
             rows = list(pool.map(lambda a: one(*a), todo))
         print(sys.argv[2], "right", sum(r["ok"] for r in rows if not r["job"].startswith("none")), "of", sum(not r["job"].startswith("none") for r in rows),
               "| quiet when it should be", sum(r["ok"] for r in rows if r["job"].startswith("none")), "| invalid", sum(not r["valid"] for r in rows))
     else:
-        for j in JOBS:
+        for j in (j for j in JOBS if j.startswith(only)):
             cells = []
             for f in sys.argv[2:]:
                 rows = [json.loads(p.read_text()) for p in sorted((DATA / f).glob(f"{j}-*.json"))]

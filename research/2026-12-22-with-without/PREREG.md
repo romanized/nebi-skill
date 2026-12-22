@@ -39,3 +39,5 @@ Measured first: at `skillListingBudgetFraction` 0.01 (today) a session starts at
 `pick.py`: 20 jobs in the words Nebi uses, each with the skills that count as right written down in advance, plus 4 questions that need no skill. Two runs of each per setting, Opus 5.6 `high`, only the Skill and read tools, stopped at the first right skill or after four turns.
 
 Adopt 0.005 when the right skill loads in at most 2 fewer of the 40 job runs, and no job goes from 2 of 2 to 0 of 2. A job that does gets looked at on its own before anything ships. Otherwise the list stays as it is.
+
+Result of those 48 runs per setting: 40 of 40 right at both lengths, 4 questions left alone twice each. All 20 jobs name their subject, so before adopting, ten harder ones (`hard-*`) for skills that lose their description, worded without the skill's own word. Two runs each per setting; same limit: at most 1 fewer of 20, and no job from 2 of 2 to 0 of 2.
