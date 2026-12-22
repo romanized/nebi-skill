@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * What is outdated in a project: Roblox tools (rokit, aftman), Wally packages and npm dependencies.
+ * What is outdated in a project: Roblox tools (rokit, aftman), Wally packages, npm dependencies, and for a Roblox
+ * project the plugins Studio got from the Creator Store.
  *
  *   node freshness.mjs [dir]            ask the registries now and list everything behind
  *   node freshness.mjs --refresh <dir>  the same without output (session-start.mjs starts it in the background)
@@ -9,6 +10,8 @@
  * newer version, npm packages from a newer major: minor npm updates are too many to be news.
  * Gotcha: typescript-eslint has no TypeScript 7 support (its peer range ends below 6.1), so a project that lints
  * with it, eslint-config-next included, is not called behind on TypeScript.
+ * Gotcha: Studio never updates a store plugin by itself, and its file does not say which version it is. So the check
+ * compares dates: the day Studio downloaded it against the day the store last changed it.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,6 +31,7 @@ const numbers = (version) => (/(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(version) ?? [
 /** True when `latest` is newer than `have`; for npm only when its major is. */
 export function isBehind(kind, have, latest) {
   const [a, b] = [numbers(have), numbers(latest)];
+  if (kind === 'plugin') return latest.slice(0, 10) > have; // "2026-12-19 Rojo" against "2026-07-04"
   if (!a.length || !b.length || /\d-/.test(latest)) return false; // a pre-release is not news (Prisma tagged 8.0.0-rc as latest)
   if (kind === 'npm') return b[0] > a[0];
   const at = b.findIndex((n, i) => n !== a[i]);
@@ -48,6 +52,17 @@ const toolPins = (text) => [...text.matchAll(/^\s*[\w-]+\s*=\s*"([\w.-]+\/[\w.-]
 const wallyPins = (text) => [...text.matchAll(/^\s*[\w-]+\s*=\s*"([\w-]+\/[\w-]+)@([^"]+)"/gm)]
   .map(([, name, have]) => ({ kind: 'wally', name, have }));
 
+/** The Creator Store plugins in Studio: Documents/Roblox/<user>/InstalledPlugins/<asset>/<version>/Plugin.rbxm. */
+function pluginPins() {
+  const home = process.env.NEBI_ROBLOX_HOME || path.join(os.homedir(), 'Documents', 'Roblox');
+  const list = (dir) => { try { return fs.readdirSync(dir).map((name) => path.join(dir, name)); } catch { return []; } };
+  return list(home).flatMap((user) => list(path.join(user, 'InstalledPlugins'))).flatMap((asset) => {
+    const downloads = list(asset).map((version) => { try { return fs.statSync(path.join(version, 'Plugin.rbxm')).mtimeMs; } catch { return 0; } });
+    const last = Math.max(0, ...downloads);
+    return last ? [{ kind: 'plugin', name: path.basename(asset), have: new Date(last).toISOString().slice(0, 10) }] : [];
+  });
+}
+
 /** Every pinned version in the project folder and one level below it, each name once with its oldest pin. */
 export function pins(dir) {
   let below = [];
@@ -64,13 +79,18 @@ export function pins(dir) {
       if (!found.has(key) || isBehind('tool', pin.have, found.get(key).have)) found.set(key, pin);
     }
   }
-  return [...found.values()];
+  const all = [...found.values()];
+  return all.some((pin) => pin.kind === 'tool' || pin.kind === 'wally') ? [...all, ...pluginPins()] : all;
 }
 
 async function newest({ kind, name }) {
   const get = (url, options) => fetch(url, { signal: AbortSignal.timeout(10_000), ...options });
   if (kind === 'npm') return (await (await get(`https://registry.npmjs.org/${name.replace('/', '%2F')}/latest`)).json()).version;
   if (kind === 'tool') return (await get(`https://github.com/${name}/releases/latest`, { redirect: 'manual' })).headers.get('location')?.split('/tag/')[1];
+  if (kind === 'plugin') {
+    const { Updated, Name } = await (await get(`https://economy.roblox.com/v2/assets/${name}/details`)).json();
+    return Updated && `${Updated.slice(0, 10)} ${Name}`;
+  }
   const index = await get(`https://raw.githubusercontent.com/UpliftGames/wally-index/main/${name.toLowerCase()}`);
   if (!index.ok) return undefined;
   const versions = (await index.text()).trim().split('\n').map((line) => JSON.parse(line).package.version).filter((v) => !v.includes('-'));
@@ -103,7 +123,7 @@ export function behind(dir, { cache = CACHE } = {}) {
     .sort((a, b) => (a.kind === 'npm') - (b.kind === 'npm'));
 }
 
-const show = ({ kind, name, have, latest }) => `${kind === 'npm' ? name : name.split('/')[1]} ${have.replace(/^[^\d]*/, '')} → ${latest.replace(/^v/, '')}`;
+const show = ({ kind, name, have, latest }) => kind === 'plugin' ? `${latest.slice(11)} (downloaded ${have}, store has ${latest.slice(0, 10)})` : `${kind === 'npm' ? name : name.split('/')[1]} ${have.replace(/^[^\d]*/, '')} → ${latest.replace(/^v/, '')}`;
 
 /** One line for session start, or null. Starts a background refresh when the cache misses something or is a day old. */
 export function behindLine(dir, { cache = CACHE, now = Date.now(), start = startRefresh } = {}) {
@@ -114,10 +134,12 @@ export function behindLine(dir, { cache = CACHE, now = Date.now(), start = start
   const rows = behind(dir, { cache });
   if (!rows.length) return null;
   const list = (some) => some.slice(0, 6).map(show).join(', ') + (some.length > 6 ? ` and ${some.length - 6} more` : '');
-  const roblox = rows.filter((row) => row.kind !== 'npm');
+  const roblox = rows.filter((row) => row.kind === 'tool' || row.kind === 'wally');
+  const plugins = rows.filter((row) => row.kind === 'plugin');
   const npm = rows.filter((row) => row.kind === 'npm');
   return ['Outdated here, and Nebi wants his projects current.',
     roblox.length && `Roblox tools and packages: ${list(roblox)}. After his task, update them in their own commit, run the project's checks and tell him in a line; with other sessions live in this project, tell the lead instead.`,
+    plugins.length && `Studio plugins: ${list(plugins)}. Only Nebi can update these, in Studio under Plugins > Manage Plugins > Update: tell him in a line.`,
     npm.length && `New major npm versions: ${list(npm)}. Only name them in a line when the task touches them.`,
     `Full list: node ${fileURLToPath(import.meta.url)}`].filter(Boolean).join(' ');
 }

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { behind, behindLine, isBehind, pins, refresh } from '../claude-home/nebi/freshness.mjs';
+
+process.env.NEBI_ROBLOX_HOME = join(tmpdir(), 'freshness-no-studio'); // never read this Mac's own plugins
 
 const project = (t, files) => {
   const dir = mkdtempSync(join(tmpdir(), 'freshness-'));
@@ -72,4 +74,28 @@ test('a registry that does not answer is remembered for the day and hides nothin
   assert.equal(asked, 2);
   assert.deepEqual(behind(dir, { cache }).map((r) => r.name), ['rojo-rbx/rojo']);
   assert.ok('lune-org/lune' in Object.fromEntries(Object.entries(JSON.parse(readFileSync(cache, 'utf8'))).map(([k, v]) => [k.split(':')[1], v])));
+});
+
+test('a Roblox project also names store plugins that Studio downloaded before the last store update', async (t) => {
+  const { dir, cache } = project(t, {
+    'rokit.toml': ROKIT,
+    'studio/42/InstalledPlugins/139/1/Plugin.rbxm': 'old',
+    'studio/42/InstalledPlugins/139/2/Plugin.rbxm': 'newer',
+    'studio/42/InstalledPlugins/0/settings.json': '{}',
+    'site/package.json': { dependencies: { react: '^19.0.0' } },
+  });
+  const at = (version, day) => utimesSync(join(dir, `studio/42/InstalledPlugins/139/${version}/Plugin.rbxm`), new Date(day), new Date(day));
+  at(1, '2026-06-18T12:00:00Z');
+  at(2, '2026-07-04T12:00:00Z');
+  const before = process.env.NEBI_ROBLOX_HOME;
+  process.env.NEBI_ROBLOX_HOME = join(dir, 'studio');
+  t.after(() => { process.env.NEBI_ROBLOX_HOME = before; });
+
+  const lookup = async ({ kind }) => (kind === 'plugin' ? '2026-12-19 Rojo' : undefined);
+  await refresh(dir, { cache, now: 1000, lookup });
+  assert.match(behindLine(dir, { cache, now: 2000, start() {} }), /Studio plugins: Rojo \(downloaded 2026-07-04, store has 2026-12-19\)\. Only Nebi can update these/);
+  assert.deepEqual(pins(join(dir, 'site')).map((p) => p.name), ['react'], 'a website does not hear about Studio');
+
+  at(2, '2026-12-22T12:00:00Z');
+  assert.equal(behindLine(dir, { cache, now: 2000, start() {} }), null, 'updated in Studio');
 });

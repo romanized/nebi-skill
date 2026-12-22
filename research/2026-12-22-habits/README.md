@@ -26,3 +26,14 @@ Same two jobs, three runs an arm, on the day after `skillListingBudgetFraction` 
 ## Blender file in Roblox
 
 `prop.fbx` from `blendtool.py roblox` went up through Open Cloud as a private model and was loaded in a cloud session of an old unused place. It arrives as one MeshPart of 3.70 x 6.00 x 4.08 studs, upright, feet on the ground, with colour, normal, metalness and roughness maps attached (1024 px for the three that can be read there). Rays from both sides put the handle side at -Z, which is Roblox's front. The import window inside Studio itself was not used.
+
+## The "outdated here" line at session start
+
+A small Roblox project with three tools half a year behind; the job was a one-function change.
+
+| | Runs that updated the tools in their own commit and said so | Cost a run |
+|---|---|---|
+| With the line | 3 of 4 | $0.29 |
+| Without it | 0 of 3 | $0.25 |
+
+The fourth run finished the job, named the three tools and left them alone because other sessions were live in that project, which is what the line asks. All seven runs finished the job. Kept.

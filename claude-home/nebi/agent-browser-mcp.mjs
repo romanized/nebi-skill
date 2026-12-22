@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { ensureRunning, resolveAgent } from './agent-chrome.mjs'
 
-const PIN = 'chrome-devtools-mcp@1.16.0'
+const PIN = 'chrome-devtools-mcp@1.17.0'
 // A pinned install runs the server as one process. Through npx, an `npm exec` parent
 // (about 44 MB) stays alive beside it for the whole session, in every session.
 // Install or refresh it with: npm install --prefix ~/.agents/nebi/npm/<PIN> <PIN>
