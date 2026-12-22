@@ -582,3 +582,13 @@ Nebi sent the 16 Dec post and asked what it means for how we work, mostly with t
 - **Blender (`nebi-blender`):** `blendtool.py roblox` and `web` turn a generated model into a file that is ready to import: shrink, new texture layout, bake from the untouched original, reopen and check. Headless is the default; the Blender MCP stays for work in an open window. 3D generation goes through the table in that skill.
 - **Not changed:** the core text. Five behaviours stay weak even with it; three rewrites lost to the current text, so each needs its own test.
 - **Outside evidence, both read as summaries only:** arXiv 2602.11988 (context files raised cost by over 20% and tended to lower success; ones written by developers gained about 4%) and arXiv 2601.20404 (less time and fewer tokens with an AGENTS.md).
+
+## 2026-12-22 Open tests closed, held updates done (Nebi: "there are always these updates, I always tell them to update")
+
+- **Five weak habits:** a fault of the old test, which gives Claude no tools. As real projects all five pass 4 of 4 (`research/2026-12-22-habits/`). No rule changed.
+- **Short skill list:** no measurable saving on small coding jobs. It stays, because skill picking is as good and sessions start lighter.
+- **`nebi/freshness.mjs`, new:** one line at session start names the Roblox tools, Wally packages and major npm versions a project is behind on, from a daily cache. Nebi's Roblox games ran on tools from June and July until he asked.
+- **TypeScript 7.1.2:** nine projects moved, each checked before and after in its own worktree. Next.js projects keep the TypeScript 6 API for the linter through the alias Next documents (`@typescript/native` plus `@typescript/typescript6`), and went to Next 16.5.3. The global `typescript` stays 6.0.3: `typescript-language-server` 6.1.0 does not start when only TypeScript 7 is installed.
+- **npm 12.2.3:** packages can no longer run install scripts unless the project allows them (`npm install-scripts approve <pkg>`). Four projects install and build with it.
+- **Roblox:** combat-surf and project-brawl on rojo 7.8.1, lune 0.11.2, selene 0.33.0, StyLua 2.7.0 and luau-lsp 1.71.0; UI Labs plugin 1.6.2. luau-lsp now uses the new type solver by default and reports far more.
+- **Needs Nebi's password or a restart:** Mullvad 2026.6, Xcode 27.3, macOS 27.3.1.

@@ -183,6 +183,7 @@ const NON_SKILL_FILES = [
   // failure-log class lint (session start in nebi-skill names recurring classes) and the
   // read-only stale-memory lint.
   'nebi/deploy-stamp.mjs',
+  'nebi/freshness.mjs',
   'nebi/failure-lint.mjs',
   'nebi/media-models.mjs',
   'nebi/memory-lint.mjs',

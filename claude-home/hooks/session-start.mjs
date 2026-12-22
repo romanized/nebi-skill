@@ -74,6 +74,18 @@ async function libraryLines(project) {
   }
 }
 
+/** One line naming the outdated tools and packages of this project, from a cache that refreshes in the background. */
+async function freshnessLines(checkout) {
+  if (HARNESS !== 'claude') return [];
+  try {
+    const { behindLine } = await import('../nebi/freshness.mjs');
+    const line = behindLine(checkout);
+    return line ? [plain(line, 900)] : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * One line when another live session works in this same checkout (the same working tree, so the
  * same git index): a plain `git add`/`git commit` there sweeps up the other session's staged
@@ -140,6 +152,7 @@ try {
   const browser = await browserLines(cwd);
   const library = await libraryLines(context.project.name);
   const harnessRepo = await harnessRepoLines(context.project);
+  const freshness = await freshnessLines(context.project.checkout);
   const shared = await sharedCheckoutLines(context.project.checkout, input.session_id);
   // Complaints captured in this project's earlier sessions (feedback-capture.mjs), so the next session sees them.
   const complaints = process.env.NEBI_FEEDBACK_CAPTURE === 'off' || process.env.NEBI_EVAL === '1' ? [] : recentComplaints(context.project);
@@ -161,6 +174,7 @@ try {
     ...(complaints.length ? ['Recent complaints from Nebi in this project (some may be fixed; check before acting):', ...complaints.map(line => `- ${line}`)] : []),
     ...browser,
     ...library,
+    ...freshness,
     ...harnessRepo,
     `Context helper: run node ${helper} show --cwd <directory> --session <id> for this task; show --task <id> opens another, list --all a cross-project view on request. On a resume pick the task the user means, not the newest note. Use nebi-sessions for ongoing work and handoffs; simple questions need no checkpoint.`,
   ].join('\n');
